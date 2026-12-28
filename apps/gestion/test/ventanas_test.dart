@@ -13,7 +13,8 @@ typedef Paso = Object;
 Future<void> _tocar(WidgetTester t, Object paso) async {
   if (paso is Future<void> Function(WidgetTester)) return paso(t);
   final f = switch (paso) { final Finder x => x, final String x when x.startsWith('~') => find.textContaining(x.substring(1)), _ => find.text('$paso') };
-  final nombre = '$paso';
+  // El buscador se comparte entre los dos tamaños: su texto normal arrastraría lo hallado en la prueba anterior.
+  final nombre = paso is Finder ? paso.toString(describeSelf: true) : '$paso';
   expect(f, findsWidgets, reason: 'no está $nombre');
   final el = f.last;
   await Scrollable.maybeOf(t.element(el))?.position.ensureVisible(t.renderObject(el), alignment: .5);
