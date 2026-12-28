@@ -64,7 +64,7 @@ final _formas = <String, _Forma>{
 };
 
 class PintorPrenda extends CustomPainter {
-  PintorPrenda(this.silueta, this.color, {this.percha});
+  const PintorPrenda(this.silueta, this.color, {this.percha});
   final String silueta;
   final Color color;
 
@@ -82,9 +82,17 @@ class PintorPrenda extends CustomPainter {
     canvas.scale(e);
     if (percha != null) {
       final g = Paint()..color = percha!..style = PaintingStyle.stroke..strokeWidth = 1.8..strokeCap = StrokeCap.round..strokeJoin = StrokeJoin.round;
-      canvas.drawPath(_svg('M 50 12 L 50 1 C 50 -4 57 -5 57 -11 C 57 -18 46 -19 44 -12'), g);
-      canvas.drawPath(_svg('M 26 21 L 50 11 L 74 21'), g);
+      const tope = {'pantalon': 8.0, 'jean': 8.0, 'short': 26.0, 'falda': 20.0, 'bolso': 22.0};
+      final y = tope[silueta];
+      if (y == null) {
+        canvas.drawPath(_svg('M 50 12 L 50 1 C 50 -4 57 -5 57 -11 C 57 -18 46 -19 44 -12'), g);
+        canvas.drawPath(_svg('M 26 21 L 50 11 L 74 21'), g);
+      } else {
+        // Pantalones y faldas cuelgan de una barra con dos pinzas.
+        canvas.drawPath(_svg('M 50 ${y - 4} L 50 1 C 50 -4 57 -5 57 -11 C 57 -18 46 -19 44 -12 M 30 ${y - 4} L 70 ${y - 4}'), g);
+      }
     }
+    final fino = e > 2.4 ? 2.4 / e : 1.0; // en grande, el trazo no engorda
     final claro = color.computeLuminance() > .55;
     canvas.drawPath(f.cuerpo, Paint()..color = color);
     canvas.save();
@@ -92,12 +100,18 @@ class PintorPrenda extends CustomPainter {
     if (f.sombras.isNotEmpty) canvas.drawPath(_svg(f.sombras), Paint()..color = Colors.black.withValues(alpha: claro ? .06 : .16));
     canvas.restore();
     final borde = Color.lerp(color, claro ? const Color(0xFF3A4340) : Colors.black, claro ? .42 : .4)!;
-    final l = Paint()..style = PaintingStyle.stroke..strokeWidth = .9..strokeCap = StrokeCap.round..strokeJoin = StrokeJoin.round
+    final l = Paint()..style = PaintingStyle.stroke..strokeWidth = .9 * fino..strokeCap = StrokeCap.round..strokeJoin = StrokeJoin.round
       ..color = f.contraste && !claro ? const Color(0xFFE3B565).withValues(alpha: .85) : borde.withValues(alpha: .75);
     canvas.drawPath(_svg(f.costuras), l);
-    canvas.drawPath(f.cuerpo, Paint()..style = PaintingStyle.stroke..strokeWidth = 1.1..strokeJoin = StrokeJoin.round..color = borde);
+    canvas.drawPath(f.cuerpo, Paint()..style = PaintingStyle.stroke..strokeWidth = 1.1 * fino..strokeJoin = StrokeJoin.round..color = borde);
     for (final b in f.botones) {
       canvas.drawCircle(b, 1.3, Paint()..color = f.contraste ? const Color(0xFFE3B565) : borde);
+    }
+    if (percha != null && const {'pantalon', 'jean', 'short', 'falda'}.contains(silueta)) {
+      final y = const {'pantalon': 8.0, 'jean': 8.0, 'short': 26.0, 'falda': 20.0}[silueta]!;
+      for (final x in const [36.0, 64.0]) {
+        canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(x, y + .5), width: 5, height: 11), const Radius.circular(1)), Paint()..color = percha!);
+      }
     }
     canvas.restore();
   }

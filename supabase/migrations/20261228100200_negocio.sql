@@ -194,7 +194,7 @@ begin
 end $$;
 
 -- Crea o edita una prenda con sus tallas y colores en una sola operación.
--- p_variantes: [{id?, talla, talla_orden, color, color_hex, codigo_barras?, sku?, stock?}]; el stock solo vale al crear la variante.
+-- p_variantes: [{id?, talla, talla_orden, color, color_orden, color_hex, codigo_barras?, sku?, stock?}]; el stock solo vale al crear la variante.
 create or replace function public.guardar_prenda(p_tienda uuid, p_prenda jsonb, p_variantes jsonb) returns uuid
 language plpgsql security definer set search_path = '' as $$
 declare v_id uuid := nullif(p_prenda->>'id', '')::uuid; v_codigo text := upper(trim(p_prenda->>'codigo')); x jsonb; v_var uuid; v_vistas uuid[] := '{}';
@@ -237,14 +237,14 @@ begin
       select id into v_var from public.variantes where prenda_id = v_id and talla = trim(x->>'talla') and color = trim(x->>'color');
     end if;
     if v_var is null then
-      insert into public.variantes (tienda_id, prenda_id, talla, talla_orden, color, color_hex, sku, codigo_barras)
-      values (p_tienda, v_id, trim(x->>'talla'), coalesce((x->>'talla_orden')::int, 0), trim(x->>'color'), coalesce(x->>'color_hex', '#808080'),
+      insert into public.variantes (tienda_id, prenda_id, talla, talla_orden, color, color_orden, color_hex, sku, codigo_barras)
+      values (p_tienda, v_id, trim(x->>'talla'), coalesce((x->>'talla_orden')::int, 0), trim(x->>'color'), coalesce((x->>'color_orden')::int, 0), coalesce(x->>'color_hex', '#808080'),
               coalesce(nullif(upper(trim(x->>'sku')), ''), private.sku(p_tienda, v_codigo, x->>'color', x->>'talla')), nullif(trim(x->>'codigo_barras'), ''))
       returning id into v_var;
       if coalesce((x->>'stock')::int, 0) < 0 then raise exception 'El stock inicial no puede ser negativo' using errcode = '22023'; end if;
       perform private.mover_stock(v_var, coalesce((x->>'stock')::int, 0), 'inicial', 'Stock inicial', null);
     else
-      update public.variantes set talla = trim(x->>'talla'), talla_orden = coalesce((x->>'talla_orden')::int, talla_orden), color = trim(x->>'color'),
+      update public.variantes set talla = trim(x->>'talla'), talla_orden = coalesce((x->>'talla_orden')::int, talla_orden), color = trim(x->>'color'), color_orden = coalesce((x->>'color_orden')::int, color_orden),
         color_hex = coalesce(x->>'color_hex', color_hex), codigo_barras = nullif(trim(x->>'codigo_barras'), ''),
         sku = coalesce(nullif(upper(trim(x->>'sku')), ''), sku), activa = true
        where id = v_var and prenda_id = v_id;
@@ -730,7 +730,7 @@ end $$;
 
 -- ---------- Prendas de ejemplo ----------
 create or replace function private.cargar_ejemplo(p_tienda uuid) returns void language plpgsql security definer set search_path = '' as $$
-declare r record; v_id uuid; c text; h text; tl text; i int; n int := 0; k int := 0; colores text[]; tallas text[]; v_var uuid;
+declare r record; v_id uuid; c text; h text; tl text; i int; j int; n int := 0; k int := 0; colores text[]; tallas text[]; v_var uuid;
 begin
   for r in select * from (values
     ('Jean recto índigo', 'Pantalones', 'jean', 'mujer', 129.90, null, 62, 'Denim rígido de 12 onzas con pierna recta y tiro alto.', '98 % algodón, 2 % elastano', 'Índigo:#2F4A73,Negro:#23262B', '26,28,30,32,34', true),
@@ -751,13 +751,13 @@ begin
     values (p_tienda, (select id from public.categorias where tienda_id = p_tienda and nombre = r.cat), 'E' || lpad(n::text, 3, '0'), r.nombre, r.descripcion, r.publico, r.silueta,
       r.material, 'Lavar a máquina con agua fría. Secar a la sombra.', r.precio, r.oferta, r.costo, case when n <= 10 then 'publicada' else 'pendiente' end, r.destacada, true)
     returning id into v_id;
-    colores := string_to_array(r.colores, ','); tallas := string_to_array(r.tallas, ',');
+    colores := string_to_array(r.colores, ','); tallas := string_to_array(r.tallas, ','); j := 0;
     foreach c in array colores loop
-      h := split_part(c, ':', 2); i := 0;
+      h := split_part(c, ':', 2); i := 0; j := j + 1;
       foreach tl in array tallas loop
         i := i + 1; k := k + 1;
-        insert into public.variantes (tienda_id, prenda_id, talla, talla_orden, color, color_hex, sku)
-        values (p_tienda, v_id, tl, i, split_part(c, ':', 1), h, private.sku(p_tienda, 'E' || lpad(n::text, 3, '0'), split_part(c, ':', 1), tl)) returning id into v_var;
+        insert into public.variantes (tienda_id, prenda_id, talla, talla_orden, color, color_orden, color_hex, sku)
+        values (p_tienda, v_id, tl, i, split_part(c, ':', 1), j, h, private.sku(p_tienda, 'E' || lpad(n::text, 3, '0'), split_part(c, ':', 1), tl)) returning id into v_var;
         perform private.mover_stock(v_var, (array[4, 7, 6, 3, 0, 5, 8, 2, 5, 1])[1 + k % 10], 'inicial', 'Prenda de ejemplo', null);
       end loop;
     end loop;

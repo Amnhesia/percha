@@ -1,0 +1,107 @@
+/// Documento y nombre del cliente. Con 8 u 11 dígitos busca solo; si no lo encuentra, se escribe a mano.
+library;
+
+import 'package:comun/comun.dart';
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../servidor.dart';
+import '../sesion.dart';
+import '../tema.dart';
+import 'comunes.dart';
+
+class CamposCliente extends StatefulWidget {
+  const CamposCliente({super.key, required this.inicial, required this.alCambiar, this.soloRuc = false, this.opcional = true, this.conContacto = false});
+  final Mapa inicial;
+  final ValueChanged<Mapa> alCambiar;
+
+  /// Factura: solo RUC.
+  final bool soloRuc, opcional, conContacto;
+  @override
+  State<CamposCliente> createState() => _CamposClienteState();
+}
+
+class _CamposClienteState extends State<CamposCliente> {
+  late String tipo = widget.soloRuc ? '6' : ('${widget.inicial['tipo_doc'] ?? '0'}' == '0' ? '1' : '${widget.inicial['tipo_doc']}');
+  late final num = TextEditingController(text: widget.inicial['tipo_doc'] == '0' || (widget.soloRuc && widget.inicial['tipo_doc'] != '6') ? '' : widget.inicial['num_doc'] as String? ?? '');
+  late final nom = TextEditingController(text: widget.soloRuc && widget.inicial['tipo_doc'] != '6' ? '' : widget.inicial['nombre'] as String? ?? '');
+  late final dir = TextEditingController(text: widget.inicial['direccion'] as String? ?? '');
+  late final tel = TextEditingController(text: widget.inicial['telefono'] as String? ?? '');
+  late final cor = TextEditingController(text: widget.inicial['correo'] as String? ?? '');
+  String nota = '';
+  bool buscando = false, avisoMalo = false;
+  int _n = 0;
+
+  void _emitir() {
+    final n = num.text.trim();
+    widget.alCambiar({'tipo_doc': n.isEmpty ? '0' : tipo, 'num_doc': n, 'nombre': nom.text.trim(), 'direccion': dir.text.trim(), 'telefono': tel.text.trim(), 'correo': cor.text.trim()});
+  }
+
+  Future<void> _documento(String v) async {
+    // Un RUC pegado o escrito en el campo de DNI cambia solo el tipo.
+    if (tipo == '1' && v.length == 11 && rucValido(v)) setState(() => tipo = '6');
+    _emitir();
+    final yo = ++_n, largo = tipo == '6' ? 11 : 8;
+    if (tipo != '1' && tipo != '6') return;
+    if (v.length != largo) { if (nota.isNotEmpty || buscando) setState(() { nota = ''; buscando = false; }); return; }
+    if (tipo == '6' && !rucValido(v)) return setState(() { nota = 'Ese RUC no existe: revisa los números'; avisoMalo = true; });
+    setState(() { buscando = true; nota = 'Buscando'; avisoMalo = false; });
+    final s = Alcance.leer(context);
+    Mapa r;
+    try {
+      r = await s.s.funcion('consulta-documento', {'tienda_id': s.id, 'tipo': tipo == '6' ? 'ruc' : 'dni', 'numero': v});
+    } on ErrorServidor catch (e) {
+      r = {'mensaje': e.mensaje};
+    }
+    if (!mounted || yo != _n) return;
+    setState(() {
+      buscando = false;
+      avisoMalo = false;
+      if (r['nombre'] != null) {
+        nom.text = '${r['nombre']}';
+        if (r['direccion'] != null) dir.text = '${r['direccion']}';
+        if (r['telefono'] != null) tel.text = '${r['telefono']}';
+        if (r['correo'] != null) cor.text = '${r['correo']}';
+        final mal = r['estado'] != null && r['estado'] != 'ACTIVO' || r['condicion'] != null && r['condicion'] != 'HABIDO';
+        avisoMalo = mal;
+        nota = r['fuente'] == 'clientes' ? 'Ya es cliente de la tienda' : (mal ? 'En SUNAT figura ${r['estado']} y ${r['condicion']}' : 'Encontrado en SUNAT');
+      } else {
+        nota = '${r['mensaje'] ?? 'Escribe el nombre a mano'}';
+      }
+    });
+    _emitir();
+  }
+
+  @override
+  void didUpdateWidget(CamposCliente v) {
+    super.didUpdateWidget(v);
+    if (widget.soloRuc && !v.soloRuc && tipo != '6') {
+      tipo = '6';
+      num.clear();
+      nom.clear();
+      nota = '';
+      WidgetsBinding.instance.addPostFrameCallback((_) => _emitir());
+    } else if (!widget.soloRuc && v.soloRuc && num.text.isEmpty) {
+      tipo = '1';
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      if (!widget.soloRuc) ...[
+        SizedBox(width: 118, child: Elegir('Documento', tipo, const {'1': 'DNI', '6': 'RUC', '4': 'Carné ext.', '7': 'Pasaporte'}, (v) { setState(() { tipo = v!; nota = ''; }); _documento(num.text); })), const SizedBox(width: 10),
+      ],
+      Expanded(child: TextField(controller: num, keyboardType: tipo == '1' || tipo == '6' ? TextInputType.number : TextInputType.text, onChanged: _documento,
+        inputFormatters: [if (tipo == '1' || tipo == '6') FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(tipo == '1' || tipo == '6' ? 11 : 12)],
+        decoration: InputDecoration(labelText: widget.soloRuc ? 'RUC del cliente' : (widget.opcional ? 'Número (opcional)' : 'Número'), suffixIcon: buscando ? const Padding(padding: EdgeInsets.all(14), child: SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2.4))) : null))),
+    ]),
+    if (nota.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(4, 6, 4, 0), child: Semantics(liveRegion: true, child: Text(nota, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500, color: avisoMalo ? Tinte.mal : Tinte.tenue)))),
+    if (num.text.isNotEmpty || !widget.opcional) ...[
+      const SizedBox(height: 10),
+      CampoTexto(tipo == '6' ? 'Razón social o nombre' : 'Nombre completo', nom, max: 200, alCambiar: (_) => _emitir()),
+      if (tipo == '6' || widget.conContacto) ...[const SizedBox(height: 10), CampoTexto('Dirección', dir, max: 200, alCambiar: (_) => _emitir())],
+      if (widget.conContacto) ...[const SizedBox(height: 10), Campos([CampoTexto('Celular', tel, teclado: TextInputType.phone, max: 20, alCambiar: (_) => _emitir()), CampoTexto('Correo', cor, teclado: TextInputType.emailAddress, max: 120, alCambiar: (_) => _emitir())], minimo: 180)],
+    ],
+  ]);
+}

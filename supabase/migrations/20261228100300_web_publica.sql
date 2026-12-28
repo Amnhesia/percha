@@ -13,8 +13,8 @@ create or replace function private.catalogo_web(p_tienda uuid, p_precios boolean
       'material', p.material, 'cuidados', p.cuidados, 'precio', case when p_precios then p.precio end, 'precio_oferta', case when p_precios then p.precio_oferta end,
       'destacada', p.destacada, 'created_at', p.created_at,
       'fotos', (select coalesce(jsonb_agg(jsonb_build_object('path', f.path, 'color', f.color) order by f.orden, f.id), '[]') from public.prenda_fotos f where f.prenda_id = p.id),
-      'variantes', (select coalesce(jsonb_agg(jsonb_build_object('id', v.id, 'talla', v.talla, 'talla_orden', v.talla_orden, 'color', v.color, 'color_hex', v.color_hex,
-                      'stock', greatest(least(v.stock, 10), 0)) order by v.color, v.talla_orden, v.talla), '[]') from public.variantes v where v.prenda_id = p.id and v.activa)
+      'variantes', (select coalesce(jsonb_agg(jsonb_build_object('id', v.id, 'talla', v.talla, 'talla_orden', v.talla_orden, 'color', v.color, 'color_hex', v.color_hex, 'color_orden', v.color_orden,
+                      'stock', greatest(least(v.stock, 10), 0)) order by v.color_orden, v.color, v.talla_orden, v.talla), '[]') from public.variantes v where v.prenda_id = p.id and v.activa)
     ) order by p.created_at desc, p.codigo), '[]')
   from public.prendas p where p.tienda_id = p_tienda and p.activa and p.web_estado = 'publicada'
 $$;

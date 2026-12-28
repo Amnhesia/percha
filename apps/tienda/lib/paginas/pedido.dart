@@ -1,0 +1,82 @@
+import 'dart:async';
+
+import 'package:comun/comun.dart';
+import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../control.dart';
+import '../marco_web.dart';
+
+/// Seguimiento del pedido. Se actualiza solo.
+class PaginaPedido extends StatefulWidget {
+  const PaginaPedido(this.token, {super.key});
+  final String token;
+  @override
+  State<PaginaPedido> createState() => _PaginaPedidoState();
+}
+
+class _PaginaPedidoState extends State<PaginaPedido> {
+  Mapa? p;
+  bool cargando = true;
+  String? error;
+  Timer? reloj;
+  final op = TextEditingController();
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (reloj != null) return;
+    reloj = Timer.periodic(const Duration(seconds: 20), (_) => leer());
+    leer();
+  }
+
+  @override
+  void dispose() { reloj?.cancel(); op.dispose(); super.dispose(); }
+
+  Future<void> leer() async {
+    try {
+      final r = await context.getInheritedWidgetOfExactType<Alcance>()!.notifier!.rpc('pedido_publico', {'p_token': widget.token});
+      if (mounted) setState(() { p = r == null ? null : Mapa.from(r as Map); cargando = false; error = null; });
+    } on ErrorServidor catch (e) {
+      if (mounted) setState(() { cargando = false; if (p == null) error = e.mensaje; });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = Alcance.de(context), s = c.estilo, d = c.datos;
+    if (d == null) return MarcoWeb(titulo: 'Tu pedido', hijo: const SizedBox());
+    final x = p;
+    if (x == null) return MarcoWeb(titulo: 'Tu pedido', hijo: Text(cargando ? 'Buscando tu pedido' : error ?? 'No encontramos este pedido. Revisa que el enlace esté completo.', style: s.cuerpo(t: 18)));
+    final envio = x['entrega'] == 'envio', estado = '${x['estado']}', cancelado = estado == 'cancelado', pagado = x['pagado'] == true, pago = x['pago'] as Map?, metodo = '${x['metodo_pago']}';
+    final pasos = [('nuevo', 'Recibido'), ('preparando', 'En preparación'), envio ? ('enviado', 'En camino') : ('listo', 'Listo para recoger'), ('entregado', 'Entregado')];
+    final actual = pasos.indexWhere((e) => e.$1 == estado);
+    String aviso() => redactar('pago', {'tienda': d.nombre, 'cliente': '${x['nombre']}', 'total': soles(decimal(x['total'])), 'pedido': '${x['numero']}', 'enlace': c.enlace('pedido/${widget.token}')}, propios: d.mensajes);
+    return MarcoWeb(titulo: 'Pedido ${x['numero']}', mensaje: aviso, hijo: Align(alignment: Alignment.topLeft, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 720), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(cancelado ? 'Tu pedido fue cancelado' : 'Gracias, ${x['nombre']}. Pedido N.° ${x['numero']}', style: s.titulo('L', disponible: 700)), const SizedBox(height: 10),
+      Text(cancelado ? 'Motivo: ${x['motivo_cancelacion']}' : 'Guarda este enlace: aquí verás cómo avanza.', style: s.cuerpo(t: 17)),
+      if (!cancelado) Padding(padding: const EdgeInsets.only(top: 26), child: Column(children: [for (final (i, e) in pasos.indexed) Padding(padding: const EdgeInsets.symmetric(vertical: 7), child: Row(children: [
+        Icon(i <= actual ? Icons.check_circle : Icons.radio_button_unchecked, color: i <= actual ? s.primario : s.linea, size: 26), const SizedBox(width: 12), Text(e.$2, style: s.cuerpo(t: 17, peso: i == actual ? 700 : 400, color: i <= actual ? null : s.tenue)),
+      ]))])),
+      if (pago != null && metodo != 'contraentrega') Container(margin: const EdgeInsets.only(top: 28), padding: const EdgeInsets.all(22), width: double.infinity, decoration: BoxDecoration(color: s.suave, borderRadius: s.radio), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('Paga ${soles(decimal(x['total']))} con ${nombresMedio[metodo]}', style: s.titulo('S')), const SizedBox(height: 8),
+        Row(children: [Flexible(child: Text('${pago['destino']}', style: s.cuerpo(t: 22, peso: 700))), IconButton(tooltip: 'Copiar', onPressed: () { Clipboard.setData(ClipboardData(text: '${pago['destino']}')); avisar(context, 'Copiado'); }, icon: const Icon(Icons.copy, size: 20))]),
+        if (pago['titular'] != null) Text('A nombre de ${pago['titular']}', style: s.cuerpo()),
+        const SizedBox(height: 16),
+        if ('${x['operacion'] ?? ''}'.isNotEmpty) Text('Recibimos tu número de operación ${x['operacion']}. Estamos confirmando el pago.', style: s.cuerpo(peso: 600))
+        else Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: TextField(controller: op, decoration: const InputDecoration(labelText: 'Número de operación', isDense: true))), const SizedBox(width: 10), FilledButton(onPressed: () async {
+          try { await c.rpc('informar_pago_pedido', {'p_token': widget.token, 'p_operacion': op.text}); await leer(); } on ErrorServidor catch (e) { if (context.mounted) avisar(context, e.mensaje); }
+        }, child: const Text('Ya pagué'))]),
+        if (d.whatsapp != null) Padding(padding: const EdgeInsets.only(top: 12), child: OutlinedButton.icon(onPressed: () => c.escribir(aviso()), icon: IconoWhatsapp(t: 20, color: s.texto), label: const Text('Enviar la captura por WhatsApp'))),
+      ])),
+      if (pagado) Padding(padding: const EdgeInsets.only(top: 24), child: Row(children: [Icon(Icons.verified_outlined, color: s.primario), const SizedBox(width: 10), Expanded(child: Text('Pago confirmado', style: s.cuerpo(peso: 700))), if (x['comprobante_token'] != null) OutlinedButton(onPressed: () => context.go('/cpe/${x['comprobante_token']}'), child: const Text('Ver comprobante'))])),
+      const SizedBox(height: 30),
+      for (final i in listaDe(x['items'])) Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: Text('${i['cantidad']} × ${i['descripcion']}, talla ${i['talla']}, ${'${i['color']}'.toLowerCase()}', style: s.cuerpo())), Text(soles(decimal(i['total'])), style: s.cuerpo(peso: 600))])),
+      if (decimal(x['costo_envio']) > 0) Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: Row(children: [Expanded(child: Text('Envío, ${x['zona']}', style: s.cuerpo())), Text(soles(decimal(x['costo_envio'])), style: s.cuerpo(peso: 600))])),
+      const Divider(height: 22), Row(children: [Expanded(child: Text('Total', style: s.cuerpo(t: 18, peso: 700))), Text(soles(decimal(x['total'])), style: s.cuerpo(t: 20, peso: 700))]),
+      const SizedBox(height: 18),
+      Text(envio ? 'Lo enviamos a ${x['direccion']}, ${x['distrito']}.' : 'Lo recoges en ${d.direccionCompleta}. ${d.web['horario'] ?? ''}', style: s.cuerpo(color: s.tenue)),
+    ]))));
+  }
+}

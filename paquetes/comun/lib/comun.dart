@@ -12,3 +12,4 @@ export 'src/bloques.dart';
 export 'src/marco.dart';
 export 'src/plantillas.dart';
 export 'src/iconos.dart';
+export 'src/talla.dart';

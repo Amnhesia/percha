@@ -66,7 +66,7 @@ class LienzoPagina extends StatelessWidget {
     double anchoDe(int c) => col * c + separa * (c - 1);
     final altoFila = fila.length < 2 ? null : fila.map((x) => altoFijo(x.$1, w)).whereType<double>().fold<double?>(null, (a, x) => a == null || x > a ? x : a);
     return Center(child: SizedBox(width: util, child: Padding(
-      padding: EdgeInsets.symmetric(vertical: separa / 2),
+      padding: EdgeInsets.symmetric(vertical: unico && fila.first.$1.tipo != 'espacio' ? separa * 1.25 : separa / 2),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         for (var i = 0; i < fila.length; i++) ...[
           if (i > 0) SizedBox(width: separa),

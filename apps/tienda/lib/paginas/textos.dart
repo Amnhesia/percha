@@ -1,0 +1,42 @@
+import 'package:comun/comun.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../control.dart';
+import '../marco_web.dart';
+
+class _Texto extends StatelessWidget {
+  const _Texto(this.titulo, this.parrafos, {this.pie});
+  final String titulo;
+  final List<String> parrafos;
+  final Widget? pie;
+  @override
+  Widget build(BuildContext context) {
+    final s = Alcance.de(context).estilo;
+    return MarcoWeb(titulo: titulo, hijo: Align(alignment: Alignment.topLeft, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 680), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(titulo, style: s.titulo('L', disponible: 680)), for (final p in parrafos) Padding(padding: const EdgeInsets.only(top: 16), child: Text(p, style: s.cuerpo(t: 17, altura: 1.6))), if (pie != null) Padding(padding: const EdgeInsets.only(top: 26), child: pie),
+    ]))));
+  }
+}
+
+class PaginaCambios extends StatelessWidget {
+  const PaginaCambios({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final c = Alcance.de(context), d = c.datos, t = '${d?.web['cambios'] ?? ''}'.trim();
+    return _Texto('Cambios y devoluciones', t.isNotEmpty ? t.split(RegExp(r'\n+')) : ['Para cambiar una prenda, tráela con su comprobante y la etiqueta puesta.', 'Escríbenos y coordinamos el cambio.'],
+      pie: d?.whatsapp == null ? null : FilledButton.icon(onPressed: () => c.escribir(redactar('cambio', {'tienda': d!.nombre}, propios: d.mensajes)), style: FilledButton.styleFrom(backgroundColor: const Color(0xFF0B7A5B), foregroundColor: Colors.white), icon: const IconoWhatsapp(t: 20), label: const Text('Pedir un cambio')));
+  }
+}
+
+class PaginaPrivacidad extends StatelessWidget {
+  const PaginaPrivacidad({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final d = Alcance.de(context).datos, quien = d == null ? '' : '${d.tienda['razon_social'] ?? d.nombre}', correo = '${d?.tienda['correo'] ?? ''}';
+    return _Texto('Cómo cuidamos tus datos', [
+      '$quien usa tu nombre, celular, correo, documento y dirección solo para atender tu pedido, emitir tu comprobante y responder tus consultas.',
+      'No vendemos tus datos. Los comprobantes se envían a SUNAT porque la ley lo exige, y se conservan durante el plazo que esta fija.',
+      'Puedes pedir ver, corregir o borrar tus datos ${correo.isNotEmpty ? 'escribiendo a $correo' : 'escribiéndonos por WhatsApp'}, según la Ley 29733 de Protección de Datos Personales.',
+    ]);
+  }
+}

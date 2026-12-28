@@ -1,0 +1,154 @@
+/// Estado de la web: datos de la tienda, bolsa y llamadas al servidor.
+library;
+
+import 'dart:convert';
+
+import 'package:comun/comun.dart';
+import 'package:http/http.dart' as http;
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import 'config.dart';
+
+class ErrorServidor implements Exception {
+  ErrorServidor(this.mensaje, [this.campo]);
+  final String mensaje;
+
+  /// Qué dato hay que corregir, si el servidor lo indicó.
+  final String? campo;
+  @override
+  String toString() => mensaje;
+}
+
+typedef Rpc = Future<Object?> Function(String funcion, Mapa datos);
+
+Future<Object?> llamar(String funcion, Mapa datos) async {
+  final http.Response r;
+  try {
+    r = await http.post(Uri.parse('${Config.url}/rest/v1/rpc/$funcion'), headers: {'apikey': Config.clave, if (Config.clave.startsWith('ey')) 'Authorization': 'Bearer ${Config.clave}', 'Content-Type': 'application/json'}, body: jsonEncode(datos))
+        .timeout(const Duration(seconds: 25));
+  } catch (_) {
+    throw ErrorServidor('No hay conexión. Revisa tu internet e intenta de nuevo.');
+  }
+  final t = utf8.decode(r.bodyBytes);
+  final j = t.isEmpty ? null : jsonDecode(t);
+  if (r.statusCode >= 400) {
+    final m = j is Map ? j : const {};
+    throw ErrorServidor(r.statusCode < 500 && m['message'] is String ? m['message'] as String : 'Algo falló de nuestro lado. Intenta de nuevo.', m['hint'] as String?);
+  }
+  return j;
+}
+
+class LineaBolsa {
+  LineaBolsa(this.prenda, this.variante, this.cantidad);
+  final Prenda prenda;
+  final Variante variante;
+  final int cantidad;
+  double get total => prenda.precioFinal * cantidad;
+}
+
+class Control extends ChangeNotifier {
+  Control({this.rpc = llamar, this.unica = false});
+  final Rpc rpc;
+
+  /// true cuando esta web es de una sola tienda (su propio dominio).
+  final bool unica;
+  String clave = '';
+  DatosTienda? datos;
+  Diseno? diseno;
+  Estilo estilo = Estilo(const Tema());
+  bool cargando = true;
+  String? error;
+  Map<String, int> _bolsa = {};
+  Mapa? cupon;
+
+  Future<void> cargar(String k) async {
+    if (k == clave && (datos != null || cargando && clave.isNotEmpty)) return;
+    clave = k;
+    cargando = true;
+    error = null;
+    datos = null;
+    try {
+      final r = await rpc('tienda_publica', {'p_clave': k});
+      if (k != clave) return;
+      if (r != null) await usar(Mapa.from(r as Map));
+    } on ErrorServidor catch (e) {
+      error = e.mensaje;
+    }
+    cargando = false;
+    notifyListeners();
+  }
+
+  Future<void> usar(Mapa r) async {
+    final dis = Diseno.de(Mapa.from(r['diseno'] as Map));
+    datos = DatosTienda(tienda: Mapa.from(r['tienda'] as Map), web: Mapa.from(r['web'] as Map), categorias: [for (final c in listaDe(r['categorias'])) Categoria.de(c)], prendas: [for (final p in listaDe(r['prendas'])) Prenda.de(p)]);
+    diseno = dis;
+    estilo = Estilo(dis.tema);
+    await cargarLetras([dis.tema.letraTitulos, dis.tema.letraTexto]);
+    final g = (await SharedPreferences.getInstance()).getString('bolsa_${datos!.slug}');
+    try {
+      _bolsa = g == null ? {} : {for (final e in (jsonDecode(g) as Map).entries) '${e.key}': entero(e.value)};
+    } catch (_) {
+      _bolsa = {};
+    }
+    cargando = false;
+    notifyListeners();
+  }
+
+  // ---------- Bolsa ----------
+  /// Solo lo que sigue a la venta y hasta donde alcanza el stock.
+  List<LineaBolsa> get lineas => [
+    for (final p in datos?.prendas ?? const <Prenda>[]) for (final v in p.variantes) if ((_bolsa[v.id] ?? 0) > 0 && v.stock > 0) LineaBolsa(p, v, _bolsa[v.id]!.clamp(1, v.stock)),
+  ];
+  int get enBolsa => lineas.fold(0, (a, l) => a + l.cantidad);
+  double get subtotal => redondear(lineas.fold(0.0, (a, l) => a + l.total));
+  int cantidadDe(String variante) => _bolsa[variante] ?? 0;
+
+  Future<void> poner(String variante, int cantidad) async {
+    if (cantidad <= 0) { _bolsa.remove(variante); } else { _bolsa[variante] = cantidad; }
+    notifyListeners();
+    await _guardar();
+  }
+
+  Future<void> vaciar() async {
+    _bolsa = {};
+    cupon = null;
+    notifyListeners();
+    await _guardar();
+  }
+
+  Future<void> _guardar() async => (await SharedPreferences.getInstance()).setString('bolsa_${datos!.slug}', jsonEncode(_bolsa));
+
+  /// Descuento del cupón, redondeado prenda por prenda igual que en el servidor.
+  double get descuento => cupon == null ? 0 : redondear(lineas.fold(0.0, (a, l) => a + redondear(l.total * decimal(cupon!['porcentaje']) / 100)));
+
+  // ---------- Rutas y enlaces ----------
+  String get base => unica ? '' : '/${datos?.slug ?? clave}';
+  String ruta(String accion) {
+    if (accion.startsWith('prenda:')) return '$base/prenda/${accion.substring(7)}';
+    if (accion.startsWith('categoria:')) return '$base/catalogo?categoria=${accion.substring(10)}';
+    if (accion.startsWith('publico:')) return '$base/catalogo?para=${accion.substring(8)}';
+    if (accion.startsWith('pagina:')) return accion == 'pagina:inicio' ? (base.isEmpty ? '/' : base) : '$base/p/${accion.substring(7)}';
+    if (accion == 'ofertas') return '$base/catalogo?ofertas=si';
+    return '$base/$accion';
+  }
+
+  /// Dirección completa para compartir.
+  String enlace(String accion) {
+    final u = Uri.base, r = ruta(accion);
+    if (Config.rutasLimpias) return '${u.origin}$r';
+    return '${u.origin}${u.path}#$r';
+  }
+
+  Future<void> abrir(Uri u) async => launchUrl(u, webOnlyWindowName: '_blank', mode: LaunchMode.externalApplication);
+  void escribir(String mensaje) {
+    final n = datos?.whatsapp;
+    if (n != null) abrir(enlaceWhatsapp(mensaje, celular: n));
+  }
+}
+
+class Alcance extends InheritedNotifier<Control> {
+  const Alcance({super.key, required Control control, required super.child}) : super(notifier: control);
+  static Control de(BuildContext c) => c.dependOnInheritedWidgetOfExactType<Alcance>()!.notifier!;
+}

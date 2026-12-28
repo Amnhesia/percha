@@ -1,122 +1,94 @@
+import 'package:comun/comun.dart';
+import 'package:flutter_web_plugins/url_strategy.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-void main() {
-  runApp(const MyApp());
+import 'config.dart';
+import 'control.dart';
+import 'marco_web.dart';
+import 'paginas/bolsa.dart';
+import 'paginas/catalogo.dart';
+import 'paginas/comprobante.dart';
+import 'paginas/inicio.dart';
+import 'paginas/pedido.dart';
+import 'paginas/prenda.dart';
+import 'paginas/reclamos.dart';
+import 'paginas/textos.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  if (Config.rutasLimpias) usePathUrlStrategy();
+  Archivos.base = Config.url;
+  // ¿Es la web de una sola tienda? Por compilación o porque el dominio es suyo.
+  final host = Uri.base.host.replaceFirst('www.', '');
+  final compartido = host.isEmpty || host == 'localhost' || RegExp(r'^[\d.]+$').hasMatch(host) || host.endsWith('github.io') || host.endsWith('workers.dev');
+  Mapa? propia;
+  final clave = Config.tienda.isNotEmpty ? Config.tienda : (compartido ? '' : host);
+  if (clave.isNotEmpty) {
+    try {
+      final r = await llamar('tienda_publica', {'p_clave': clave});
+      if (r != null) propia = Mapa.from(r as Map);
+    } catch (_) {/* se resuelve como tienda compartida y muestra el aviso */}
+  }
+  final c = Control(unica: propia != null || Config.tienda.isNotEmpty);
+  if (propia != null) {
+    c.clave = clave;
+    await c.usar(propia);
+  } else if (Config.tienda.isNotEmpty) {
+    c.cargar(Config.tienda);
+  }
+  runApp(TiendaApp(c));
 }
 
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
-
-  // This widget is the root of your application.
-  @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Flutter Demo',
-      theme: ThemeData(
-        // This is the theme of your application.
-        //
-        // TRY THIS: Try running your application with "flutter run". You'll see
-        // the application has a purple toolbar. Then, without quitting the app,
-        // try changing the seedColor in the colorScheme below to Colors.green
-        // and then invoke "hot reload" (save your changes or press the "hot
-        // reload" button in a Flutter-supported IDE, or press "r" if you used
-        // the command line to start the app).
-        //
-        // Notice that the counter didn't reset back to zero; the application
-        // state is not lost during the reload. To reset the state, use hot
-        // restart instead.
-        //
-        // This works for code too, not just values: Most code changes can be
-        // tested with just a hot reload.
-        colorScheme: .fromSeed(seedColor: Colors.deepPurple),
-      ),
-      home: const MyHomePage(title: 'Flutter Demo Home Page'),
-    );
+GoRouter crearRutas(Control c, {String? inicial}) {
+  Page<void> pagina(GoRouterState s, Widget w) => NoTransitionPage(key: s.pageKey, child: w);
+  Widget con(GoRouterState s, Widget Function() f) {
+    final k = c.unica ? c.clave : (s.pathParameters['tienda'] ?? '');
+    if (k != c.clave && !c.unica) WidgetsBinding.instance.addPostFrameCallback((_) => c.cargar(k));
+    return f();
   }
+
+  List<RouteBase> hijas() => [
+    GoRoute(path: 'catalogo', pageBuilder: (_, s) => pagina(s, con(s, () => PaginaCatalogo(filtros: s.uri.queryParameters)))),
+    GoRoute(path: 'prenda/:id', pageBuilder: (_, s) => pagina(s, con(s, () => PaginaPrenda(s.pathParameters['id']!, key: ValueKey(s.pathParameters['id']))))),
+    GoRoute(path: 'bolsa', pageBuilder: (_, s) => pagina(s, con(s, () => const PaginaBolsa()))),
+    GoRoute(path: 'pedido/:token', pageBuilder: (_, s) => pagina(s, con(s, () => PaginaPedido(s.pathParameters['token']!)))),
+    GoRoute(path: 'comprobante', pageBuilder: (_, s) => pagina(s, con(s, () => const PaginaBuscarComprobante()))),
+    GoRoute(path: 'reclamos', pageBuilder: (_, s) => pagina(s, con(s, () => const PaginaReclamos()))),
+    GoRoute(path: 'reclamo/:token', pageBuilder: (_, s) => pagina(s, con(s, () => PaginaReclamo(s.pathParameters['token']!)))),
+    GoRoute(path: 'cambios', pageBuilder: (_, s) => pagina(s, con(s, () => const PaginaCambios()))),
+    GoRoute(path: 'privacidad', pageBuilder: (_, s) => pagina(s, con(s, () => const PaginaPrivacidad()))),
+    GoRoute(path: 'p/:pagina', pageBuilder: (_, s) => pagina(s, con(s, () => PaginaPropia(s.pathParameters['pagina']!)))),
+  ];
+  return GoRouter(initialLocation: inicial, routes: [
+    GoRoute(path: '/cpe/:token', pageBuilder: (_, s) => pagina(s, PaginaComprobante(s.pathParameters['token']!))),
+    if (c.unica) GoRoute(path: '/', pageBuilder: (_, s) => pagina(s, con(s, () => const PaginaPropia('inicio'))), routes: hijas())
+    else ...[
+      GoRoute(path: '/', pageBuilder: (_, s) => pagina(s, const PaginaSinTienda())),
+      GoRoute(path: '/:tienda', pageBuilder: (_, s) => pagina(s, con(s, () => const PaginaPropia('inicio'))), routes: hijas()),
+    ],
+  ], errorBuilder: (context, _) => c.datos == null ? const PaginaSinTienda() : MarcoWeb(titulo: 'No encontrado', hijo: const _NoHay()));
 }
 
-class MyHomePage extends StatefulWidget {
-  const MyHomePage({super.key, required this.title});
-
-  // This widget is the home page of your application. It is stateful, meaning
-  // that it has a State object (defined below) that contains fields that affect
-  // how it looks.
-
-  // This class is the configuration for the state. It holds the values (in this
-  // case the title) provided by the parent (in this case the App widget) and
-  // used by the build method of the State. Fields in a Widget subclass are
-  // always marked "final".
-
-  final String title;
-
+class _NoHay extends StatelessWidget {
+  const _NoHay();
   @override
-  State<MyHomePage> createState() => _MyHomePageState();
+  Widget build(BuildContext context) => Text('Esta página no existe. Usa el menú para seguir mirando.', style: EntornoWeb.de(context).estilo.cuerpo(t: 18));
 }
 
-class _MyHomePageState extends State<MyHomePage> {
-  int _counter = 0;
-
-  void _incrementCounter() {
-    setState(() {
-      // This call to setState tells the Flutter framework that something has
-      // changed in this State, which causes it to rerun the build method below
-      // so that the display can reflect the updated values. If we changed
-      // _counter without calling setState(), then the build method would not be
-      // called again, and so nothing would appear to happen.
-      _counter++;
-    });
-  }
-
+class TiendaApp extends StatefulWidget {
+  const TiendaApp(this.control, {super.key, this.inicial});
+  final Control control;
+  final String? inicial;
   @override
-  Widget build(BuildContext context) {
-    // This method is rerun every time setState is called, for instance as done
-    // by the _incrementCounter method above.
-    //
-    // The Flutter framework has been optimized to make rerunning build methods
-    // fast, so that you can just rebuild anything that needs updating rather
-    // than having to individually change instances of widgets.
-    return Scaffold(
-      appBar: AppBar(
-        // TRY THIS: Try changing the color here to a specific color (to
-        // Colors.amber, perhaps?) and trigger a hot reload to see the AppBar
-        // change color while the other colors stay the same.
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
-        // Here we take the value from the MyHomePage object that was created by
-        // the App.build method, and use it to set our appbar title.
-        title: Text(widget.title),
-      ),
-      body: Center(
-        // Center is a layout widget. It takes a single child and positions it
-        // in the middle of the parent.
-        child: Column(
-          // Column is also a layout widget. It takes a list of children and
-          // arranges them vertically. By default, it sizes itself to fit its
-          // children horizontally, and tries to be as tall as its parent.
-          //
-          // Column has various properties to control how it sizes itself and
-          // how it positions its children. Here we use mainAxisAlignment to
-          // center the children vertically; the main axis here is the vertical
-          // axis because Columns are vertical (the cross axis would be
-          // horizontal).
-          //
-          // TRY THIS: Invoke "debug painting" (choose the "Toggle Debug Paint"
-          // action in the IDE, or press "p" in the console), to see the
-          // wireframe for each widget.
-          mainAxisAlignment: .center,
-          children: [
-            const Text('You have pushed the button this many times:'),
-            Text(
-              '$_counter',
-              style: Theme.of(context).textTheme.headlineMedium,
-            ),
-          ],
-        ),
-      ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: _incrementCounter,
-        tooltip: 'Increment',
-        child: const Icon(Icons.add),
-      ),
-    );
-  }
+  State<TiendaApp> createState() => _TiendaAppState();
+}
+
+class _TiendaAppState extends State<TiendaApp> {
+  late final rutas = crearRutas(widget.control, inicial: widget.inicial);
+  @override
+  Widget build(BuildContext context) => Alcance(control: widget.control, child: ListenableBuilder(listenable: widget.control, builder: (_, _) => MaterialApp.router(
+    title: widget.control.datos?.nombre ?? 'Tienda', debugShowCheckedModeBanner: false, theme: widget.control.estilo.material, routerConfig: rutas,
+    locale: const Locale('es', 'PE'), supportedLocales: const [Locale('es', 'PE'), Locale('es')], localizationsDelegates: GlobalMaterialLocalizations.delegates,
+  )));
 }

@@ -86,7 +86,7 @@ class Estilo {
 
   TextStyle cuerpo({double t = 16, Color? color, int peso = 400, double altura = 1.5}) {
     final f = tema.letraTexto;
-    return TextStyle(fontFamily: f, fontSize: t, height: altura, color: color ?? texto, fontWeight: FontWeight.values[peso ~/ 100 - 1],
+    return TextStyle(fontFamily: f, fontSize: t, height: altura, letterSpacing: 0, color: color ?? texto, fontWeight: FontWeight.values[peso ~/ 100 - 1],
       fontVariations: f == 'Archivo' ? null : [FontVariation('wght', peso.toDouble())]);
   }
 
@@ -102,7 +102,9 @@ class Estilo {
     final forma = RoundedRectangleBorder(borderRadius: BorderRadius.circular(tema.esquinas.clamp(0, 28).toDouble()));
     return base.copyWith(
       scaffoldBackgroundColor: fondo, splashFactory: InkSparkle.splashFactory,
-      textTheme: base.textTheme.apply(fontFamily: tema.letraTexto, bodyColor: texto, displayColor: texto),
+      textTheme: base.textTheme.apply(fontFamily: tema.letraTexto, bodyColor: texto, displayColor: texto).copyWith(
+        bodyLarge: cuerpo(t: 16, altura: 1.4), bodyMedium: cuerpo(t: 15, altura: 1.45), bodySmall: cuerpo(t: 13, altura: 1.35), labelLarge: cuerpo(t: 15, peso: 600, altura: 1.2), titleMedium: cuerpo(t: 16, altura: 1.3)),
+      segmentedButtonTheme: SegmentedButtonThemeData(style: SegmentedButton.styleFrom(shape: forma, side: BorderSide(color: tenue), foregroundColor: texto, selectedBackgroundColor: texto, selectedForegroundColor: fondo, minimumSize: const Size(48, 46), padding: const EdgeInsets.symmetric(horizontal: 16), textStyle: cuerpo(t: 15, peso: 600, altura: 1.2))),
       filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(shape: forma, minimumSize: const Size(48, 50), padding: const EdgeInsets.symmetric(horizontal: 24), textStyle: cuerpo(t: 16, peso: 600, altura: 1.2))),
       outlinedButtonTheme: OutlinedButtonThemeData(style: OutlinedButton.styleFrom(shape: forma, foregroundColor: texto, side: BorderSide(color: tenue), minimumSize: const Size(48, 50), padding: const EdgeInsets.symmetric(horizontal: 22), textStyle: cuerpo(t: 16, peso: 600, altura: 1.2))),
       textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(foregroundColor: texto, minimumSize: const Size(44, 44), textStyle: cuerpo(t: 15, peso: 600, altura: 1.2))),

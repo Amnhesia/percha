@@ -108,6 +108,9 @@ bool coincide(String texto, String consulta) {
   return sinTildes(consulta).toLowerCase().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).every(t.contains);
 }
 
+/// "LA VICTORIA" → "La Victoria". Si ya tiene minúsculas, se deja como está.
+String enTitulo(String s) => s == s.toUpperCase() ? s.toLowerCase().split(' ').map((p) => p.isEmpty || const {'de', 'del', 'y'}.contains(p) ? p : p[0].toUpperCase() + p.substring(1)).join(' ') : s;
+
 /// "Alba & Retama" → "alba-retama"
 String direccionWeb(String nombre) {
   final s = sinTildes(nombre).toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-').replaceAll(RegExp(r'^-+|-+$'), '');

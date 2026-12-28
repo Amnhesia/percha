@@ -1,0 +1,127 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:comun/comun.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:tienda/control.dart';
+import 'package:tienda/main.dart';
+
+/// Respuestas reales del servidor, guardadas de una tienda de prueba.
+Mapa dato(String n) => Mapa.from(jsonDecode(File('test/datos/$n.json').readAsStringSync()) as Map);
+
+class Tienda {
+  final llamadas = <(String, Mapa)>[];
+  final respuestas = <String, Object?>{'tienda_publica': dato('tienda'), 'pedido_publico': dato('pedido'), 'comprobante_publico': dato('comprobante'), 'reclamo_publico': dato('reclamo'), 'crear_pedido': {'token': 'abc'}, 'registrar_reclamo': 'rec1'};
+  Future<Object?> rpc(String f, Mapa d) async {
+    llamadas.add((f, d));
+    final r = respuestas[f];
+    if (r is ErrorServidor) throw r;
+    return r;
+  }
+  Mapa? de(String f) => llamadas.where((l) => l.$1 == f).lastOrNull?.$2;
+}
+
+Future<void> asentar(WidgetTester t) async {
+  for (var i = 0; i < 6; i++) { await t.pump(const Duration(milliseconds: 150)); }
+  await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
+  await t.pump();
+}
+
+Future<(Control, Tienda)> abrir(WidgetTester t, String ruta, {Size tamano = const Size(390, 844), Tienda? tienda, Map<String, int> bolsa = const {}}) async {
+  SharedPreferences.setMockInitialValues({if (bolsa.isNotEmpty) 'bolsa_retama': jsonEncode(bolsa)});
+  t.view.physicalSize = tamano;
+  t.view.devicePixelRatio = 1;
+  addTearDown(t.view.reset);
+  final x = tienda ?? Tienda(), c = Control(rpc: x.rpc);
+  await t.pumpWidget(TiendaApp(c, inicial: ruta));
+  await asentar(t);
+  return (c, x);
+}
+
+final jean = listaDe(dato('tienda')['prendas']).firstWhere((p) => p['nombre'] == 'Jean recto índigo');
+final varianteConStock = listaDe(jean['variantes']).firstWhere((v) => entero(v['stock']) > 1);
+
+Future<void> tocar(WidgetTester t, Finder f) async { await Scrollable.ensureVisible(t.element(f), alignment: .5); await asentar(t); await t.tap(f); await asentar(t); }
+
+void main() {
+  final id = jean['id'];
+  for (final (n, tam) in const [('computadora', Size(1366, 900)), ('tableta', Size(820, 1100)), ('celular', Size(360, 740))]) {
+    for (final r in ['/', '/retama', '/retama/catalogo', '/retama/catalogo?q=zzz', '/retama/prenda/$id', '/retama/prenda/no-existe', '/retama/bolsa', '/retama/pedido/x', '/retama/comprobante', '/retama/reclamos', '/retama/reclamo/x', '/retama/cambios', '/retama/privacidad', '/cpe/x', '/retama/nada']) {
+      testWidgets('${r.replaceFirst('$id', 'jean')} en $n', (t) async {
+        await abrir(t, r, tamano: tam);
+        expect(t.takeException(), isNull);
+        expect(find.byType(CircularProgressIndicator), findsNothing);
+      });
+    }
+    testWidgets('bolsa con prendas en $n', (t) async {
+      await abrir(t, '/retama/bolsa', tamano: tam, bolsa: {varianteConStock['id'] as String: 2});
+      expect(t.takeException(), isNull);
+      expect(find.text('Jean recto índigo'), findsOneWidget);
+    });
+  }
+
+  testWidgets('sin talla no se agrega; con talla sí y la bolsa la cuenta', (t) async {
+    final (c, _) = await abrir(t, '/retama/prenda/$id');
+    await tocar(t, find.text('Agregar a la bolsa'));
+    expect(c.enBolsa, 0);
+    expect(find.text('Toca una talla para agregar la prenda.'), findsOneWidget);
+    await tocar(t, find.byWidgetPredicate((w) => w is BotonTalla && w.talla == varianteConStock['talla']));
+    await tocar(t, find.text('Agregar a la bolsa'));
+    expect(t.takeException(), isNull);
+    expect(c.enBolsa, 1);
+    await t.tap(find.text('Ver bolsa'));
+    await asentar(t);
+    expect(find.text('Mi bolsa'), findsWidgets);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('hacer un pedido manda solo lo necesario y vacía la bolsa', (t) async {
+    final (c, x) = await abrir(t, '/retama/bolsa', bolsa: {varianteConStock['id'] as String: 2});
+    await tocar(t, find.text('Hacer pedido'));
+    expect(x.de('crear_pedido'), isNull, reason: 'faltan datos');
+    await t.enterText(find.widgetWithText(TextField, 'Nombre y apellidos'), 'Lucía Prueba');
+    await t.enterText(find.widgetWithText(TextField, 'Celular con WhatsApp'), '987123456');
+    await tocar(t, find.text('Yape'));
+    await tocar(t, find.textContaining('Acepto que'));
+    await tocar(t, find.text('Hacer pedido'));
+    final d = x.de('crear_pedido')!;
+    expect(d['p_items'], [{'variante_id': varianteConStock['id'], 'cantidad': 2}], reason: 'el precio lo pone el servidor');
+    expect((d['p_datos'] as Map)['metodo_pago'], 'yape');
+    expect((d['p_datos'] as Map)['entrega'], 'recojo');
+    expect(c.enBolsa, 0);
+    expect(find.textContaining('Gracias'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('si el servidor rechaza el pedido, se explica y la bolsa no se pierde', (t) async {
+    final x = Tienda()..respuestas['crear_pedido'] = ErrorServidor('Ese celular no es válido', 'telefono');
+    final (c, _) = await abrir(t, '/retama/bolsa', tienda: x, bolsa: {varianteConStock['id'] as String: 1});
+    await t.enterText(find.widgetWithText(TextField, 'Nombre y apellidos'), 'Lucía Prueba');
+    await t.enterText(find.widgetWithText(TextField, 'Celular con WhatsApp'), '987123456');
+    await tocar(t, find.text('Yape'));
+    await tocar(t, find.textContaining('Acepto que'));
+    await tocar(t, find.text('Hacer pedido'));
+    expect(find.text('Ese celular no es válido'), findsOneWidget);
+    expect(c.enBolsa, 1);
+  });
+
+  testWidgets('una prenda no autorizada no existe para el cliente', (t) async {
+    final nombres = [for (final p in listaDe(dato('tienda')['prendas'])) p['nombre']];
+    expect(nombres, isNot(contains('Falda plisada')));
+    await abrir(t, '/retama/catalogo');
+    expect(find.text('Falda plisada'), findsNothing);
+  });
+
+  testWidgets('una tienda sin publicar muestra un aviso', (t) async {
+    await abrir(t, '/otra', tienda: Tienda()..respuestas['tienda_publica'] = null);
+    expect(t.takeException(), isNull);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+  });
+
+  testWidgets('sin conexión se explica', (t) async {
+    await abrir(t, '/caida', tienda: Tienda()..respuestas['tienda_publica'] = ErrorServidor('No hay conexión. Revisa tu internet e intenta de nuevo.'));
+    expect(find.textContaining('No hay conexión'), findsOneWidget);
+  });
+}

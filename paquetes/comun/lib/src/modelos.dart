@@ -1,6 +1,8 @@
 /// Datos de una tienda tal como los usa la web y el constructor de páginas.
 library;
 
+import 'formato.dart';
+
 typedef Mapa = Map<String, dynamic>;
 
 List<Mapa> listaDe(Object? v) => [for (final x in (v as List? ?? const [])) Map<String, dynamic>.from(x as Map)];
@@ -14,14 +16,14 @@ class Archivos {
 }
 
 class Variante {
-  Variante({required this.id, required this.talla, required this.color, required this.hex, required this.stock, this.orden = 0, this.sku = '', this.barras, this.activa = true});
+  Variante({required this.id, required this.talla, required this.color, required this.hex, required this.stock, this.orden = 0, this.ordenColor = 0, this.sku = '', this.barras, this.activa = true});
   factory Variante.de(Mapa m) => Variante(
     id: m['id'] as String, talla: m['talla'] as String, color: m['color'] as String, hex: m['color_hex'] as String? ?? '#808080',
-    stock: entero(m['stock']), orden: entero(m['talla_orden']), sku: m['sku'] as String? ?? '', barras: m['codigo_barras'] as String?, activa: m['activa'] as bool? ?? true,
+    stock: entero(m['stock']), orden: entero(m['talla_orden']), ordenColor: entero(m['color_orden']), sku: m['sku'] as String? ?? '', barras: m['codigo_barras'] as String?, activa: m['activa'] as bool? ?? true,
   );
   final String id, talla, color, hex, sku;
   final String? barras;
-  final int stock, orden;
+  final int stock, orden, ordenColor;
   final bool activa;
 }
 
@@ -42,7 +44,7 @@ class Prenda {
     webEstado: m['web_estado'] as String? ?? 'publicada', ejemplo: m['ejemplo'] as bool? ?? false, creada: m['created_at'] as String?,
     fotos: [for (final f in listaDe(m['fotos'] ?? m['prenda_fotos'])..sort((a, b) => entero(a['orden']).compareTo(entero(b['orden'])))) Foto(f['path'] as String, f['color'] as String?, f['id'] as String?)],
     variantes: ([for (final v in listaDe(m['variantes'])) Variante.de(v)]..removeWhere((v) => !v.activa))
-      ..sort((a, b) => a.color != b.color ? a.color.compareTo(b.color) : (a.orden != b.orden ? a.orden.compareTo(b.orden) : a.talla.compareTo(b.talla))),
+      ..sort((a, b) => a.ordenColor != b.ordenColor ? a.ordenColor.compareTo(b.ordenColor) : a.color != b.color ? a.color.compareTo(b.color) : (a.orden != b.orden ? a.orden.compareTo(b.orden) : a.talla.compareTo(b.talla))),
   );
   final String id, nombre, silueta, codigo, publico, webEstado;
   final String? descripcion, categoriaId, marca, material, cuidados, creada;
@@ -104,9 +106,7 @@ class DatosTienda {
   Map<String, String> get mensajes => {for (final e in (web['mensajes'] as Map? ?? {}).entries) '${e.key}': '${e.value}'};
   List<ZonaEnvio> get zonas => [for (final z in listaDe(web['zonas_envio'])) ZonaEnvio.de(z)];
   String get direccionCompleta =>
-      [tienda['direccion'], tienda['distrito'], tienda['provincia']].whereType<String>().where((s) => s.isNotEmpty).toSet().map(_titulo).join(', ');
-
-  static String _titulo(String s) => s == s.toUpperCase() ? s.toLowerCase().split(' ').map((p) => p.isEmpty ? p : p[0].toUpperCase() + p.substring(1)).join(' ') : s;
+      [tienda['direccion'], tienda['distrito'], tienda['provincia']].whereType<String>().where((s) => s.isNotEmpty).toSet().map(enTitulo).join(', ');
 
   Prenda? prenda(String? id) => prendas.where((p) => p.id == id).firstOrNull;
   Categoria? categoria(String? id) => categorias.where((c) => c.id == id).firstOrNull;

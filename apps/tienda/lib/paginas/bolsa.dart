@@ -1,0 +1,146 @@
+import 'package:comun/comun.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../control.dart';
+import '../marco_web.dart';
+import 'prenda.dart' show Contador;
+
+/// Bolsa y datos del pedido en una sola página.
+class PaginaBolsa extends StatefulWidget {
+  const PaginaBolsa({super.key});
+  @override
+  State<PaginaBolsa> createState() => _PaginaBolsaState();
+}
+
+class _PaginaBolsaState extends State<PaginaBolsa> {
+  final t = {for (final k in ['nombre', 'telefono', 'correo', 'num_doc', 'direccion', 'distrito', 'referencia', 'nota', 'cupon']) k: TextEditingController()};
+  final claves = <String, GlobalKey>{for (final k in ['nombre', 'telefono', 'correo', 'num_doc', 'direccion', 'distrito', 'zona', 'metodo_pago', 'acepta', 'cupon']) k: GlobalKey()};
+  String? entrega, zona, pago;
+  String tipoDoc = '1';
+  bool acepta = false, enviando = false;
+  Map<String, String> errores = {};
+
+  @override
+  void dispose() { for (final c in t.values) { c.dispose(); } super.dispose(); }
+
+  void _error(String campo, String m) {
+    setState(() => errores = {...errores, campo: m});
+    final x = claves[campo]?.currentContext;
+    if (x != null) Scrollable.ensureVisible(x, alignment: .3, duration: const Duration(milliseconds: 250));
+  }
+
+  Future<void> _cupon(Control c) async {
+    final k = t['cupon']!.text.trim();
+    if (k.isEmpty) return;
+    setState(() => errores = {...errores}..remove('cupon'));
+    try {
+      final r = await c.rpc('probar_cupon', {'p_clave': c.clave, 'p_codigo': k, 'p_subtotal': c.subtotal});
+      if (mounted) setState(() => c.cupon = Mapa.from(r as Map));
+    } on ErrorServidor catch (e) {
+      if (mounted) setState(() { c.cupon = null; errores = {...errores, 'cupon': e.mensaje}; });
+    }
+  }
+
+  Future<void> _pedir(Control c, String ent, String? met) async {
+    String v(String k) => t[k]!.text.trim();
+    final e = <String, String>{
+      if (v('nombre').length < 3) 'nombre': 'Escribe tu nombre completo',
+      if (!RegExp(r'^(51)?9\d{8}$').hasMatch(v('telefono').replaceAll(RegExp(r'\D'), ''))) 'telefono': 'Escribe un celular de 9 dígitos',
+      if (v('correo').isNotEmpty && !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(v('correo'))) 'correo': 'Revisa tu correo',
+      if (v('num_doc').isNotEmpty && !documentoValido(tipoDoc, v('num_doc'))) 'num_doc': tipoDoc == '1' ? 'El DNI tiene 8 dígitos' : 'Revisa el número de RUC',
+      if (ent == 'envio' && zona == null) 'zona': 'Elige la zona de envío',
+      if (ent == 'envio' && v('direccion').isEmpty) 'direccion': 'Escribe la dirección',
+      if (ent == 'envio' && v('distrito').isEmpty) 'distrito': 'Escribe el distrito',
+      if (met == null) 'metodo_pago': 'Elige cómo vas a pagar',
+      if (!acepta) 'acepta': 'Marca esta casilla para continuar',
+    };
+    setState(() => errores = e);
+    if (e.isNotEmpty) return _error(e.keys.first, e.values.first);
+    setState(() => enviando = true);
+    try {
+      final r = Mapa.from(await c.rpc('crear_pedido', {'p_clave': c.clave, 'p_datos': {
+        for (final k in ['nombre', 'telefono', 'correo', 'direccion', 'distrito', 'referencia', 'nota']) k: v(k),
+        'tipo_doc': v('num_doc').isEmpty ? '0' : tipoDoc, 'num_doc': v('num_doc'), 'entrega': ent, 'zona': zona, 'metodo_pago': met, 'acepta': acepta, 'cupon': c.cupon?['codigo'],
+      }, 'p_items': [for (final l in c.lineas) {'variante_id': l.variante.id, 'cantidad': l.cantidad}]}) as Map);
+      await c.vaciar();
+      if (mounted) irA(context, c, 'pedido/${r['token']}');
+    } on ErrorServidor catch (x) {
+      if (!mounted) return;
+      setState(() => enviando = false);
+      claves.containsKey(x.campo) ? _error(x.campo!, x.mensaje) : avisar(context, x.mensaje);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = Alcance.de(context), d = c.datos;
+    if (d == null) return MarcoWeb(titulo: 'Mi bolsa', hijo: const SizedBox());
+    final s = c.estilo, l = c.lineas;
+    if (l.isEmpty) {
+      return MarcoWeb(titulo: 'Mi bolsa', hijo: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('Tu bolsa está vacía', style: s.titulo('L', disponible: 700)), const SizedBox(height: 10), Text('Agrega las prendas que te gusten y vuelve aquí para pedirlas.', style: s.cuerpo(t: 17)), const SizedBox(height: 22), FilledButton(onPressed: () => irA(context, c, 'catalogo'), child: const Text('Ver catálogo'))]));
+    }
+    final zonas = d.zonas, recojo = d.web['recojo'] != false, ent = entrega ?? (recojo ? 'recojo' : 'envio');
+    final pagos = [for (final x in (d.web['pagos'] as List? ?? const [])) '$x'], met = pago ?? (pagos.length == 1 ? pagos.first : null);
+    final z = zonas.where((x) => x.nombre == zona).firstOrNull, gratis = d.web['envio_gratis_desde'] == null ? null : decimal(d.web['envio_gratis_desde']);
+    final neto = redondear(c.subtotal - c.descuento), libre = gratis != null && neto >= gratis, envio = ent == 'envio' && z != null ? (libre ? 0.0 : z.costo) : 0.0, total = redondear(neto + envio);
+    String detalle() => [for (final x in l) '- ${x.cantidad} × ${x.prenda.nombre}, talla ${x.variante.talla}, ${x.variante.color.toLowerCase()}: ${soles(x.total)}'].join('\n');
+    String mensaje() => redactar('bolsa', {'tienda': d.nombre, 'detalle': detalle(), 'total': soles(neto)}, propios: d.mensajes);
+
+    Widget campo(String k, String n, {String? ayuda, TextInputType? tipo, int lineas = 1, String? auto}) => Padding(key: claves[k], padding: const EdgeInsets.only(top: 14), child: TextField(controller: t[k], keyboardType: tipo, maxLines: lineas, autofillHints: auto == null ? null : [auto],
+      onChanged: (_) { if (errores.containsKey(k)) setState(() => errores = {...errores}..remove(k)); }, decoration: InputDecoration(labelText: n, helperText: ayuda, errorText: errores[k])));
+    Widget error(String k) => SizedBox(key: claves[k], width: double.infinity, child: errores[k] == null ? null : Padding(padding: const EdgeInsets.only(top: 6), child: Text(errores[k]!, style: s.cuerpo(t: 14, color: Theme.of(context).colorScheme.error))));
+    Widget seccion(String n) => Padding(padding: const EdgeInsets.only(top: 34, bottom: 4), child: Semantics(header: true, child: Text(n, style: s.titulo('S'))));
+
+    final formulario = AutofillGroup(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Semantics(header: true, child: Text('Mi bolsa', style: s.titulo('L', disponible: 700))), const SizedBox(height: 14),
+      for (final x in l) Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        ClipRRect(borderRadius: BorderRadius.circular(s.tema.esquinas.clamp(0, 12).toDouble()), child: SizedBox(width: 84, height: 100, child: ImagenPrenda(x.prenda, color: x.variante.color, fondo: s.suave))), const SizedBox(width: 16),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(x.prenda.nombre, style: s.cuerpo(peso: 600, altura: 1.3)), Text('Talla ${x.variante.talla}, ${x.variante.color.toLowerCase()}', style: s.cuerpo(t: 15, color: s.tenue)), const SizedBox(height: 8),
+          Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [Contador(x.cantidad, max: x.variante.stock, alCambiar: (n) => c.poner(x.variante.id, n)), TextButton(onPressed: () => c.poner(x.variante.id, 0), child: const Text('Quitar'))]),
+        ])),
+        if (d.conPrecios) Text(soles(x.total), style: s.cuerpo(peso: 700)),
+      ])),
+      if (d.conPrecios) ...[
+        seccion('Entrega'), error('zona'),
+        if (recojo && zonas.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: SegmentedButton<String>(segments: const [ButtonSegment(value: 'recojo', label: Text('Recojo en tienda')), ButtonSegment(value: 'envio', label: Text('Envío'))], selected: {ent}, showSelectedIcon: false, onSelectionChanged: (v) => setState(() => entrega = v.first))),
+        if (ent == 'recojo') Padding(padding: const EdgeInsets.only(top: 12), child: Text('${d.direccionCompleta}\n${d.web['horario'] ?? ''}'.trim(), style: s.cuerpo()))
+        else ...[
+          RadioGroup<String>(groupValue: zona, onChanged: (v) => setState(() { zona = v; errores = {...errores}..remove('zona'); }), child: Column(children: [for (final x in zonas) RadioListTile<String>(value: x.nombre, contentPadding: EdgeInsets.zero, title: Text(x.nombre, style: s.cuerpo(peso: 600)), subtitle: x.plazo.isEmpty ? null : Text(x.plazo), secondary: Text(libre || x.costo == 0 ? 'Gratis' : soles(x.costo), style: s.cuerpo(peso: 600)))])),
+          campo('direccion', 'Dirección y número', auto: AutofillHints.fullStreetAddress), campo('distrito', 'Distrito'), campo('referencia', 'Referencia (opcional)'),
+        ],
+        seccion('Tus datos'),
+        campo('nombre', 'Nombre y apellidos', auto: AutofillHints.name), campo('telefono', 'Celular con WhatsApp', tipo: TextInputType.phone, auto: AutofillHints.telephoneNumber), campo('correo', 'Correo (opcional)', tipo: TextInputType.emailAddress, auto: AutofillHints.email),
+        const SizedBox(height: 14),
+        SegmentedButton<String>(segments: const [ButtonSegment(value: '1', label: Text('Boleta')), ButtonSegment(value: '6', label: Text('Factura'))], selected: {tipoDoc}, showSelectedIcon: false, onSelectionChanged: (v) => setState(() => tipoDoc = v.first)),
+        campo('num_doc', tipoDoc == '1' ? 'DNI (opcional)' : 'RUC', tipo: TextInputType.number, ayuda: tipoDoc == '1' ? 'Obligatorio si tu compra pasa de S/ 700' : null),
+        seccion('Pago'), error('metodo_pago'),
+        RadioGroup<String>(groupValue: met, onChanged: (v) => setState(() { pago = v; errores = {...errores}..remove('metodo_pago'); }), child: Column(children: [for (final x in pagos) RadioListTile<String>(value: x, contentPadding: EdgeInsets.zero, title: Text(x == 'contraentrega' ? 'Pago al recibir' : nombresMedio[x] ?? x, style: s.cuerpo(peso: 600)), subtitle: x == 'contraentrega' ? null : const Text('Verás los datos para pagar en el siguiente paso'))])),
+        campo('nota', 'Nota para la tienda (opcional)', lineas: 2),
+        const SizedBox(height: 14),
+        CheckboxListTile(key: claves['acepta'], value: acepta, onChanged: (v) => setState(() { acepta = v ?? false; errores = {...errores}..remove('acepta'); }), controlAffinity: ListTileControlAffinity.leading, contentPadding: EdgeInsets.zero, isError: errores['acepta'] != null,
+          title: Text('Acepto que ${d.nombre} use mis datos para atender este pedido', style: s.cuerpo(t: 15)), subtitle: errores['acepta'] == null ? null : Text(errores['acepta']!, style: s.cuerpo(t: 14, color: Theme.of(context).colorScheme.error))),
+        TextButton(onPressed: () => irA(context, c, 'privacidad'), child: const Text('Cómo cuidamos tus datos')),
+      ],
+    ]));
+
+    Widget fila(String a, String b, {bool fuerte = false}) => Padding(padding: const EdgeInsets.symmetric(vertical: 5), child: Row(children: [Expanded(child: Text(a, style: s.cuerpo(t: fuerte ? 19 : 16, peso: fuerte ? 700 : 400))), Text(b, style: s.cuerpo(t: fuerte ? 21 : 16, peso: fuerte ? 700 : 500))]));
+    final resumen = Container(padding: const EdgeInsets.all(22), decoration: BoxDecoration(color: s.suave, borderRadius: s.radio), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (d.conPrecios) ...[
+        fila(c.enBolsa == 1 ? '1 prenda' : '${c.enBolsa} prendas', soles(c.subtotal)),
+        if (c.descuento > 0) fila('Cupón ${c.cupon!['codigo']}', '-${soles(c.descuento)}'),
+        if (ent == 'envio') fila('Envío', z == null ? 'Elige tu zona' : (envio == 0 ? 'Gratis' : soles(envio))),
+        if (gratis != null && !libre && ent == 'envio') Text('Te faltan ${soles(redondear(gratis - neto))} para el envío gratis', style: s.cuerpo(t: 14, peso: 600)),
+        const Divider(height: 24), fila('Total', soles(total), fuerte: true), const SizedBox(height: 12),
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: TextField(key: claves['cupon'], controller: t['cupon'], textCapitalization: TextCapitalization.characters, onSubmitted: (_) => _cupon(c), decoration: InputDecoration(labelText: 'Cupón', isDense: true, errorText: errores['cupon'], errorMaxLines: 3))), const SizedBox(width: 8), TextButton(onPressed: () => _cupon(c), child: const Text('Aplicar'))]),
+        const SizedBox(height: 16),
+        FilledButton(onPressed: enviando ? null : () => _pedir(c, ent, met), child: Text(enviando ? 'Enviando tu pedido' : 'Hacer pedido')), const SizedBox(height: 10),
+      ],
+      if (d.whatsapp != null) OutlinedButton.icon(onPressed: () => c.escribir(mensaje()), icon: IconoWhatsapp(t: 20, color: s.texto), label: const Text('Pedir por WhatsApp')),
+    ]));
+    return MarcoWeb(titulo: 'Mi bolsa', mensaje: mensaje, hijo: LayoutBuilder(builder: (_, m) => m.maxWidth > 880
+        ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: formulario), const SizedBox(width: 48), SizedBox(width: 360, child: resumen)])
+        : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [formulario, const SizedBox(height: 28), resumen])));
+  }
+}

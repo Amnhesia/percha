@@ -1,0 +1,156 @@
+/// WhatsApp con sus mensajes, entregas y pagos, y datos de la web.
+library;
+
+import 'package:comun/comun.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../piezas/comunes.dart';
+import '../sesion.dart';
+import '../tema.dart';
+import 'constructor.dart' show FaltaGestion;
+import 'constructor_panel.dart' show cambiarLogo;
+
+String? _n(TextEditingController t) => t.text.trim().isEmpty ? null : t.text.trim();
+TextEditingController _c(Sesion s, String k) => TextEditingController(text: s.web[k] == null ? '' : '${s.web[k]}');
+bool _celularMal(TextEditingController t) => t.text.isNotEmpty && !RegExp(r'^9\d{8}$').hasMatch(t.text);
+
+// ---------- WhatsApp ----------
+class WebWhatsapp extends StatefulWidget {
+  const WebWhatsapp({super.key});
+  @override
+  State<WebWhatsapp> createState() => _WebWhatsappState();
+}
+
+class _WebWhatsappState extends State<WebWhatsapp> {
+  late final Sesion s = Alcance.leer(context);
+  late final numero = _c(s, 'whatsapp');
+  late final textos = {for (final m in mensajesWa) m.clave: TextEditingController(text: (s.mensajesPropios[m.clave] ?? '').trim().isEmpty ? m.texto : s.mensajesPropios[m.clave])};
+  String abierto = 'prenda';
+  String? error;
+
+  Map<String, String?> get _muestra {
+    final p = s.prendas.firstOrNull, v = p?.variantes.firstOrNull;
+    return {'tienda': '${s.tienda!['nombre']}', 'prenda': p?.nombre ?? 'Jean recto índigo', 'talla': v?.talla ?? '30', 'color': v?.color ?? 'Índigo', 'precio': soles(p?.precioFinal ?? 129.9), 'enlace': s.enlaceWeb('prenda/…'), 'detalle': '1 × ${p?.nombre ?? 'Jean recto índigo'}, talla ${v?.talla ?? '30'}', 'total': soles(p?.precioFinal ?? 129.9), 'cliente': 'Lucía', 'pedido': '24', 'direccion': s.datosWeb().direccionCompleta, 'horario': s.web['horario'] as String? ?? 'Lunes a sábado de 10 a 20 h', 'documento': 'boleta B001-00000024', 'codigo': 'V3F92AC1'};
+  }
+
+  Future<void> _guardar() async {
+    setState(() => error = _celularMal(numero) ? 'El celular tiene 9 dígitos y empieza en 9' : (numero.text.isEmpty ? 'Escribe el número de la tienda' : null));
+    if (error != null) return;
+    // Solo se guarda lo que la tienda cambió; lo demás sigue con el texto predeterminado.
+    await s.guardarWeb({'whatsapp': numero.text, 'mensajes': {for (final m in mensajesWa) if (textos[m.clave]!.text.trim().isNotEmpty && textos[m.clave]!.text.trim() != m.texto.trim()) m.clave: textos[m.clave]!.text.trim()}});
+    if (mounted) avisar(context, 'WhatsApp guardado');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final sesion = Alcance.de(context);
+    if (!sesion.gestionLista) return const SingleChildScrollView(child: FaltaGestion());
+    final m = mensajesWa.firstWhere((m) => m.clave == abierto), t = textos[abierto]!, vista = redactar(abierto, _muestra, propios: {abierto: t.text});
+    Widget lista(bool cliente, String titulo) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Padding(padding: const EdgeInsets.fromLTRB(16, 14, 16, 6), child: Text(titulo, style: titular(15))),
+      for (final x in mensajesWa.where((x) => x.delCliente == cliente)) Material(color: x.clave == abierto ? const Color(0xFFE4EEE8) : Colors.transparent, child: InkWell(onTap: () => setState(() => abierto = x.clave), child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9), child: Dos(x.titulo, '${x.cuando}${textos[x.clave]!.text.trim() == x.texto.trim() ? '' : ', cambiado por ti'}')))),
+    ]);
+    final editor = Padding(padding: const EdgeInsets.all(20), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text(m.titulo, style: titular(19)), Text(m.delCliente ? 'Lo envía el cliente desde tu web. ${m.cuando}.' : 'Lo envías tú desde la gestión. ${m.cuando}.', style: const TextStyle(color: Tinte.tenue)), const SizedBox(height: 14),
+      CampoTexto('Mensaje', t, lineas: 5, max: 900, alCambiar: (_) => setState(() {})), const SizedBox(height: 10),
+      const Text('Toca un dato para ponerlo en el mensaje; se completa solo:', style: TextStyle(fontSize: 14, color: Tinte.tenue)), const SizedBox(height: 6),
+      Wrap(spacing: 6, runSpacing: 6, children: [for (final v in m.variables) ActionChip(label: Text(v), onPressed: () { final sel = t.selection, i = sel.isValid ? sel.start : t.text.length; t.value = TextEditingValue(text: t.text.replaceRange(i, sel.isValid ? sel.end : i, '{$v}'), selection: TextSelection.collapsed(offset: i + v.length + 2)); setState(() {}); }),
+        if (t.text.trim() != m.texto.trim()) TextButton(onPressed: () => setState(() => t.text = m.texto), child: const Text('Volver al original'))]),
+      const SizedBox(height: 18), const Text('Así llega', style: TextStyle(fontWeight: FontWeight.w600)), const SizedBox(height: 8),
+      Container(padding: const EdgeInsets.all(18), decoration: BoxDecoration(color: const Color(0xFFE7DFD5), borderRadius: BorderRadius.circular(10)), child: Align(alignment: Alignment.centerRight, child: Container(constraints: const BoxConstraints(maxWidth: 360), padding: const EdgeInsets.fromLTRB(12, 9, 12, 10), decoration: const BoxDecoration(color: Color(0xFFD9FDD3), borderRadius: BorderRadius.only(topLeft: Radius.circular(10), bottomLeft: Radius.circular(10), bottomRight: Radius.circular(10))), child: Text.rich(_negritas(vista), style: const TextStyle(fontSize: 15, height: 1.4))))),
+    ]));
+    return Pantalla(titulo: 'WhatsApp', nota: 'Pon el número de la tienda. Los mensajes ya están escritos y puedes ajustarlos.', acciones: [BotonEspera('Guardar', alTocar: _guardar)], hijos: [
+      Hoja(hijo: Wrap(spacing: 14, runSpacing: 14, crossAxisAlignment: WrapCrossAlignment.start, children: [
+        SizedBox(width: 280, child: CampoTexto('WhatsApp de la tienda', numero, teclado: TextInputType.phone, max: 9, formatos: soloDigitos, error: error, ayuda: 'Los 9 dígitos, sin +51', alCambiar: (_) => setState(() => error = null))),
+        Padding(padding: const EdgeInsets.only(top: 4), child: OutlinedButton.icon(onPressed: numero.text.length != 9 ? null : () => s.abrir(enlaceWhatsapp(redactar('general', _muestra, propios: {'general': textos['general']!.text}), celular: numero.text)), icon: const IconoWhatsapp(t: 20, color: Color(0xFF1B7F4B)), label: const Text('Probar'))),
+      ])),
+      const SizedBox(height: 18),
+      Hoja(relleno: 0, hijo: LayoutBuilder(builder: (_, c) {
+        final l = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [lista(true, 'Los que envía el cliente'), lista(false, 'Los que envías tú'), const SizedBox(height: 10)]);
+        return c.maxWidth < 760
+          ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [Padding(padding: const EdgeInsets.fromLTRB(20, 20, 20, 0), child: Elegir('Mensaje', abierto, {for (final x in mensajesWa) x.clave: x.titulo}, (v) => setState(() => abierto = v!))), editor])
+          : IntrinsicHeight(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [SizedBox(width: 320, child: DecoratedBox(decoration: const BoxDecoration(border: Border(right: BorderSide(color: Tinte.linea))), child: l)), Expanded(child: editor)]));
+      })),
+    ]);
+  }
+
+  TextSpan _negritas(String x) { final p = x.split('*'); return TextSpan(children: [for (final (i, y) in p.indexed) TextSpan(text: y, style: i.isOdd && i < p.length - 1 ? const TextStyle(fontWeight: FontWeight.w700) : null)]); }
+}
+
+// ---------- Entregas y pagos ----------
+class WebEntregas extends StatefulWidget {
+  const WebEntregas({super.key});
+  @override
+  State<WebEntregas> createState() => _WebEntregasState();
+}
+
+class _WebEntregasState extends State<WebEntregas> {
+  late final Sesion s = Alcance.leer(context);
+  late final yape = _c(s, 'yape'), plin = _c(s, 'plin'), titular_ = _c(s, 'titular_pago'), cuenta = _c(s, 'cuenta_bancaria');
+  late final gratis = TextEditingController(text: s.web['envio_gratis_desde'] == null ? '' : numero2(decimal(s.web['envio_gratis_desde'])));
+  late bool recojo = s.web['recojo'] != false, contraentrega = s.web['contraentrega'] == true;
+  late final zonas = [for (final z in listaDe(s.web['zonas_envio'])) (TextEditingController(text: '${z['nombre']}'), TextEditingController(text: numero2(decimal(z['costo']))), TextEditingController(text: '${z['plazo'] ?? ''}'))];
+
+  Future<void> _guardar() async {
+    if (_celularMal(yape) || _celularMal(plin)) { avisar(context, 'Yape y Plin van con un celular de 9 dígitos.', mal: true); setState(() {}); return; }
+    final z = [for (final (n, c, p) in zonas) if (n.text.trim().isNotEmpty) {'nombre': n.text.trim(), 'costo': leerMonto(c.text) ?? 0, 'plazo': p.text.trim()}];
+    if (z.map((x) => '${x['nombre']}'.toLowerCase()).toSet().length != z.length) return avisar(context, 'Hay dos zonas con el mismo nombre.', mal: true);
+    if (!recojo && z.isEmpty) return avisar(context, 'Deja al menos una forma de entrega: recojo o una zona de envío.', mal: true);
+    await s.guardarWeb({'yape': _n(yape), 'plin': _n(plin), 'titular_pago': _n(titular_), 'cuenta_bancaria': _n(cuenta), 'recojo': recojo, 'contraentrega': contraentrega, 'zonas_envio': z, 'envio_gratis_desde': (leerMonto(gratis.text) ?? 0) > 0 ? leerMonto(gratis.text) : null});
+    if (mounted) avisar(context, 'Entregas y pagos guardados');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!Alcance.de(context).gestionLista) return const SingleChildScrollView(child: FaltaGestion());
+    return Pantalla(titulo: 'Entregas y pagos', nota: 'Lo que el cliente podrá elegir al pedir.', ancho: 900, acciones: [BotonEspera('Guardar', alTocar: _guardar)], hijos: [
+      Hoja(titulo: 'Cómo entregas', hijo: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Interruptor('Recojo en la tienda', recojo, (v) => setState(() => recojo = v), nota: 'Sin costo'), const Divider(height: 26),
+        const Text('Zonas de envío', style: TextStyle(fontWeight: FontWeight.w600)), const SizedBox(height: 10),
+        for (final (i, z) in zonas.indexed) Padding(key: ObjectKey(z), padding: const EdgeInsets.only(bottom: 14), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: Campos([CampoTexto('Zona', z.$1, max: 60, pista: 'Lima Metropolitana'), CampoMonto('Costo', z.$2), CampoTexto('Demora', z.$3, max: 60, pista: '24 a 48 horas')], minimo: 170)), IconButton(tooltip: 'Quitar la zona', onPressed: () => setState(() => zonas.removeAt(i)), icon: const Icon(Icons.close))])),
+        Align(alignment: Alignment.centerLeft, child: OutlinedButton.icon(onPressed: () => setState(() => zonas.add((TextEditingController(), TextEditingController(), TextEditingController()))), icon: const Icon(Icons.add, size: 19), label: const Text('Agregar zona'))),
+        if (zonas.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 16), child: Align(alignment: Alignment.centerLeft, child: SizedBox(width: 280, child: CampoMonto('Envío gratis desde', gratis, ayuda: 'Vacío = siempre se cobra')))),
+      ])),
+      const SizedBox(height: 18),
+      Hoja(titulo: 'Cómo te pagan', nota: 'El cliente ve estos datos al terminar su pedido y tú confirmas cuando el dinero llega.', hijo: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Campos([
+          CampoTexto('Yape', yape, teclado: TextInputType.phone, max: 9, formatos: soloDigitos, error: _celularMal(yape) ? 'Son 9 dígitos' : null), CampoTexto('Plin', plin, teclado: TextInputType.phone, max: 9, formatos: soloDigitos, error: _celularMal(plin) ? 'Son 9 dígitos' : null),
+          CampoTexto('A nombre de', titular_, max: 120, ayuda: 'Para que el cliente confirme antes de pagar'), Ancho(CampoTexto('Cuenta bancaria', cuenta, max: 200, pista: 'BCP soles 191-…, CCI 002-…')),
+        ]), const SizedBox(height: 8),
+        Interruptor('Pago al recibir', contraentrega, (v) => setState(() => contraentrega = v), nota: 'El cliente paga cuando recibe o recoge'),
+      ])),
+    ]);
+  }
+}
+
+// ---------- Datos y redes ----------
+class WebDatos extends StatefulWidget {
+  const WebDatos({super.key});
+  @override
+  State<WebDatos> createState() => _WebDatosState();
+}
+
+class _WebDatosState extends State<WebDatos> {
+  late final Sesion s = Alcance.leer(context);
+  late final ig = _c(s, 'instagram'), fb = _c(s, 'facebook'), tt = _c(s, 'tiktok'), horario = _c(s, 'horario'), mapa = _c(s, 'mapa'), cambios = _c(s, 'cambios');
+  late bool precios = s.web['mostrar_precios'] != false;
+
+  String? _red(TextEditingController t) { final x = t.text.trim().replaceFirst(RegExp(r'^https?://(www\.)?[^/]+/'), '').replaceAll(RegExp(r'^@|/+$'), '').split('?').first; return x.isEmpty ? null : x; }
+
+  @override
+  Widget build(BuildContext context) {
+    final sesion = Alcance.de(context), logo = sesion.web['logo_path'] as String?;
+    if (!sesion.gestionLista) return const SingleChildScrollView(child: FaltaGestion());
+    return Pantalla(titulo: 'Datos y redes', ancho: 900, acciones: [BotonEspera('Guardar', alTocar: () async {
+      await s.guardarWeb({'instagram': _red(ig), 'facebook': _red(fb), 'tiktok': _red(tt), 'horario': _n(horario), 'mapa': _n(mapa), 'cambios': _n(cambios), 'mostrar_precios': precios});
+      if (context.mounted) avisar(context, 'Datos guardados');
+    })], hijos: [
+      Hoja(titulo: 'Logo', nota: 'Sale en tu web y en los comprobantes impresos.', hijo: Wrap(spacing: 16, runSpacing: 12, crossAxisAlignment: WrapCrossAlignment.center, children: [
+        Container(width: 210, height: 96, padding: const EdgeInsets.all(10), decoration: BoxDecoration(border: Border.all(color: Tinte.linea), borderRadius: BorderRadius.circular(8)), child: logo == null ? Center(child: Text('${sesion.tienda!['nombre']}', textAlign: TextAlign.center, style: titular(20))) : Image.network(Archivos.url(logo), fit: BoxFit.contain, semanticLabel: 'Logo de la tienda')),
+        OutlinedButton.icon(onPressed: () => cambiarLogo(context), icon: const Icon(Icons.upload_outlined, size: 20), label: Text(logo == null ? 'Subir logo' : 'Cambiar logo')), if (logo != null) TextButton(onPressed: () => intentar(context, () => s.guardarWeb({'logo_path': null})), child: const Text('Quitar')),
+      ])), const SizedBox(height: 18),
+      Hoja(titulo: 'La tienda', hijo: Campos([CampoTexto('Horario', horario, max: 200, pista: 'Lunes a sábado de 10 a 20 h'), CampoTexto('Enlace de Google Maps', mapa, max: 200, ayuda: 'Vacío = busca tu dirección'), Ancho(CampoTexto('Cambios y devoluciones', cambios, lineas: 4, max: 1500, ayuda: 'Vacío = se muestra un texto general según tu política de cambios')), Ancho(Interruptor('Mostrar precios en la web', precios, (v) => setState(() => precios = v), nota: 'Si lo apagas, el cliente consulta por WhatsApp y no puede pedir en línea'))])), const SizedBox(height: 18),
+      Hoja(titulo: 'Redes', nota: 'Pega el enlace o escribe tu usuario.', hijo: Campos([CampoTexto('Instagram', ig, prefijo: '@'), CampoTexto('Facebook', fb), CampoTexto('TikTok', tt, prefijo: '@')])),
+    ]);
+  }
+}

@@ -195,6 +195,7 @@ create table public.variantes (
   talla text not null check (length(trim(talla)) between 1 and 12),
   talla_orden int not null default 0,
   color text not null check (length(trim(color)) between 1 and 40),
+  color_orden int not null default 0,
   color_hex text not null default '#808080' check (color_hex ~ '^#[0-9A-Fa-f]{6}$'),
   sku text not null,
   codigo_barras text check (length(codigo_barras) <= 40),
