@@ -93,5 +93,6 @@ if (PSQL) { console.log('Base lista (local).'); process.exit(0); }
 // La API solo muestra los esquemas anotados aquí: se agrega el de Percha y se dejan los que estaban.
 const conf = await api('GET', 'postgrest'), esquemas = conf.db_schema.split(',').map((x) => x.trim()).filter(Boolean);
 if (!esquemas.includes('percha')) { await api('PATCH', 'postgrest', { db_schema: [...esquemas, 'percha'].join(',') }); console.log(`API: se agregó percha a ${esquemas.join(', ')}`); }
+await sql(`select percha.sunat_registrar_url('https://${PROYECTO}.supabase.co')`);      // a dónde llama el reintento de envíos a SUNAT
 execFileSync('npx', ['supabase', 'functions', 'deploy', ...funciones, '--project-ref', PROYECTO, '--use-api'], { cwd: RAIZ, stdio: 'inherit' });
 console.log('\nListo. Falta tu cuenta y la tienda de muestra: node --env-file=.env herramientas/preparar.mjs --muestra');
