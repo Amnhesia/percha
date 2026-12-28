@@ -1,0 +1,115 @@
+/// Dinero, fechas y textos como se escriben en el Perú.
+library;
+
+String numero2(num v) {
+  final c = (v.abs() * 100).round();
+  final e = '${c ~/ 100}', d = (c % 100).toString().padLeft(2, '0');
+  final b = StringBuffer();
+  for (var i = 0; i < e.length; i++) {
+    if (i > 0 && (e.length - i) % 3 == 0) b.write(',');
+    b.write(e[i]);
+  }
+  return '${v < 0 && c > 0 ? '-' : ''}$b.$d';
+}
+
+/// "S/ 129.90"
+String soles(num v) => 'S/ ${numero2(v)}';
+
+/// Lee lo que escribe una persona: "129,90", "S/ 1,200.50". Devuelve null si no es un número.
+double? leerMonto(String s) {
+  var t = s.replaceAll(RegExp(r'[^0-9.,-]'), '');
+  if (t.isEmpty) return null;
+  if (t.contains(',') && t.contains('.')) {
+    t = t.replaceAll(',', '');
+  } else if (RegExp(r',\d{1,2}$').hasMatch(t)) {
+    t = t.replaceAll(',', '.');
+  } else {
+    t = t.replaceAll(',', '');
+  }
+  return double.tryParse(t);
+}
+
+double redondear(num v) => (v * 100 + (v < 0 ? -1e-6 : 1e-6)).round() / 100;
+
+const meses = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'set', 'oct', 'nov', 'dic'];
+const diasSemana = ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'];
+
+/// Hora de Lima (UTC-5 todo el año), sin importar la zona del equipo.
+DateTime aLima(DateTime d) => d.toUtc().subtract(const Duration(hours: 5));
+DateTime ahoraLima() => aLima(DateTime.now());
+DateTime hoyLima() {
+  final a = ahoraLima();
+  return DateTime.utc(a.year, a.month, a.day);
+}
+
+String dosDigitos(int n) => n.toString().padLeft(2, '0');
+
+/// "28/12/2026"
+String fecha(DateTime d) => '${dosDigitos(d.day)}/${dosDigitos(d.month)}/${d.year}';
+
+/// "2026-12-28", como lo espera la base de datos.
+String fechaIso(DateTime d) => '${d.year}-${dosDigitos(d.month)}-${dosDigitos(d.day)}';
+
+/// "28 dic"
+String fechaCorta(DateTime d) => '${d.day} ${meses[d.month - 1]}';
+
+/// "28 dic, 14:05" a partir de un instante de la base de datos.
+String momento(Object? iso) {
+  final d = DateTime.tryParse('$iso');
+  if (d == null) return '';
+  final l = aLima(d);
+  return '${fechaCorta(l)}, ${dosDigitos(l.hour)}:${dosDigitos(l.minute)}';
+}
+
+String numeroComprobante(Object? serie, Object? numero) => '$serie-${'$numero'.padLeft(8, '0')}';
+
+const nombresTipo = {'01': 'Factura', '03': 'Boleta', '07': 'Nota de crédito', 'NV': 'Nota de venta'};
+const nombresMedio = {
+  'efectivo': 'Efectivo', 'yape': 'Yape', 'plin': 'Plin', 'tarjeta': 'Tarjeta',
+  'transferencia': 'Transferencia', 'vale': 'Vale', 'contraentrega': 'Al recibir',
+};
+const nombresPublico = {'mujer': 'Mujer', 'hombre': 'Hombre', 'ninos': 'Niños', 'bebe': 'Bebé', 'unisex': 'Unisex'};
+const nombresDocumento = {'1': 'DNI', '6': 'RUC', '4': 'Carné de extranjería', '7': 'Pasaporte', '0': 'Sin documento'};
+
+/// Dígito verificador del RUC (módulo 11), igual que en la base de datos.
+bool rucValido(String r) {
+  if (!RegExp(r'^(10|15|16|17|20)\d{9}$').hasMatch(r)) return false;
+  const p = [5, 4, 3, 2, 7, 6, 5, 4, 3, 2];
+  var s = 0;
+  for (var i = 0; i < 10; i++) {
+    s += int.parse(r[i]) * p[i];
+  }
+  var d = 11 - s % 11;
+  if (d == 10) d = 0;
+  if (d == 11) d = 1;
+  return '$d' == r[10];
+}
+
+bool documentoValido(String tipo, String n) => switch (tipo) {
+  '6' => rucValido(n),
+  '1' => RegExp(r'^\d{8}$').hasMatch(n),
+  '4' || '7' => RegExp(r'^[A-Za-z0-9]{6,12}$').hasMatch(n),
+  _ => true,
+};
+
+String sinTildes(String s) {
+  const de = 'áéíóúüñÁÉÍÓÚÜÑ', a = 'aeiouunAEIOUUN';
+  final b = StringBuffer();
+  for (final c in s.split('')) {
+    final i = de.indexOf(c);
+    b.write(i < 0 ? c : a[i]);
+  }
+  return b.toString();
+}
+
+/// Busca todas las palabras, sin importar tildes, mayúsculas ni el orden.
+bool coincide(String texto, String consulta) {
+  final t = sinTildes(texto).toLowerCase();
+  return sinTildes(consulta).toLowerCase().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).every(t.contains);
+}
+
+/// "Alba & Retama" → "alba-retama"
+String direccionWeb(String nombre) {
+  final s = sinTildes(nombre).toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-').replaceAll(RegExp(r'^-+|-+$'), '');
+  return s.length > 40 ? s.substring(0, 40).replaceAll(RegExp(r'-+$'), '') : s;
+}

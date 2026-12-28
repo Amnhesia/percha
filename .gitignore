@@ -1,0 +1,16 @@
+node_modules/
+.env
+.env.*
+!.env.ejemplo
+build/
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+*.iml
+.idea/
+supabase/.temp/
+supabase/.branches/
+sitio/
+*.pfx
+*.p12
+*.pem

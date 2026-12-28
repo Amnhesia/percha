@@ -1,0 +1,15 @@
+{
+  "name": "percha",
+  "private": true,
+  "description": "Percha: gestión, facturación electrónica SUNAT y tienda web para negocios de ropa",
+  "scripts": {
+    "supabase": "supabase",
+    "db:push": "supabase db push",
+    "functions:deploy": "supabase functions deploy --use-api"
+  },
+  "devDependencies": {
+    "@supabase/supabase-js": "^2.121.0",
+    "deno": "^2.0.0",
+    "supabase": "^2.0.0"
+  }
+}
