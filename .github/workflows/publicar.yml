@@ -44,21 +44,32 @@ jobs:
       - run: |
           for f in supabase/functions/*/index.ts; do deno check --node-modules-dir=none "$f"; done
 
+  # Sin servidor conectado se prueba todo, pero no se publica una web que no podría abrir.
+  servidor:
+    runs-on: ubuntu-latest
+    outputs:
+      listo: ${{ steps.ver.outputs.listo }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: publico.json, sparse-checkout-cone-mode: false }
+      - id: ver
+        run: |
+          if jq -e '(.SUPABASE_URL | length > 0) and (.SUPABASE_ANON_KEY | length > 0)' publico.json > /dev/null; then
+            echo "listo=si" >> "$GITHUB_OUTPUT"
+          else
+            echo "listo=no" >> "$GITHUB_OUTPUT"
+            echo "::notice file=publico.json::Falta conectar Supabase: completa publico.json (ver README) y se publicará."
+          fi
+
   construir:
-    if: github.event_name != 'pull_request'
-    needs: [probar, funciones]
+    if: github.event_name != 'pull_request' && needs.servidor.outputs.listo == 'si'
+    needs: [probar, funciones, servidor]
     runs-on: ubuntu-latest
     strategy:
       matrix:
         app: [gestion, tienda]
     steps:
       - uses: actions/checkout@v4
-      - name: Comprobar que ya hay un servidor conectado
-        run: |
-          if [ -z "$(jq -r '.SUPABASE_URL' publico.json)" ]; then
-            echo "::error file=publico.json::Falta conectar Supabase: escribe SUPABASE_URL y SUPABASE_ANON_KEY en publico.json (ver README)."
-            exit 1
-          fi
       - uses: subosito/flutter-action@v2
         with: { channel: stable, flutter-version: '${{ env.FLUTTER }}', cache: true }
       - working-directory: apps/${{ matrix.app }}
