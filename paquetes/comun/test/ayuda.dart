@@ -1,7 +1,7 @@
 import 'package:comun/comun.dart';
 
 DatosTienda tiendaDePrueba({int prendas = 9}) => DatosTienda(
-  tienda: {'nombre': 'Retama', 'slug': 'retama', 'direccion': 'Jr. Gamarra 123', 'distrito': 'LA VICTORIA', 'provincia': 'LIMA', 'telefono': '987654321', 'ruc': '20000000001', 'correo': 'hola@retama.pe'},
+  tienda: {'nombre': 'Retama', 'slug': 'retama', 'direccion': 'Jr. Gamarra 123', 'distrito': 'LA VICTORIA', 'provincia': 'LIMA', 'telefono': '987654321', 'ruc': '20000000001', 'correo': 'hola@retama.test'},
   web: {'whatsapp': '987654321', 'mostrar_precios': true, 'recojo': true, 'horario': 'Lunes a sábado de 10 a 20 h', 'instagram': 'retama', 'zonas_envio': [{'nombre': 'Lima', 'costo': 10, 'plazo': '48 horas'}]},
   categorias: [for (final (i, s) in siluetas.keys.indexed) Categoria('c$i', siluetas[s]!, s)],
   prendas: [for (var i = 0; i < prendas; i++) Prenda.de({

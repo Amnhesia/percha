@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#1F3A34">
+  <title>Percha, gestión y web para tiendas de ropa</title>
+  <link rel="icon" type="image/png" href="gestion/favicon.png">
+  <style>
+    @font-face { font-family: Archivo; src: url(archivo.ttf); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; font-family: Archivo, system-ui, sans-serif; color: #13211D; background: #F3F5F4; line-height: 1.5; }
+    header { background: #1F3A34; color: #fff; padding: clamp(28px, 6vw, 72px) clamp(20px, 6vw, 88px) 0; overflow: hidden; }
+    h1 { margin: 0; font-size: clamp(38px, 7vw, 84px); line-height: 1; font-weight: 700; font-stretch: 120%; letter-spacing: -.01em; }
+    header p { max-width: 34ch; margin: 18px 0 0; font-size: clamp(17px, 2vw, 21px); color: #D5E0DB; }
+    .barra { height: 5px; margin: clamp(36px, 6vw, 64px) calc(-1 * clamp(20px, 6vw, 88px)) 0; background: #86A89B; }
+    main { display: flex; flex-wrap: wrap; gap: 28px clamp(24px, 4vw, 56px); padding: 0 clamp(20px, 6vw, 88px) 72px; }
+    a { position: relative; display: block; width: min(100%, 370px); margin-top: 46px; padding: 46px 28px 28px; background: #fff; color: inherit; text-decoration: none; clip-path: polygon(34px 0, calc(100% - 34px) 0, 100% 34px, 100% 100%, 0 100%, 0 34px); transform-origin: 50% -46px; transition: transform .25s ease; }
+    a::before { content: ""; position: absolute; top: 16px; left: 50%; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: #F3F5F4; box-shadow: inset 0 0 0 2px #C9D4CE; }
+    a:hover { transform: rotate(1.2deg); }
+    a:focus-visible { outline: 3px solid #A3154C; outline-offset: -6px; }
+    h2 { margin: 0 0 6px; font-size: 27px; line-height: 1.15; font-stretch: 112%; }
+    a p { margin: 0 0 20px; color: #55645E; }
+    span { display: inline-block; padding: 12px 18px; border-radius: 6px; background: #A3154C; color: #fff; font-weight: 600; }
+    @media (prefers-reduced-motion: reduce) { a { transition: none; } a:hover { transform: none; } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Percha</h1>
+    <p>Una tienda de ropa, dos webs: la que usa el equipo para trabajar y la que ven sus clientes.</p>
+    <div class="barra"></div>
+  </header>
+  <main>
+    <a href="gestion/">
+      <h2>Gestión</h2>
+      <p>Prendas por talla y color, ventas, comprobantes SUNAT, caja, pedidos y el diseño de la web.</p>
+      <span>Entrar a la gestión</span>
+    </a>
+    <a href="tienda/#/retama">
+      <h2>Web de la tienda</h2>
+      <p>Retama, la tienda de muestra: catálogo, bolsa, pedidos y WhatsApp.</p>
+      <span>Ver la tienda</span>
+    </a>
+  </main>
+</body>
+</html>

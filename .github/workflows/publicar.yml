@@ -1,0 +1,91 @@
+name: Probar y publicar
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER: 3.50.4
+
+jobs:
+  probar:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        carpeta: [paquetes/comun, apps/gestion, apps/tienda]
+    defaults:
+      run:
+        working-directory: ${{ matrix.carpeta }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, flutter-version: '${{ env.FLUTTER }}', cache: true }
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+
+  funciones:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with: { deno-version: v2.x }
+      - run: |
+          for f in supabase/functions/*/index.ts; do deno check --node-modules-dir=none "$f"; done
+
+  construir:
+    if: github.event_name != 'pull_request'
+    needs: [probar, funciones]
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        app: [gestion, tienda]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Comprobar que ya hay un servidor conectado
+        run: |
+          if [ -z "$(jq -r '.SUPABASE_URL' publico.json)" ]; then
+            echo "::error file=publico.json::Falta conectar Supabase: escribe SUPABASE_URL y SUPABASE_ANON_KEY en publico.json (ver README)."
+            exit 1
+          fi
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, flutter-version: '${{ env.FLUTTER }}', cache: true }
+      - working-directory: apps/${{ matrix.app }}
+        run: |
+          flutter build web --release --no-web-resources-cdn \
+            --base-href "/${{ github.event.repository.name }}/${{ matrix.app }}/" \
+            --dart-define-from-file=../../publico.json \
+            --dart-define=TIENDA_WEB="https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${{ github.event.repository.name }}/tienda/"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.app }}
+          path: apps/${{ matrix.app }}/build/web
+
+  publicar:
+    needs: construir
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.paginas.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: portada }
+      - uses: actions/download-artifact@v4
+        with: { path: sitio }
+      - run: cp portada/* sitio/
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: sitio }
+      - id: paginas
+        uses: actions/deploy-pages@v4

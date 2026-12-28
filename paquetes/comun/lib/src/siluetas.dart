@@ -121,6 +121,40 @@ class PintorPrenda extends CustomPainter {
 }
 
 /// La foto de la prenda en ese color o, si no hay, su silueta.
+/// Una foto colgada de la barra con dos pinzas, como en el escaparate.
+class FotoColgada extends StatelessWidget {
+  const FotoColgada(this.prenda, {super.key, required this.percha, this.esquinas = 4});
+  final Prenda prenda;
+  final Color percha;
+  final double esquinas;
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (_, m) {
+    // Misma escala que los dibujos, para que todos los ganchos queden a la par.
+    final e = (m.maxWidth / 104).clamp(0.0, m.maxHeight / 144);
+    return Stack(children: [
+      Positioned(left: 6 * e, right: 6 * e, top: 34 * e, bottom: 0, child: ClipRRect(borderRadius: BorderRadius.circular(esquinas), child: ImagenPrenda(prenda))),
+      Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _Pinzas(percha, e)))),
+    ]);
+  });
+}
+
+class _Pinzas extends CustomPainter {
+  const _Pinzas(this.color, this.e);
+  final Color color;
+  final double e;
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.translate(size.width / 2 - 50 * e, 22 * e);
+    canvas.scale(e);
+    canvas.drawPath(_svg('M 50 8 L 50 1 C 50 -4 57 -5 57 -11 C 57 -18 46 -19 44 -12 M 28 8 L 72 8'), Paint()..color = color..style = PaintingStyle.stroke..strokeWidth = 1.8..strokeCap = StrokeCap.round..strokeJoin = StrokeJoin.round);
+    for (final x in const [34.0, 66.0]) {
+      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(x, 12.5), width: 5, height: 11), const Radius.circular(1)), Paint()..color = color.withValues(alpha: 1));
+    }
+  }
+  @override
+  bool shouldRepaint(_Pinzas o) => o.color != color || o.e != e;
+}
+
 class ImagenPrenda extends StatelessWidget {
   const ImagenPrenda(this.prenda, {super.key, this.color, this.fondo, this.margen = .1, this.percha});
   final Prenda prenda;

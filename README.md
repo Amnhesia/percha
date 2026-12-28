@@ -1,0 +1,97 @@
+# Percha
+
+Gestión, facturación electrónica SUNAT y página web para tiendas de ropa. Son **dos webs** sobre los mismos datos:
+
+| | Para quién | Qué hace |
+|---|---|---|
+| **Gestión** (`apps/gestion`) | El equipo de la tienda y quien administra la plataforma | Prendas por talla y color, venta con lector, caja, boletas, facturas, notas de crédito, pedidos, reportes y el diseño de la web |
+| **Tienda** (`apps/tienda`) | Los clientes de la tienda | Catálogo, bolsa, pedidos, pago con Yape o Plin, WhatsApp, comprobantes y libro de reclamaciones |
+
+## Cómo se usa
+
+1. **Entregas el acceso.** Cuando un cliente acepta el contrato, entras con tu cuenta de plataforma, tocas *Crear tienda*, escribes su correo y contraseña y se los envías por WhatsApp desde la misma pantalla. Nadie puede registrarse por su cuenta.
+2. **La tienda completa su gestión.** Al entrar ve la guía *Deja tu tienda lista*: datos, prendas y stock. Mientras no termine, la parte de la web está cerrada.
+3. **Arma su web.** Elige una de seis plantillas y la cambia a su gusto: arrastra cuadros (un cuadro de venta de un jean, títulos, imágenes, ofertas…), jala sus bordes para poner dos, tres o cuatro por fila, sube su logo y sus fotos, y cambia colores y letras. Todo se guarda solo y se puede deshacer.
+4. **Autoriza qué se ve.** Cada prenda nueva queda *Por autorizar*. Con un check aparece en la web al instante; sin el check, solo existe en la gestión.
+5. **Conecta su WhatsApp.** Escribe su número y listo: los mensajes ya están escritos (consulta por una prenda, pedido, pago, cómo llegar, cambio de talla y los avisos al cliente) y se pueden ajustar.
+6. **Publica.** Los pedidos llegan solos a la gestión, con sonido.
+
+## Ponerlo en marcha
+
+Necesitas una cuenta de [Supabase](https://supabase.com) (base de datos y servidor) y Node 20 o superior.
+
+```bash
+npm install
+npx supabase login
+npx supabase link --project-ref TU-PROYECTO
+npx supabase db push             # tablas, reglas y funciones de la base
+npx supabase config push         # cierra el registro libre
+npx supabase functions deploy --use-api
+cp .env.ejemplo .env             # complétalo
+node --env-file=.env herramientas/preparar.mjs --muestra
+```
+
+El último comando crea tu cuenta de plataforma y la tienda de muestra **Retama**. Sin `--muestra` crea solo tu cuenta.
+
+Después escribe la dirección y la clave pública del proyecto en `publico.json`. Esas dos sí pueden estar en GitHub, porque viajan en cualquier web y lo que protege los datos son las reglas de la base. **La clave de servicio nunca va ahí.**
+
+### GitHub Pages
+
+En *Settings → Pages* elige **GitHub Actions** como origen. Cada cambio en `main` prueba todo y publica:
+
+- `https://TU-USUARIO.github.io/REPO/` portada con los dos enlaces
+- `…/gestion/` la gestión
+- `…/tienda/#/retama` la web de una tienda (cambia `retama` por su dirección)
+
+Con el plan gratuito de GitHub, Pages necesita que el repositorio sea público.
+
+### En tu computadora
+
+```bash
+npx supabase start
+cd apps/gestion && flutter run -d chrome --dart-define=SUPABASE_ANON_KEY=…   # la muestra "supabase status"
+```
+
+Flutter 3.50.4.
+
+## Facturación electrónica
+
+Todas las tiendas empiezan en el **entorno de pruebas de SUNAT**: se puede practicar sin valor tributario. La firma y el envío ocurren en el servidor (`supabase/functions/sunat`), nunca en el navegador.
+
+Para emitir de verdad, el dueño entra a *Ajustes → Facturación SUNAT* y:
+
+1. Registra RUC, razón social, dirección y distrito.
+2. Carga su certificado digital (`.pfx` o `.p12`) y un usuario SOL **secundario** con permiso para enviar comprobantes. Quedan cifrados y no se pueden volver a leer desde la aplicación.
+3. Si viene de otro sistema, indica sus series y el último número usado.
+4. Toca *Pasar a producción*.
+
+Cada venta se envía al momento. Si SUNAT o internet fallan, el servidor lo reintenta solo.
+
+**No incluye** ventas al crédito ni guías de remisión.
+
+## Pruebas
+
+```bash
+cd paquetes/comun && flutter test      # cuadros, plantillas y PDF
+cd apps/gestion && flutter test        # cada pantalla y ventana en computadora, tableta y celular
+cd apps/tienda && flutter test         # la web del cliente
+SUPABASE_URL=http://127.0.0.1:54321 ANON=… SERVICE=… node pruebas/flujo.mjs
+```
+
+La última recorre todo contra un Supabase local y envía comprobantes de prueba a SUNAT.
+
+## Cómo está organizado
+
+```
+apps/gestion        gestión y constructor de la web
+apps/tienda         web pública
+paquetes/comun      modelos, cuadros, plantillas, dibujos, mensajes y PDF (los usan las dos)
+supabase            base de datos y funciones del servidor
+portada             página de inicio de GitHub Pages
+herramientas        preparación de la nube
+pruebas             recorrido completo
+```
+
+Los cuadros del constructor y los de la web son los mismos (`paquetes/comun/lib/src/bloques.dart`), así que lo que se ve al editar es lo que verá el cliente.
+
+Las letras son de Google Fonts, con licencia abierta (`paquetes/comun/lib/letras/LICENCIAS.txt`).

@@ -2,6 +2,7 @@ import 'package:comun/comun.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gestion/sesion.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'pantallas_test.dart' show abrir, asentar;
 import 'servidor_falso.dart';
@@ -26,6 +27,7 @@ Future<void> Function(WidgetTester) escribir(String campo, String v) => (t) asyn
 Finder ayuda(String x) => find.byTooltip(x);
 
 void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
   Mapa vigente(ServidorFalso f) => f.tablas['comprobantes']!.first;
   final casos = <(String, String, List<Paso>, String, ServidorFalso Function()?)>[
     ('distrito', '/ajustes', ['La Victoria, Lima, Lima', escribir('', 'vict')], 'Lima, Lima', null),

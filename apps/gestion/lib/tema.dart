@@ -45,7 +45,7 @@ ThemeData temaGestion() {
     chipTheme: base.chipTheme.copyWith(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)), side: const BorderSide(color: Tinte.linea), backgroundColor: Colors.white, selectedColor: Tinte.chilca,
       checkmarkColor: Colors.white, labelStyle: const TextStyle(fontFamily: 'Archivo', fontSize: 14, fontWeight: FontWeight.w500, color: Tinte.tinta), secondaryLabelStyle: const TextStyle(fontFamily: 'Archivo', fontSize: 14, fontWeight: FontWeight.w600, color: Colors.white)),
     checkboxTheme: CheckboxThemeData(fillColor: WidgetStateProperty.resolveWith((e) => e.contains(WidgetState.selected) ? Tinte.bien : null), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5))),
-    switchTheme: SwitchThemeData(trackColor: WidgetStateProperty.resolveWith((e) => e.contains(WidgetState.selected) ? Tinte.bien : null)),
+    switchTheme: SwitchThemeData(trackColor: WidgetStateProperty.resolveWith((e) => e.contains(WidgetState.selected) ? Tinte.bien : const Color(0xFFE6EBE8)), trackOutlineColor: WidgetStateProperty.resolveWith((e) => e.contains(WidgetState.selected) ? Tinte.bien : const Color(0xFF8D9C94))),
     snackBarTheme: SnackBarThemeData(behavior: SnackBarBehavior.floating, backgroundColor: Tinte.tinta, contentTextStyle: const TextStyle(fontFamily: 'Archivo', fontSize: 15, color: Colors.white), shape: r8, width: 460),
     navigationBarTheme: NavigationBarThemeData(backgroundColor: Colors.white, indicatorColor: Tinte.chilca, height: 68, elevation: 3,
       iconTheme: WidgetStateProperty.resolveWith((e) => IconThemeData(color: e.contains(WidgetState.selected) ? Colors.white : Tinte.tenue)),

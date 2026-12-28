@@ -1,0 +1,171 @@
+{
+ "version": 1,
+ "plantilla": "colgador",
+ "tema": {
+  "fondo": "#FFFFFF",
+  "suave": "#F1EEF2",
+  "texto": "#231722",
+  "primario": "#A3154C",
+  "acento": "#F2B632",
+  "letra_titulos": "Archivo",
+  "letra_texto": "Archivo",
+  "esquinas": 4.0,
+  "tarjeta": "limpia",
+  "ancho": 1240.0
+ },
+ "anuncio": "",
+ "encabezado": "izquierda",
+ "paginas": [
+  {
+   "id": "inicio",
+   "titulo": "Inicio",
+   "en_menu": true,
+   "bloques": [
+    {
+     "id": "hvg5agvu",
+     "tipo": "portada",
+     "ancho": 12,
+     "p": {
+      "titulo": "Lo nuevo ya está colgado",
+      "bajada": "Mira cada prenda en su color y pide tu talla hoy.",
+      "boton": "Ver catálogo",
+      "accion": "catalogo",
+      "talla": "XL",
+      "alto": "L",
+      "fondo": "suave",
+      "colgador": true,
+      "completo": true
+     }
+    },
+    {
+     "id": "jkdbsced",
+     "tipo": "categorias",
+     "ancho": 12,
+     "p": {
+      "titulo": "Busca por prenda",
+      "estilo": "cuadros"
+     }
+    },
+    {
+     "id": "h6u4p4ud",
+     "tipo": "prendas",
+     "ancho": 12,
+     "p": {
+      "titulo": "Lo más nuevo",
+      "seleccion": "nuevas",
+      "cantidad": 8,
+      "columnas": 4,
+      "boton": "Ver todo",
+      "accion": "catalogo"
+     }
+    },
+    {
+     "id": "wurf369c",
+     "tipo": "banner",
+     "ancho": 7,
+     "p": {
+      "titulo": "Todo lo que está en oferta",
+      "bajada": "Hasta agotar tallas.",
+      "boton": "Ver ofertas",
+      "accion": "ofertas",
+      "fondo": "primario",
+      "alto": "M",
+      "talla": "L"
+     }
+    },
+    {
+     "id": "gq6mby7f",
+     "tipo": "whatsapp",
+     "ancho": 5,
+     "p": {
+      "titulo": "¿Dudas con la talla?",
+      "texto": "Mándanos tus medidas y te decimos cuál te queda.",
+      "boton": "Escríbenos",
+      "fondo": "acento",
+      "relleno": "M"
+     }
+    },
+    {
+     "id": "6nuvkjxp",
+     "tipo": "ventajas",
+     "ancho": 12,
+     "p": {
+      "items": [
+       {
+        "icono": "envio",
+        "titulo": "Envío gratis desde S/ 250.00",
+        "texto": "Elige tu zona al comprar."
+       },
+       {
+        "icono": "tienda",
+        "titulo": "Recoge en tienda",
+        "texto": "Jr. Gamarra 740, interior 12, La Victoria, Lima"
+       },
+       {
+        "icono": "cambio",
+        "titulo": "Cambios de talla",
+        "texto": "Con tu comprobante y la etiqueta puesta."
+       },
+       {
+        "icono": "whatsapp",
+        "titulo": "Te ayudamos a elegir",
+        "texto": "Escríbenos con tus medidas."
+       }
+      ],
+      "relleno": "S"
+     }
+    },
+    {
+     "id": "9f2whysq",
+     "tipo": "ubicacion",
+     "ancho": 12,
+     "p": {
+      "titulo": "Visítanos"
+     }
+    }
+   ]
+  },
+  {
+   "id": "nosotros",
+   "titulo": "Nosotros",
+   "en_menu": true,
+   "bloques": [
+    {
+     "id": "dia8cyhj",
+     "tipo": "titulo",
+     "ancho": 12,
+     "p": {
+      "texto": "Retama",
+      "talla": "L",
+      "bajada": "Escribe aquí tu historia: quién empezó la tienda, dónde hacen la ropa y qué cuidan en cada prenda."
+     }
+    },
+    {
+     "id": "h3ynqnyh",
+     "tipo": "imagen",
+     "ancho": 6,
+     "p": {
+      "alto": "L"
+     }
+    },
+    {
+     "id": "bvi4nhpg",
+     "tipo": "texto",
+     "ancho": 6,
+     "p": {
+      "texto": "Cuéntales a tus clientes por qué comprarte a ti. Una foto del taller o de la tienda ayuda más que diez adjetivos."
+     }
+    },
+    {
+     "id": "qxaurxy3",
+     "tipo": "ubicacion",
+     "ancho": 12,
+     "p": {
+      "titulo": "Visítanos",
+      "fondo": "suave"
+     }
+    }
+   ]
+  }
+ ]
+}

@@ -35,6 +35,7 @@ class _ConstructorState extends State<Constructor> {
   final desliza = ScrollController();
   final destino = ValueNotifier<(String, bool, bool)?>(null);
   final llaves = <String, GlobalKey>{};
+  final columnasDe = <String, int>{};
   final lienzo = GlobalKey();
   double? _dedo;
   Timer? _auto;
@@ -181,12 +182,36 @@ class _ConstructorState extends State<Constructor> {
       final pagina = MediaQuery(data: MediaQuery.of(context).copyWith(size: Size(w, m.maxHeight / escala)), child: EntornoWeb(datos: datos, diseno: o.diseno, estilo: estilo, ir: ir, whatsapp: (t) => avisar(context, 'Abre WhatsApp con: "$t"'), editando: !probando,
         child: Theme(data: estilo.material, child: Material(color: estilo.fondo, child: DefaultTextStyle(style: estilo.cuerpo(), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
           IgnorePointer(ignoring: !probando, child: const Encabezado()),
-          LienzoPagina(bloques: o.bloques, envolver: probando ? null : (b, c, col, hijo) => _cuadro(b, c, col, hijo, escala, w, angosto)),
+          probando ? LienzoPagina(bloques: o.bloques) : _pagina(LienzoPagina(bloques: o.bloques, envolver: (b, c, col, hijo) => _cuadro(b, c, col, hijo, escala, w, angosto))),
           if (!probando) _final(escala),
           IgnorePointer(ignoring: !probando, child: const PieWeb()),
         ]))))));
       return GestureDetector(onTap: () => o.elegir(null), child: Scrollbar(controller: desliza, child: SingleChildScrollView(controller: desliza, padding: EdgeInsets.symmetric(vertical: margenY), child: Center(child: _Escalado(ancho: w, escala: escala, child: pagina)))));
     });
+  }
+
+  /// Soltar en un espacio libre (al lado de un cuadro angosto o entre filas) lo pone junto al más cercano.
+  Widget _pagina(Widget hijo) => DragTarget<String>(
+    onMove: (x) => destino.value = _cercano(x.offset, x.data),
+    onLeave: (_) => destino.value = null,
+    onAcceptWithDetails: (x) { final d = _cercano(x.offset, x.data); d == null ? _termina() : _soltar(x.data, d.$1, d.$2); },
+    builder: (_, _, _) => hijo,
+  );
+
+  (String, bool, bool)? _cercano(Offset p, String dato) {
+    (String, bool, bool)? r;
+    var menor = double.infinity;
+    for (final b in obra!.bloques) {
+      final caja = llaves[b.id]?.currentContext?.findRenderObject() as RenderBox?;
+      if (caja == null || !caja.hasSize) continue;
+      final a = Rect.fromPoints(caja.localToGlobal(Offset.zero), caja.localToGlobal(caja.size.bottomRight(Offset.zero)));
+      final dx = math.max(math.max(a.left - p.dx, p.dx - a.right), 0.0), dy = math.max(math.max(a.top - p.dy, p.dy - a.bottom), 0.0), d = dx + dy * 4;
+      if (d >= menor) continue;
+      menor = d;
+      final entera = (columnasDe[b.id] ?? 12) >= 12;
+      r = dato == 'mover:${b.id}' ? null : (b.id, entera ? p.dy > a.center.dy : p.dx > a.center.dx, entera);
+    }
+    return r;
   }
 
   /// Zona para soltar al final de la página (o en una página vacía).
@@ -199,6 +224,7 @@ class _ConstructorState extends State<Constructor> {
 
   Widget _cuadro(Bloque b, int columnas, double col, Widget hijo, double escala, double anchoPagina, bool tactil) {
     final o = obra!, elegido = o.elegido?.id == b.id, k = 1 / escala, llave = llaves.putIfAbsent(b.id, GlobalKey.new);
+    columnasDe[b.id] = columnas;
     final contenido = ConstrainedBox(constraints: const BoxConstraints(minHeight: 34), child: IgnorePointer(child: hijo));
     final tocable = MouseRegion(cursor: SystemMouseCursors.grab, child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: () { o.elegir(b.id); if (tactil) _hojaPropiedades(); }, child: contenido));
     final feedback = _Fantasma(tipoBloque(b.tipo));

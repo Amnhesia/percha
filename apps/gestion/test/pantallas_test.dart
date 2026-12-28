@@ -28,6 +28,7 @@ Future<void> asentar(WidgetTester t) async { for (var i = 0; i < 8; i++) { await
 const tamanos = {'computadora': Size(1366, 900), 'tableta': Size(960, 1000), 'celular': Size(360, 740)};
 
 void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
   const rutas = ['/hoy', '/vender', '/prendas', '/prendas/nueva', '/prendas/p1', '/prendas/ingreso', '/ventas', '/ventas/pedidos', '/ventas/caja', '/ventas/clientes', '/ventas/reportes', '/web', '/web/whatsapp', '/web/entregas', '/web/datos', '/web/cupones', '/web/reclamos', '/web/diseno', '/ajustes', '/ajustes?ver=sunat', '/ajustes?ver=venta', '/ajustes?ver=equipo', '/elegir'];
   for (final e in tamanos.entries) {
     for (final r in rutas) {
@@ -146,8 +147,7 @@ void main() {
   });
 
   testWidgets('arrastrar un cuadro lo mueve y se guarda en el borrador', (t) async {
-    final f = ServidorFalso(), previa = Sesion(f);
-    await previa.entrar('a@b.c', 'correcta-1');
+    final f = ServidorFalso();
     Bloque titulo(String x) => Bloque(id: x, tipo: 'titulo', p: {'texto': 'Título $x'});
     f.tablas['tienda_web']!.first['borrador'] = Diseno(paginas: [Pagina(id: 'inicio', titulo: 'Inicio', bloques: [titulo('uno'), titulo('dos'), titulo('tres')])]).aMapa();
     await abrir(t, '/web/diseno', servidor: f, tamano: const Size(1500, 900));
@@ -167,6 +167,25 @@ void main() {
     await t.pump(const Duration(seconds: 2));
     await asentar(t);
     expect(Diseno.de(f.tablas['tienda_web']!.first['borrador'] as Mapa).inicio.bloques.length, 4);
+    expect(t.takeException(), isNull);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+  testWidgets('soltar en el espacio vacío deja el cuadro al lado del más cercano', (t) async {
+    final f = ServidorFalso();
+    Bloque titulo(String x, int ancho) => Bloque(id: x, tipo: 'titulo', ancho: ancho, p: {'texto': 'Título $x'});
+    f.tablas['tienda_web']!.first['borrador'] = Diseno(paginas: [Pagina(id: 'inicio', titulo: 'Inicio', bloques: [titulo('angosto', 4), titulo('medio', 12), titulo('ultimo', 4)])]).aMapa();
+    await abrir(t, '/web/diseno', servidor: f, tamano: const Size(1500, 900));
+    final g = await t.startGesture(t.getCenter(find.text('Título ultimo')), kind: PointerDeviceKind.mouse);
+    await g.moveBy(const Offset(0, -30));
+    await t.pump();
+    await g.moveTo(Offset(t.getTopRight(find.text('Título angosto')).dx + 300, t.getCenter(find.text('Título angosto')).dy));
+    await t.pump();
+    await g.moveBy(const Offset(4, 0));
+    await t.pump();
+    await g.up();
+    await asentar(t);
+    await t.pump(const Duration(seconds: 2));
+    expect([for (final x in Diseno.de(f.tablas['tienda_web']!.first['borrador'] as Mapa).inicio.bloques) x.id], ['angosto', 'ultimo', 'medio']);
     expect(t.takeException(), isNull);
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 

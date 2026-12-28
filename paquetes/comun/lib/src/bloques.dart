@@ -467,7 +467,7 @@ class _ColgadorState extends State<Colgador> with SingleTickerProviderStateMixin
             final t = ((a.value - i * .06) / .7).clamp(0.0, 1.0), k = Curves.easeOutCubic.transform(t);
             return Transform.translate(offset: Offset((1 - k) * 260, 0), child: Transform.rotate(alignment: const Alignment(0, -.96), angle: math.sin(t * math.pi * 4) * (1 - t) * .16, child: h));
           }, child: SizedBox(width: w, child: MouseRegion(cursor: SystemMouseCursors.click, child: GestureDetector(onTap: () => e.ir('prenda:${p.id}'), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Expanded(child: ImagenPrenda(p, percha: widget.tinta.withValues(alpha: .82))),
+            Expanded(child: p.fotos.isEmpty ? ImagenPrenda(p, percha: widget.tinta.withValues(alpha: .82)) : FotoColgada(p, percha: widget.tinta.withValues(alpha: .82), esquinas: s.tema.esquinas.clamp(0, 16).toDouble())),
             const SizedBox(height: 6),
             Text(p.nombre, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: s.cuerpo(t: 14.5, peso: 600, color: widget.tinta, altura: 1.3)),
             if (e.datos.conPrecios && p.precio != null) Padding(padding: EdgeInsets.only(bottom: widget.enPortada ? 18 : 0), child: Text(soles(p.precioFinal), textAlign: TextAlign.center, style: s.cuerpo(t: 14.5, color: widget.tinta.withValues(alpha: .8), altura: 1.3))),
