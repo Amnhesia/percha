@@ -49,7 +49,8 @@ String _mensaje(String m) {
   return m;
 }
 
-const _conId = {'prendas', 'clientes', 'comprobantes', 'pedidos', 'movimientos_stock', 'caja_movimientos', 'ingresos', 'reclamos'};
+/// Con qué se desempata cada tabla. Las prendas, igual que en la web pública: así el constructor muestra el mismo orden.
+const _desempate = {'prendas': 'codigo', 'clientes': 'id', 'comprobantes': 'id', 'pedidos': 'id', 'movimientos_stock': 'id', 'caja_movimientos': 'id', 'ingresos': 'id', 'reclamos': 'id'};
 
 class ServidorSupabase implements Servidor {
   ServidorSupabase(this.db);
@@ -114,7 +115,7 @@ class ServidorSupabase implements Servidor {
       PostgrestTransformBuilder<PostgrestList> t = q;
       if (orden != null) t = t.order(orden, ascending: !desc);
       // Desempate fijo: sin él, al leer por partes se podría repetir o saltar una fila.
-      if (orden != null && orden != 'id' && _conId.contains(tabla)) t = t.order('id', ascending: true);
+      if (orden != null && orden != _desempate[tabla] && _desempate[tabla] != null) t = t.order(_desempate[tabla]!, ascending: true);
       final n = limite == null ? 1000 : (limite - todo.length).clamp(1, 1000), i = desde + todo.length;
       final r = await t.range(i, i + n - 1);
       todo.addAll(listaDe(r));
