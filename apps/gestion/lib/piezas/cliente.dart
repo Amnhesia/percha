@@ -5,18 +5,25 @@ import 'package:comun/comun.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../config.dart';
 import '../servidor.dart';
 import '../sesion.dart';
 import '../tema.dart';
 import 'comunes.dart';
 
+/// Consulta oficial de RUC, para revisar a mano.
+const consultaRucSunat = 'https://e-consultaruc.sunat.gob.pe/cl-ti-itmrconsruc/FrameCriterioBusquedaWeb.jsp';
+
 class CamposCliente extends StatefulWidget {
-  const CamposCliente({super.key, required this.inicial, required this.alCambiar, this.soloRuc = false, this.opcional = true, this.conContacto = false});
+  const CamposCliente({super.key, required this.inicial, required this.alCambiar, this.soloRuc = false, this.opcional = true, this.conContacto = false, this.buscarAlAbrir = false});
   final Mapa inicial;
   final ValueChanged<Mapa> alCambiar;
 
   /// Factura: solo RUC.
   final bool soloRuc, opcional, conContacto;
+
+  /// El documento ya viene escrito (un pedido de la web): se completan los datos sin tener que tocarlo.
+  final bool buscarAlAbrir;
   @override
   State<CamposCliente> createState() => _CamposClienteState();
 }
@@ -29,8 +36,19 @@ class _CamposClienteState extends State<CamposCliente> {
   late final tel = TextEditingController(text: widget.inicial['telefono'] as String? ?? '');
   late final cor = TextEditingController(text: widget.inicial['correo'] as String? ?? '');
   String nota = '';
-  bool buscando = false, avisoMalo = false;
+  bool buscando = false, avisoMalo = false, reintentar = false, verSunat = false;
   int _n = 0;
+
+  /// Lo que se llenó solo, por campo. Si cambia el documento y nadie lo corrigió a mano, se retira: es de otra persona.
+  final _puesto = <TextEditingController, String>{};
+  void _poner(TextEditingController c, Object? v) { if (v != null && '$v'.isNotEmpty) { c.text = '$v'; _puesto[c] = c.text; } }
+  void _retirar() { _puesto.forEach((c, v) { if (c.text == v) c.clear(); }); _puesto.clear(); }
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.buscarAlAbrir) WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted && num.text.length == (tipo == '6' ? 11 : 8)) _documento(num.text); });
+  }
 
   void _emitir() {
     final n = num.text.trim();
@@ -40,33 +58,42 @@ class _CamposClienteState extends State<CamposCliente> {
   Future<void> _documento(String v) async {
     // Un RUC pegado o escrito en el campo de DNI cambia solo el tipo.
     if (tipo == '1' && v.length == 11 && rucValido(v)) setState(() => tipo = '6');
+    _retirar();
     _emitir();
     final yo = ++_n, largo = tipo == '6' ? 11 : 8;
     if (tipo != '1' && tipo != '6') return;
-    if (v.length != largo) { if (nota.isNotEmpty || buscando) setState(() { nota = ''; buscando = false; }); return; }
-    if (tipo == '6' && !rucValido(v)) return setState(() { nota = 'Ese RUC no existe: revisa los números'; avisoMalo = true; });
-    setState(() { buscando = true; nota = 'Buscando'; avisoMalo = false; });
+    if (v.length != largo) { if (nota.isNotEmpty || buscando) setState(() { nota = ''; buscando = reintentar = verSunat = false; }); return; }
+    if (tipo == '6' && !rucValido(v)) return setState(() { nota = 'Ese RUC no existe: revisa los números'; avisoMalo = true; buscando = reintentar = verSunat = false; });
+    setState(() { buscando = true; nota = 'Buscando'; avisoMalo = reintentar = verSunat = false; });
     final s = Alcance.leer(context);
     Mapa r;
     try {
       r = await s.s.funcion('consulta-documento', {'tienda_id': s.id, 'tipo': tipo == '6' ? 'ruc' : 'dni', 'numero': v});
     } on ErrorServidor catch (e) {
-      r = {'mensaje': e.mensaje};
+      r = {'mensaje': e.mensaje, 'reintentar': true};
     }
     if (!mounted || yo != _n) return;
     setState(() {
       buscando = false;
       avisoMalo = false;
       if (r['nombre'] != null) {
-        nom.text = '${r['nombre']}';
-        if (r['direccion'] != null) dir.text = '${r['direccion']}';
-        if (r['telefono'] != null) tel.text = '${r['telefono']}';
-        if (r['correo'] != null) cor.text = '${r['correo']}';
+        _poner(nom, r['nombre']);
+        _poner(dir, r['direccion']);
+        _poner(tel, r['telefono']);
+        _poner(cor, r['correo']);
         final mal = r['estado'] != null && r['estado'] != 'ACTIVO' || r['condicion'] != null && r['condicion'] != 'HABIDO';
         avisoMalo = mal;
-        nota = r['fuente'] == 'clientes' ? 'Ya es cliente de la tienda' : (mal ? 'En SUNAT figura ${r['estado']} y ${r['condicion']}' : 'Encontrado en SUNAT');
+        nota = switch (r['fuente']) {
+          'clientes' => 'Ya es cliente de la tienda',
+          'dni' => 'Nombre encontrado por el DNI. Confírmalo con el cliente.',
+          _ when mal => 'En SUNAT figura ${r['estado']} y ${r['condicion']}. Revísalo antes de emitir una factura.',
+          _ when tipo == '6' && r['direccion'] == null => 'Encontrado en SUNAT, que no publica la dirección de este RUC: escríbela a mano.',
+          _ => 'Encontrado en SUNAT',
+        };
       } else {
-        nota = '${r['mensaje'] ?? 'Escribe el nombre a mano'}';
+        nota = Config.demo && tipo == '1' ? 'En la demostración solo se encuentra a personas con RUC. Escribe el nombre a mano.' : '${r['mensaje'] ?? 'Escribe el nombre a mano'}';
+        reintentar = r['reintentar'] == true && !(Config.demo && tipo == '1');
+        verSunat = tipo == '6';
       }
     });
     _emitir();
@@ -90,13 +117,17 @@ class _CamposClienteState extends State<CamposCliente> {
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
     Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
       if (!widget.soloRuc) ...[
-        SizedBox(width: 118, child: Elegir('Documento', tipo, const {'1': 'DNI', '6': 'RUC', '4': 'Carné ext.', '7': 'Pasaporte'}, (v) { setState(() { tipo = v!; nota = ''; }); _documento(num.text); })), const SizedBox(width: 10),
+        SizedBox(width: 118, child: Elegir('Documento', tipo, const {'1': 'DNI', '6': 'RUC', '4': 'Carné ext.', '7': 'Pasaporte'}, (v) { setState(() { tipo = v!; nota = ''; reintentar = verSunat = false; }); _documento(num.text); })), const SizedBox(width: 10),
       ],
       Expanded(child: TextField(controller: num, keyboardType: tipo == '1' || tipo == '6' ? TextInputType.number : TextInputType.text, onChanged: _documento,
         inputFormatters: [if (tipo == '1' || tipo == '6') FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(tipo == '1' || tipo == '6' ? 11 : 12)],
         decoration: InputDecoration(labelText: widget.soloRuc ? 'RUC del cliente' : (widget.opcional ? 'Número (opcional)' : 'Número'), suffixIcon: buscando ? const Padding(padding: EdgeInsets.all(14), child: SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2.4))) : null))),
     ]),
     if (nota.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(4, 6, 4, 0), child: Semantics(liveRegion: true, child: Text(nota, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500, color: avisoMalo ? Tinte.mal : Tinte.tenue)))),
+    if (reintentar || verSunat) Wrap(children: [
+      if (reintentar) TextButton(onPressed: () => _documento(num.text), child: const Text('Buscar otra vez')),
+      if (verSunat) TextButton(onPressed: () => Alcance.leer(context).abrir(Uri.parse(consultaRucSunat)), child: const Text('Ver en SUNAT')),
+    ]),
     if (num.text.isNotEmpty || !widget.opcional) ...[
       const SizedBox(height: 10),
       CampoTexto(tipo == '6' ? 'Razón social o nombre' : 'Nombre completo', nom, max: 200, alCambiar: (_) => _emitir()),

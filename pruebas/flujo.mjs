@@ -75,6 +75,23 @@ try {
   await falla('ni vende en ella', vecina.rpc('vender', { p_tienda: T, p_datos: { tipo: 'NV' }, p_items: [{ variante_id: v28.id, cantidad: 1 }], p_pagos: [] }), /acceso/);
   ok('un anónimo no lee tablas', !!(await anon.from('prendas').select('id')).error);
 
+  console.log('\n3b. Completar datos por RUC y DNI');
+  const doc = (c, tipo, numero, tienda_id = T) => fn(c, 'consulta-documento', { tienda_id, tipo, numero });
+  const caido = (d) => /no responde/.test(d.mensaje ?? '');       // el padrón es un sitio aparte: si no contesta, no es un error de Percha
+  let d = await doc(vend, 'ruc', '20131312955'); ok('RUC: razón social, dirección y estado', caido(d) || (d.fuente === 'sunat' && /SUPERINTENDENCIA/.test(d.nombre) && d.estado === 'ACTIVO' && !!d.calle && !!d.ubigeo), d);
+  d = await doc(vend, 'ruc', '20131312954'); ok('RUC con un dígito mal', /no es válido/.test(d.error ?? ''), d);
+  d = await doc(vecina, 'ruc', '20131312955'); ok('una tienda no consulta por otra', /No tienes acceso/.test(d.error ?? ''), d);
+  d = await doc(plat, 'ruc', '20131312955', null); ok('la plataforma consulta al crear una tienda', caido(d) || d.fuente === 'sunat', d);
+  d = await doc(dueno, 'ruc', '20131312955', null); ok('sin tienda, nadie más', /Indica la tienda/.test(d.error ?? ''), d);
+  await falla('el turno del DNI no se toca desde fuera', dueno.rpc('consulta_dni_turno'), /permission/);
+  if (process.env.DNI_SIMULADO === 'si') {        // nunca se consultan DNI inventados en el servicio de verdad: podrían ser de alguien
+    d = await doc(vend, 'dni', '00000001'); ok('DNI: apellidos y nombres', d.fuente === 'dni' && d.nombre === 'PRUEBA ÑAHUI UNO' && !('direccion' in d), d);
+    debe(await vend.from('clientes').insert({ tienda_id: T, tipo_doc: '1', num_doc: '00000001', nombre: 'Uno Prueba', telefono: '987000111' }).select());
+    d = await doc(vend, 'dni', '00000001'); ok('la segunda vez sale de tus clientes', d.fuente === 'clientes' && d.telefono === '987000111', d);
+    d = await doc(vend, 'dni', '00000002'); ok('segundo turno', d.fuente === 'dni', d);
+    d = await doc(vend, 'dni', '00000003'); ok('sin turno sigue con el padrón y deja escribir a mano', d.fuente !== 'dni' && (d.fuente === 'sunat' || d.reintentar === true), d);
+  }
+
   console.log('\n4. Caja y venta');
   const vender = (c, datos, items, pagos) => c.rpc('vender', { p_tienda: T, p_datos: { clave: crypto.randomUUID(), ...datos }, p_items: items, p_pagos: pagos });
   const ef = (monto) => [{ medio: 'efectivo', monto }];
@@ -189,7 +206,7 @@ try {
   await falla('suspendida no vende', vender(dueno, { tipo: 'NV' }, [{ variante_id: pima.id, cantidad: 1 }], [{ medio: 'yape', monto: 39.9 }]), /suspendida/);
   ok('suspendida sale de línea', debe(await anon.rpc('tienda_publica', { p_clave: slug })) === null);
   ok('suspendida sí consulta', debe(await dueno.from('prendas').select('id')).length === 2);
-  const d = await fn(vend, 'consulta-documento', { tienda_id: T, tipo: 'ruc', numero: '20131312955' }); ok('consulta de RUC en el padrón', d.fuente === 'sunat' || /no responde/.test(d.mensaje ?? ''), d);
+  r = await fn(vend, 'consulta-documento', { tienda_id: T, tipo: 'ruc', numero: '20131312955' }); ok('suspendida no consulta documentos', /suspendida/.test(r.error ?? ''), r);
 } catch (e) { mal.push('se detuvo: ' + e.message); console.error(e); }
 finally {
   for (const t of tiendas.filter(Boolean)) await srv.from('tiendas').delete().eq('id', t);

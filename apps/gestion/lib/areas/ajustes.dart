@@ -49,19 +49,20 @@ class _DatosState extends State<_Datos> {
 
   Future<void> _buscar() async {
     if (!rucValido(ruc.text)) throw ErrorServidor('Ese RUC no existe: revisa los números.');
-    final r = await s.s.funcion('consulta-documento', {'tienda_id': s.id, 'tipo': 'ruc', 'numero': ruc.text});
+    final n = ruc.text, r = await s.s.funcion('consulta-documento', {'tienda_id': s.id, 'tipo': 'ruc', 'numero': n});
+    if (!mounted || ruc.text != n) return;          // cambió el número mientras se buscaba
     if (r['nombre'] == null) return setState(() => nota = '${r['mensaje'] ?? 'No se encontró. Escribe los datos a mano.'}');
     String? d;
     if (r['ubigeo'] != null) { final u = (await s.s.leer('ubigeos', iguales: {'codigo': r['ubigeo']})).firstOrNull; if (u != null) d = enTitulo('${u['distrito']}, ${u['provincia']}, ${u['departamento']}'); }
     if (!mounted) return;
-    setState(() { razon.text = '${r['nombre']}'; if (r['calle'] != null) direccion.text = '${r['calle']}'; if (d != null) { ubigeo = '${r['ubigeo']}'; distrito = d; } nota = r['calle'] == null ? 'SUNAT no publica la dirección de este RUC: escríbela a mano.' : 'Datos traídos del padrón de SUNAT.'; });
+    setState(() { razon.text = '${r['nombre']}'; if (r['calle'] != null) direccion.text = '${r['calle']}'; if (d != null) { ubigeo = '${r['ubigeo']}'; distrito = d; } nota = r['calle'] == null ? 'SUNAT no publica la dirección de este RUC: escríbela a mano.' : 'Datos traídos del padrón de SUNAT.'; if (r['estado'] != 'ACTIVO' || r['condicion'] != 'HABIDO') nota = 'En SUNAT figura ${r['estado']} y ${r['condicion']}: así no podrás emitir. $nota'; });
   }
 
   @override
   Widget build(BuildContext context) => Hoja(titulo: 'Datos de la tienda', nota: 'Salen en tus comprobantes y en tu web.', hijo: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
     Campos([
       CampoTexto('Nombre comercial', nombre, max: 80), CampoTexto('Dirección web', slug, max: 40, ayuda: 'Si la cambias, el enlace anterior deja de funcionar'),
-      CampoTexto('RUC', ruc, teclado: TextInputType.number, max: 11, formatos: soloDigitos, activo: s.beta, ayuda: s.beta ? null : 'Ya emites con este RUC', error: ruc.text.length == 11 && !rucValido(ruc.text) ? 'Ese RUC no existe' : null, alCambiar: (_) => setState(() {})), Align(alignment: Alignment.centerLeft, child: BotonEspera('Traer datos de SUNAT', tenue: true, icono: Icons.manage_search, alTocar: ruc.text.length == 11 && s.beta ? _buscar : null)),
+      CampoTexto('RUC', ruc, teclado: TextInputType.number, max: 11, formatos: soloDigitos, activo: s.beta, ayuda: s.beta ? null : 'Ya emites con este RUC', error: ruc.text.length == 11 && !rucValido(ruc.text) ? 'Ese RUC no existe' : null, alCambiar: (v) { setState(() => nota = ''); if (v.length == 11 && rucValido(v)) intentar(context, _buscar); }), Align(alignment: Alignment.centerLeft, child: BotonEspera('Traer datos de SUNAT', tenue: true, icono: Icons.manage_search, alTocar: ruc.text.length == 11 && s.beta ? _buscar : null)),
       if (nota.isNotEmpty) Ancho(Aviso(nota, clase: 'info')), Ancho(CampoTexto('Razón social', razon, max: 200)), Ancho(CampoTexto('Dirección', direccion, max: 200, pista: 'Jr. Gamarra 740, interior 12')),
       Ancho(CampoDistrito(distrito, (c, d) => setState(() { ubigeo = c; distrito = d; }))), CampoTexto('Teléfono', telefono, teclado: TextInputType.phone, max: 30), CampoTexto('Correo', correo, teclado: TextInputType.emailAddress, max: 120),
     ], minimo: 300), const SizedBox(height: 20),

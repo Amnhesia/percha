@@ -10,10 +10,23 @@ const responder = (cuerpo, status = 200, cabeceras = {}) =>
   new Response(cuerpo === undefined || status === 204 ? null : typeof cuerpo === 'string' ? cuerpo : JSON.stringify(cuerpo), { status, headers: { 'Content-Type': 'application/json', ...cabeceras } });
 class Falla extends Error { constructor(status, cuerpo) { super(cuerpo.message ?? cuerpo.msg ?? 'error'); this.status = status; this.cuerpo = cuerpo; } }
 
+const migrar = (pg, { sql }) => pg.exec(sql.replace(/^create extension if not exists pg_(net|cron);$/gm, ''));
+
+/** A una base que alguien ya usa le agrega solo lo nuevo, sin tocar sus datos. */
+export async function actualizar(pg, { migraciones }) {
+  await pg.exec('alter table public.demo_lista add column if not exists migracion text');
+  const puestas = new Set((await pg.query('select migracion from public.demo_lista')).rows.map((x) => x.migracion));
+  // La primera publicación no anotaba cuáles tenía: eran las del 28 de diciembre.
+  const faltan = migraciones.filter((m) => puestas.size ? !puestas.has(m.nombre) : m.nombre > '20261228999999');
+  for (const m of faltan) await pg.transaction(async (tx) => { await migrar(tx, m); });
+  if (faltan.length || !puestas.size) await anotar(pg, migraciones);
+}
+export const anotar = (pg, migraciones) => pg.exec(`delete from public.demo_lista; insert into public.demo_lista (migracion) values ${migraciones.map((m) => `('${m.nombre}')`).join(', ')}`);
+
 /** Prepara una base vacía: el esquema mínimo de Supabase, las migraciones y, si hay, los datos de muestra. */
 export async function instalar(pg, { base, migraciones, semilla }) {
   await pg.exec(base);
-  for (const m of migraciones) await pg.exec(m.replace(/^create extension if not exists pg_(net|cron);$/gm, ''));
+  for (const m of migraciones) await migrar(pg, m);
   await pg.exec(`create function public.demo_aviso_pedido() returns trigger language plpgsql as $$ begin
       perform pg_notify('demo_pedidos', json_build_object('type', tg_op, 'record', json_build_object('id', new.id, 'tienda_id', new.tienda_id, 'estado', new.estado))::text); return new; end $$;
     create trigger demo_aviso after insert or update on public.pedidos for each row execute function public.demo_aviso_pedido();`);

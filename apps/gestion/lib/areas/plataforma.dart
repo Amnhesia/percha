@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import '../marco.dart' show cambiarMiClave;
 import '../piezas/comunes.dart';
 import '../piezas/emision.dart' show mandarWhatsapp;
+import '../servidor.dart';
 import '../sesion.dart';
 import '../tema.dart';
 
@@ -134,13 +135,29 @@ class _FilaTienda extends StatelessWidget {
 
 Future<bool> crearTienda(BuildContext c) async {
   final nombre = TextEditingController(), slug = TextEditingController(), ruc = TextEditingController(), razon = TextEditingController(), dueno = TextEditingController(), correo = TextEditingController(), clave = TextEditingController(text: claveSugerida()), contacto = TextEditingController();
-  var ejemplo = false, slugPropio = false;
+  var ejemplo = false, slugPropio = false, notaRuc = 'Se puede poner después', razonPuesta = '';
+  /// Con el RUC completo trae la razón social del padrón de SUNAT.
+  Future<void> porRuc(BuildContext c, StateSetter pintar, String v) async {
+    if (razon.text == razonPuesta) razon.clear();
+    razonPuesta = '';
+    final completo = v.length == 11 && rucValido(v);
+    pintar(() => notaRuc = completo ? 'Buscando en SUNAT' : 'Se puede poner después');
+    if (!completo) return;
+    Mapa r;
+    try { r = await Alcance.leer(c).s.funcion('consulta-documento', {'tipo': 'ruc', 'numero': v}); } on ErrorServidor catch (e) { r = {'mensaje': e.mensaje}; }
+    if (!c.mounted || ruc.text != v) return;
+    pintar(() {
+      if (r['nombre'] == null) { notaRuc = '${r['mensaje'] ?? 'Escribe la razón social a mano'}'; return; }
+      if (razon.text.isEmpty) razon.text = razonPuesta = '${r['nombre']}';
+      notaRuc = r['estado'] == 'ACTIVO' && r['condicion'] == 'HABIDO' ? 'Encontrado en SUNAT' : 'En SUNAT figura ${r['estado']} y ${r['condicion']}';
+    });
+  }
   DateTime? hasta;
   final creada = await abrirPanel<bool>(c, titulo: 'Crear tienda', ancho: 640, cuerpo: (_) => StatefulBuilder(builder: (c, pintar) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
     Campos([
       CampoTexto('Nombre de la tienda', nombre, foco: true, max: 80, alCambiar: (v) { if (!slugPropio) slug.text = direccionWeb(v); }),
       CampoTexto('Dirección web', slug, max: 40, ayuda: 'Letras, números y guiones', alCambiar: (_) => slugPropio = true),
-      CampoTexto('RUC (opcional por ahora)', ruc, teclado: TextInputType.number, max: 11, formatos: soloDigitos, error: ruc.text.length == 11 && !rucValido(ruc.text) ? 'Ese RUC no existe' : null, ayuda: 'Se puede poner después', alCambiar: (_) => pintar(() {})),
+      CampoTexto('RUC (opcional por ahora)', ruc, teclado: TextInputType.number, max: 11, formatos: soloDigitos, error: ruc.text.length == 11 && !rucValido(ruc.text) ? 'Ese RUC no existe' : null, ayuda: notaRuc, alCambiar: (v) => porRuc(c, pintar, v)),
       CampoTexto('Razón social', razon, max: 200),
       CampoFecha('Contrato hasta', hasta, (d) => pintar(() => hasta = d), quitar: true),
       CampoTexto('Contacto', contacto, max: 200, ayuda: 'Celular del cliente, para enviarle el acceso'),

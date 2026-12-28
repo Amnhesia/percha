@@ -3,7 +3,6 @@
 import { PGlite } from '@electric-sql/pglite';
 import { unaccent } from '@electric-sql/pglite/contrib/unaccent';
 import { build } from 'esbuild';
-import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { crearServidor, extraer, instalar } from '../demo/nucleo.mjs';
@@ -12,12 +11,12 @@ import { deno, esquema, RAIZ } from './demo-piezas.mjs';
 const sitio = path.resolve(process.argv[2] ?? 'sitio'), destino = path.join(sitio, 'demo'), en = (...x) => path.join(RAIZ, ...x);
 fs.rmSync(destino, { recursive: true, force: true }); fs.mkdirSync(destino, { recursive: true });
 
-// 1. Programas. La versión cambia solo si cambian las tablas o la muestra: así una mejora de la web no borra lo que probó alguien.
-const partes = esquema();
-const version = crypto.createHash('sha256').update(JSON.stringify(partes)).update(fs.readFileSync(en('herramientas/preparar.mjs'))).update(fs.readFileSync(en('herramientas/diseno-muestra.json'))).digest('hex').slice(0, 8);
+// 1. Programas. La edición da nombre a la base de cada navegador: mientras no cambie, se conserva lo que alguien probó y solo
+// se le suman las migraciones nuevas. Cámbiala si cambia la tienda de muestra o una migración ya publicada.
+const EDICION = 'ced393b7', partes = esquema();
 const comun = { bundle: true, format: 'esm', platform: 'browser', target: 'es2022', minify: true, logLevel: 'error', plugins: [deno], external: ['node:*'] };
 await Promise.all([['pagina', 'demo'], ['trabajador', 'trabajador'], ['funciones', 'funciones']].map(([de, a]) => build({ ...comun, entryPoints: [en('demo', `${de}.mjs`)], outfile: path.join(destino, `${a}.js`) })));
-fs.writeFileSync(path.join(destino, 'demo.js'), fs.readFileSync(path.join(destino, 'demo.js'), 'utf8').replace('__VERSION__', version));
+fs.writeFileSync(path.join(destino, 'demo.js'), fs.readFileSync(path.join(destino, 'demo.js'), 'utf8').replace('__VERSION__', EDICION));
 const pglite = en('node_modules/@electric-sql/pglite/dist');
 for (const f of ['pglite.wasm', 'pglite.data', 'initdb.wasm', 'unaccent.tar.gz']) fs.copyFileSync(path.join(pglite, f), path.join(destino, f));
 fs.copyFileSync(en('demo/sw.js'), path.join(sitio, 'sw.js'));
@@ -51,5 +50,5 @@ for (const app of ['gestion', 'tienda']) {
   fs.writeFileSync(f, n);
 }
 cambiar(path.join(sitio, 'index.html'), [['<!-- demostración -->', fs.readFileSync(en('demo/portada.html'), 'utf8').trim()]]);
-console.log(`Demostración ${version} lista en ${path.relative(process.cwd(), destino)}`);
+console.log(`Demostración ${EDICION} lista en ${path.relative(process.cwd(), destino)}`);
 process.exit(0);

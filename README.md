@@ -25,7 +25,7 @@ Mientras `publico.json` esté vacío, GitHub Pages publica una **demostración c
 | Administrador de la plataforma | `plataforma@percha.demo` | `percha-demo` |
 | Dueña de la tienda Retama | `retama@percha.demo` | `percha-demo` |
 
-- Lo que se hace se guarda **solo en ese navegador**. En otro equipo empieza de nuevo. Un cambio en las tablas o en la muestra también empieza de nuevo.
+- Lo que se hace se guarda **solo en ese navegador**. En otro equipo empieza de nuevo.
 - El XML se arma y se firma de verdad, pero **la respuesta de SUNAT es simulada**. No guarda certificados ni claves SOL.
 - Sirve para mostrar y probar. Para trabajar con clientes hace falta el servidor, como sigue.
 
@@ -84,6 +84,20 @@ Cada venta se envía al momento. Si SUNAT o internet fallan, el servidor lo rein
 
 **No incluye** ventas al crédito ni guías de remisión.
 
+## Completar datos por RUC y DNI
+
+Al escribir el documento, el resto se llena solo: en la venta, en los pedidos de la web, en Clientes, en Ajustes y al crear una tienda.
+
+| | De dónde sale | Qué trae |
+|---|---|---|
+| **RUC** | Clientes de la tienda y luego el padrón de SUNAT ([copia diaria](https://github.com/Amnhesia/romsystems-padron-ruc)) | Razón social, estado, condición y, si SUNAT la publica, la dirección |
+| **DNI** | Clientes de la tienda, luego datos.org.pe y, si no responde, el padrón (personas con RUC 10) | Nombres y apellidos |
+
+- Si nada responde, se escribe a mano. Avisa cuando un RUC está de baja o no habido.
+- datos.org.pe es un servicio gratuito de terceros: no está acreditado que lo opere RENIEC ni que encuentre a todos. Se consulta solo desde el servidor, con sesión iniciada, a lo más 2 veces cada 10 segundos entre todas las tiendas. No se guarda ni se registra lo consultado, salvo que la tienda guarde al cliente.
+- Para apagarlo: `npx supabase secrets set DATOS_ORG_PE_HABILITADO=false`.
+- En la demostración no se usa, porque ese servicio no admite consultas desde un navegador: ahí el DNI solo encuentra a personas con RUC.
+
 ## Pruebas
 
 ```bash
@@ -91,6 +105,7 @@ cd paquetes/comun && flutter test      # cuadros, plantillas y PDF
 cd apps/gestion && flutter test        # cada pantalla y ventana en computadora, tableta y celular
 cd apps/tienda && flutter test         # la web del cliente
 node pruebas/demo.mjs                  # recorrido completo, sin red (SUNAT simulada)
+npx deno test --allow-env supabase/functions/_shared   # consulta de DNI y RUC, sin red
 SUPABASE_URL=http://127.0.0.1:54321 ANON=… SERVICE=… node pruebas/flujo.mjs
 ```
 

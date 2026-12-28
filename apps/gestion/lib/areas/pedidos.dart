@@ -64,7 +64,7 @@ class _Pedido extends StatelessWidget {
     final sigue = await abrirPanel<bool>(c, titulo: 'Comprobante del pedido ${p['numero']}', ancho: 480, cuerpo: (_) => StatefulBuilder(builder: (c, pintar) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if ('${p['operacion'] ?? ''}'.isNotEmpty) Aviso('El cliente informó la operación ${p['operacion']} por ${nombresMedio[p['metodo_pago']]}. Revisa que el dinero haya llegado.', clase: 'info') else if (p['metodo_pago'] != 'contraentrega') Aviso('El cliente eligió ${nombresMedio[p['metodo_pago']]} y todavía no informa su operación.'), const SizedBox(height: 14),
       Opciones(tipo, const {'03': 'Boleta', '01': 'Factura', 'NV': 'Nota de venta'}, (t) => pintar(() => tipo = t)), const SizedBox(height: 14),
-      CamposCliente(inicial: cliente, soloRuc: tipo == '01', alCambiar: (x) => cliente = {...x, 'telefono': p['telefono'], 'correo': '${x['correo'] ?? ''}'.isEmpty ? p['correo'] : x['correo'], if ('${x['tipo_doc']}' == '0') 'nombre': p['nombre']}), const SizedBox(height: 18),
+      CamposCliente(inicial: cliente, buscarAlAbrir: true, soloRuc: tipo == '01', alCambiar: (x) => cliente = {...x, 'telefono': p['telefono'], 'correo': '${x['correo'] ?? ''}'.isEmpty ? p['correo'] : x['correo'], if ('${x['tipo_doc']}' == '0') 'nombre': p['nombre']}), const SizedBox(height: 18),
       FilledButton(onPressed: () => Navigator.pop(c, true), child: Text('Continuar, ${soles(decimal(p['total']))}')),
     ])));
     if (sigue != true || !c.mounted) return;

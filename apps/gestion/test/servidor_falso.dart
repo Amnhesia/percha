@@ -111,7 +111,7 @@ class ServidorFalso implements Servidor {
   @override
   Future<Mapa> funcion(String nombre, Mapa cuerpo) async {
     llamadas.add((nombre, cuerpo));
-    return Mapa.from(respuestas[nombre] as Map? ?? switch (nombre) { 'consulta-documento' => {'fuente': 'sunat', 'nombre': 'SUPERINTENDENCIA NACIONAL', 'calle': 'Av. Garcilaso 1472', 'ubigeo': '150115', 'estado': 'ACTIVO', 'condicion': 'HABIDO'}, 'sunat' => {'estado': 'aceptado'}, _ => <String, dynamic>{} });
+    return Mapa.from(respuestas[nombre] as Map? ?? switch (nombre) { 'consulta-documento' => {'fuente': 'sunat', 'nombre': 'SUPERINTENDENCIA NACIONAL', 'direccion': 'Av. Garcilaso 1472, LA VICTORIA, LIMA, LIMA', 'calle': 'Av. Garcilaso 1472', 'ubigeo': '150115', 'estado': 'ACTIVO', 'condicion': 'HABIDO'}, 'sunat' => {'estado': 'aceptado'}, _ => <String, dynamic>{} });
   }
   @override
   Future<void> subir(String ruta, Uint8List bytes, String tipo) async => llamadas.add(('subir', {'ruta': ruta}));

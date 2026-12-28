@@ -43,6 +43,7 @@ jobs:
         with: { deno-version: v2.x }
       - run: |
           for f in supabase/functions/*/index.ts; do deno check --node-modules-dir=none "$f"; done
+          deno test --node-modules-dir=none --allow-env supabase/functions/_shared
 
   # El recorrido completo (vender, emitir, pedir por la web…) sobre las tablas y funciones de verdad.
   recorrido:

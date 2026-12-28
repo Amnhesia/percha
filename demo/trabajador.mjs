@@ -2,7 +2,7 @@
 // Cada pestaña abre uno, pero solo atiende el que tiene el turno (un candado del navegador). Los demás esperan:
 // si esa pestaña se cierra, el siguiente abre la misma base y sigue.
 import { PGlite } from '@electric-sql/pglite';
-import { crearServidor, instalar } from './nucleo.mjs';
+import { actualizar, anotar, crearServidor, instalar } from './nucleo.mjs';
 import { sunatSimulada } from './sunat.mjs';
 
 const AQUI = new URL('.', import.meta.url).href, BASE = AQUI.replace(/\/$/, ''), NOMBRE = new URLSearchParams(location.search).get('base');
@@ -17,6 +17,7 @@ const archivos = {
   borrar: async (r) => { await (await cajon()).delete(dir(r)); },
 };
 
+const esquema = async () => (await red(new URL('./esquema.json', import.meta.url), { cache: 'no-cache' })).json();
 async function abrirBase() {
   const unaccent = { name: 'unaccent', setup: async (_, emscriptenOpts) => ({ emscriptenOpts, bundlePath: new URL('./unaccent.tar.gz', import.meta.url) }) };
   let pg;            // sin relaxedDurability: guardar mientras Postgres sigue escribiendo a veces falla
@@ -26,10 +27,12 @@ async function abrirBase() {
   if (!(await pg.query(`select to_regclass('public.demo_lista') is not null si`)).rows[0].si) {
     await pg.exec(`drop schema if exists private, extensions, auth, storage, vault, net, cron cascade; drop publication if exists supabase_realtime; drop schema public cascade; create schema public;
       do $$ declare r text; begin foreach r in array array['anon', 'authenticated', 'service_role'] loop if exists (select 1 from pg_roles where rolname = r) then execute format('drop owned by %I', r); execute format('drop role %I', r); end if; end loop; end $$;`);
-    await instalar(pg, await (await red(new URL('./esquema.json', import.meta.url))).json());
-    await pg.exec('create table public.demo_lista (); revoke all on public.demo_lista from anon, authenticated');
+    const partes = await esquema();
+    await instalar(pg, partes);
+    await pg.exec('create table public.demo_lista (migracion text); revoke all on public.demo_lista from anon, authenticated');
+    await anotar(pg, partes.migraciones);
     await pg.syncToFs();
-  }
+  } else await actualizar(pg, await esquema());
   return pg;
 }
 
@@ -44,7 +47,7 @@ async function atenderTodos() {
   };
   aviso();
   const pg = await abrirBase(); let f;
-  const servidor = crearServidor({ pg, archivos, funciones: () => f ??= (globalThis.PERCHA_DEMO = { SUPABASE_URL: BASE, SUPABASE_ANON_KEY: 'demo', SUPABASE_SERVICE_ROLE_KEY: 'demo-servicio' }, import(new URL('./funciones.js', import.meta.url).href).then((m) => m.default)) });
+  const servidor = crearServidor({ pg, archivos, funciones: () => f ??= (globalThis.PERCHA_DEMO = { SUPABASE_URL: BASE, SUPABASE_ANON_KEY: 'demo', SUPABASE_SERVICE_ROLE_KEY: 'demo-servicio', DATOS_ORG_PE_HABILITADO: 'false' }, import(new URL('./funciones.js', import.meta.url).href).then((m) => m.default)) });
   // Las funciones llaman a su propio servidor y a SUNAT: las dos cosas se resuelven aquí.
   globalThis.fetch = async (a, b) => {
     const url = String(a instanceof Request ? a.url : a), ruta = url.startsWith(AQUI) ? url.slice(AQUI.length) : '';
