@@ -25,7 +25,7 @@ async function abrirBase() {
   catch (e) { console.warn('Sin espacio para guardar: la demostración durará mientras la página esté abierta', e); pg = await PGlite.create({ extensions: { unaccent } }); }
   // La marca se pone al final: si alguien cerró la página a medio instalar, se empieza otra vez.
   if (!(await pg.query(`select to_regclass('public.demo_lista') is not null si`)).rows[0].si) {
-    await pg.exec(`drop schema if exists private, extensions, auth, storage, vault, net, cron cascade; drop publication if exists supabase_realtime; drop schema public cascade; create schema public;
+    await pg.exec(`drop schema if exists percha, percha_privado, extensions, auth, storage, vault, net, cron cascade; drop publication if exists supabase_realtime; drop schema public cascade; create schema public;
       do $$ declare r text; begin foreach r in array array['anon', 'authenticated', 'service_role'] loop if exists (select 1 from pg_roles where rolname = r) then execute format('drop owned by %I', r); execute format('drop role %I', r); end if; end loop; end $$;`);
     const partes = await esquema();
     await instalar(pg, partes);
@@ -47,7 +47,7 @@ async function atenderTodos() {
   };
   aviso();
   const pg = await abrirBase(); let f;
-  const servidor = crearServidor({ pg, archivos, funciones: () => f ??= (globalThis.PERCHA_DEMO = { SUPABASE_URL: BASE, SUPABASE_ANON_KEY: 'demo', SUPABASE_SERVICE_ROLE_KEY: 'demo-servicio', DATOS_ORG_PE_HABILITADO: 'false' }, import(new URL('./funciones.js', import.meta.url).href).then((m) => m.default)) });
+  const servidor = crearServidor({ pg, archivos, funciones: () => f ??= (globalThis.PERCHA_DEMO = { SUPABASE_URL: BASE, SUPABASE_ANON_KEY: 'demo', SUPABASE_SERVICE_ROLE_KEY: 'demo-servicio', PERCHA_DATOS_ORG_PE: 'false' }, import(new URL('./funciones.js', import.meta.url).href).then((m) => m.default)) });
   // Las funciones llaman a su propio servidor y a SUNAT: las dos cosas se resuelven aquí.
   globalThis.fetch = async (a, b) => {
     const url = String(a instanceof Request ? a.url : a), ruta = url.startsWith(AQUI) ? url.slice(AQUI.length) : '';
@@ -57,7 +57,7 @@ async function atenderTodos() {
   };
   await pg.listen('demo_pedidos', (t) => canal.postMessage({ t: 'pedido', ...JSON.parse(t) }));
   // En el servidor de verdad lo hace la base cada 2 minutos: reintenta lo que no salió.
-  setInterval(() => servidor(new Request(`${BASE}/functions/v1/sunat`, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: 'demo' }, body: '{"accion":"cola"}' }), 'functions/v1/sunat').catch(() => {}), 120_000);
+  setInterval(() => servidor(new Request(`${BASE}/functions/v1/percha-sunat`, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: 'demo' }, body: '{"accion":"cola"}' }), 'functions/v1/percha-sunat').catch(() => {}), 120_000);
   atender = servidor; aviso();
 }
 

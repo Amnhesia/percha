@@ -33,22 +33,35 @@ Armarla en tu computadora: compila las dos webs con `--dart-define=DEMO=true`, j
 
 ## Ponerlo en marcha
 
-Necesitas una cuenta de [Supabase](https://supabase.com) (base de datos y servidor) y Node 20 o superior.
+Percha está hecha para **compartir un proyecto de [Supabase](https://supabase.com) con ROM Systems** sin mezclarse con él (también funciona sola en un proyecto vacío). Necesitas Node 20 o superior y una llave de acceso de Supabase (*Account → Access tokens*).
 
 ```bash
 npm install
-npx supabase login
-npx supabase link --project-ref TU-PROYECTO
-npx supabase db push             # tablas, reglas y funciones de la base
-npx supabase config push         # cierra el registro libre
-npx supabase functions deploy --use-api
-cp .env.ejemplo .env             # complétalo
+export SUPABASE_ACCESS_TOKEN=…  PROYECTO=…       # la referencia de 20 letras del proyecto
+node herramientas/instalar.mjs                   # solo revisa y dice qué haría
+node herramientas/instalar.mjs --aplicar         # base, API y funciones
+cp .env.ejemplo .env                             # complétalo
 node --env-file=.env herramientas/preparar.mjs --muestra
 ```
 
 El último comando crea tu cuenta de plataforma y la tienda de muestra **Retama**. Sin `--muestra` crea solo tu cuenta.
 
 Después escribe la dirección y la clave pública del proyecto en `publico.json`. Esas dos sí pueden estar en GitHub, porque viajan en cualquier web y lo que protege los datos son las reglas de la base. **La clave de servicio nunca va ahí.**
+
+### Cómo conviven los dos sistemas
+
+| | Percha | ROM Systems |
+|---|---|---|
+| Tablas y funciones de la base | esquemas `percha` y `percha_privado` | `public` y `private` |
+| Archivos | `percha-tiendas`, `percha-comprobantes` | los suyos |
+| Funciones del servidor | `percha-…` | las suyas |
+| Configuración (secretos) | `PERCHA_…` | la suya |
+
+- **Nunca uses `supabase db push` ni `supabase config push` desde este repositorio** contra ese proyecto: son para el historial y la configuración de ROM Systems. `instalar.mjs` lleva su propia cuenta.
+- El instalador compara una huella de todo lo ajeno antes y después de cada migración. Si algo de ROM Systems cambiara, se deshace solo.
+- **Un correo sirve en uno solo de los dos sistemas.** Nadie puede sumar a su equipo, ni cambiarle la contraseña, a alguien del otro.
+- El espacio, el tráfico y las caídas sí se comparten: son del mismo proyecto.
+- Una migración nueva solo crea cosas en los esquemas de Percha y cierra sus funciones (`revoke … from public, anon, authenticated`).
 
 ### GitHub Pages
 
@@ -71,7 +84,7 @@ Flutter 3.50.4.
 
 ## Facturación electrónica
 
-Todas las tiendas empiezan en el **entorno de pruebas de SUNAT**: se puede practicar sin valor tributario. La firma y el envío ocurren en el servidor (`supabase/functions/sunat`), nunca en el navegador.
+Todas las tiendas empiezan en el **entorno de pruebas de SUNAT**: se puede practicar sin valor tributario. La firma y el envío ocurren en el servidor (`supabase/functions/percha-sunat`), nunca en el navegador.
 
 Para emitir de verdad, el dueño entra a *Ajustes → Facturación SUNAT* y:
 
@@ -94,8 +107,8 @@ Al escribir el documento, el resto se llena solo: en la venta, en los pedidos de
 | **DNI** | Clientes de la tienda, luego datos.org.pe y, si no responde, el padrón (personas con RUC 10) | Nombres y apellidos |
 
 - Si nada responde, se escribe a mano. Avisa cuando un RUC está de baja o no habido.
-- datos.org.pe es un servicio gratuito de terceros: no está acreditado que lo opere RENIEC ni que encuentre a todos. Se consulta solo desde el servidor, con sesión iniciada, a lo más 2 veces cada 10 segundos entre todas las tiendas. No se guarda ni se registra lo consultado, salvo que la tienda guarde al cliente.
-- Para apagarlo: `npx supabase secrets set DATOS_ORG_PE_HABILITADO=false`.
+- datos.org.pe es un servicio gratuito de terceros: no está acreditado que lo opere RENIEC ni que encuentre a todos. Se consulta solo desde el servidor, con sesión iniciada, a lo más 2 veces cada 10 segundos entre todas las tiendas, y solo en los turnos que ROM Systems deja libres. No se guarda ni se registra lo consultado, salvo que la tienda guarde al cliente.
+- Para apagarlo: `npx supabase secrets set PERCHA_DATOS_ORG_PE=false --project-ref …`.
 - En la demostración no se usa, porque ese servicio no admite consultas desde un navegador: ahí el DNI solo encuentra a personas con RUC.
 
 ## Pruebas

@@ -14,12 +14,10 @@ const migrar = (pg, { sql }) => pg.exec(sql.replace(/^create extension if not ex
 
 /** A una base que alguien ya usa le agrega solo lo nuevo, sin tocar sus datos. */
 export async function actualizar(pg, { migraciones }) {
-  await pg.exec('alter table public.demo_lista add column if not exists migracion text');
   const puestas = new Set((await pg.query('select migracion from public.demo_lista')).rows.map((x) => x.migracion));
-  // La primera publicación no anotaba cuáles tenía: eran las del 28 de diciembre.
-  const faltan = migraciones.filter((m) => puestas.size ? !puestas.has(m.nombre) : m.nombre > '20261228999999');
+  const faltan = migraciones.filter((m) => !puestas.has(m.nombre));
   for (const m of faltan) await pg.transaction(async (tx) => { await migrar(tx, m); });
-  if (faltan.length || !puestas.size) await anotar(pg, migraciones);
+  if (faltan.length) await anotar(pg, migraciones);
 }
 export const anotar = (pg, migraciones) => pg.exec(`delete from public.demo_lista; insert into public.demo_lista (migracion) values ${migraciones.map((m) => `('${m.nombre}')`).join(', ')}`);
 
@@ -29,14 +27,14 @@ export async function instalar(pg, { base, migraciones, semilla }) {
   for (const m of migraciones) await migrar(pg, m);
   await pg.exec(`create function public.demo_aviso_pedido() returns trigger language plpgsql as $$ begin
       perform pg_notify('demo_pedidos', json_build_object('type', tg_op, 'record', json_build_object('id', new.id, 'tienda_id', new.tienda_id, 'estado', new.estado))::text); return new; end $$;
-    create trigger demo_aviso after insert or update on public.pedidos for each row execute function public.demo_aviso_pedido();`);
+    create trigger demo_aviso after insert or update on percha.pedidos for each row execute function public.demo_aviso_pedido();`);
   if (semilla) await sembrar(pg, semilla);
 }
 
-const ESQUEMAS = `('public', 'auth')`;
+const ESQUEMAS = `('percha', 'auth')`;
 /** Copia los datos de muestra (sin lo que ya ponen las migraciones). */
 export async function extraer(pg) {
-  const { rows } = await pg.query(`select table_schema e, table_name t from information_schema.tables where table_schema in ${ESQUEMAS} and table_type = 'BASE TABLE' and (table_schema, table_name) not in (('public', 'ubigeos'), ('auth', 'sesiones')) order by 1, 2`);
+  const { rows } = await pg.query(`select table_schema e, table_name t from information_schema.tables where table_schema in ${ESQUEMAS} and table_type = 'BASE TABLE' and (table_schema, table_name) not in (('percha', 'ubigeos'), ('auth', 'sesiones')) order by 1, 2`);
   const tablas = [];
   for (const { e, t } of rows) {
     const r = await pg.query(`select coalesce(json_agg(x), '[]')::text j from ${id(e)}.${id(t)} x`);
@@ -54,10 +52,10 @@ async function sembrar(pg, s) {
     }
     // Las fechas se corren para que la muestra parezca recién hecha.
     const { rows } = await tx.query(`select c.table_schema e, c.table_name t, string_agg(format('%1$I = %1$I + d', c.column_name), ', ') s from information_schema.columns c join information_schema.tables b using (table_schema, table_name)
-      where c.table_schema = 'public' and b.table_type = 'BASE TABLE' and c.data_type = 'timestamp with time zone' group by 1, 2`);
-    for (const x of rows) await tx.exec(`update public.${id(x.t)} set ${x.s.replaceAll('+ d', `+ (now() - ${lit(s.creada)}::timestamptz)`)}`);
+      where c.table_schema = 'percha' and b.table_type = 'BASE TABLE' and c.data_type = 'timestamp with time zone' group by 1, 2`);
+    for (const x of rows) await tx.exec(`update percha.${id(x.t)} set ${x.s.replaceAll('+ d', `+ (now() - ${lit(s.creada)}::timestamptz)`)}`);
     const sec = await tx.query(`select format('select setval(%L, (select coalesce(max(%I), 0) + 1 from %I.%I), false)', pg_get_serial_sequence(format('%I.%I', table_schema, table_name), column_name), column_name, table_schema, table_name) q
-      from information_schema.columns where table_schema = 'public' and pg_get_serial_sequence(format('%I.%I', table_schema, table_name), column_name) is not null`);
+      from information_schema.columns where table_schema = 'percha' and pg_get_serial_sequence(format('%I.%I', table_schema, table_name), column_name) is not null`);
     for (const x of sec.rows) await tx.exec(x.q);
   });
 }
@@ -81,7 +79,7 @@ export function crearServidor({ pg, archivos, funciones, claveAnon = 'demo', cla
   const relaciones = () => rel ??= pg.query(`select c.conrelid::regclass::text hija, c.confrelid::regclass::text madre, a.attname col, f.attname ref,
       exists (select 1 from pg_index i where i.indrelid = c.conrelid and i.indisunique and i.indnkeyatts = 1 and i.indkey[0] = c.conkey[1]) unica
     from pg_constraint c join pg_attribute a on a.attrelid = c.conrelid and a.attnum = c.conkey[1] join pg_attribute f on f.attrelid = c.confrelid and f.attnum = c.confkey[1]
-    where c.contype = 'f' and c.connamespace = 'public'::regnamespace and array_length(c.conkey, 1) = 1`).then((r) => r.rows.map((x) => ({ ...x, hija: x.hija.replace(/^public\.|"/g, ''), madre: x.madre.replace(/^public\.|"/g, '') })));
+    where c.contype = 'f' and c.connamespace = 'percha'::regnamespace and array_length(c.conkey, 1) = 1`).then((r) => r.rows.map((x) => ({ ...x, hija: x.hija.replace(/^percha\.|"/g, ''), madre: x.madre.replace(/^percha\.|"/g, '') })));
 
   function quien(req) {
     const t = (req.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '') || req.headers.get('apikey') || claveAnon;
@@ -144,8 +142,8 @@ export function crearServidor({ pg, archivos, funciones, claveAnon = 'demo', cla
         const u = aMadre ?? deHija; if (!u) throw new Falla(400, { code: 'PGRST200', message: `Could not find a relationship between '${tabla}' and '${t2}'` });
         const cols = await columnas(t2, b, dentro, nivel + 1);
         const donde = aMadre ? `${b}.${id(u.ref)} = ${alias}.${id(u.col)}` : `${b}.${id(u.col)} = ${alias}.${id(u.ref)}`;
-        out.push(aMadre || u.unica ? `(select row_to_json(x) from (select ${cols} from public.${id(t2)} ${b} where ${donde} limit 1) x) as ${id(otro ?? t2)}`
-          : `(select coalesce(json_agg(x), '[]'::json) from (select ${cols} from public.${id(t2)} ${b} where ${donde}) x) as ${id(otro ?? t2)}`);
+        out.push(aMadre || u.unica ? `(select row_to_json(x) from (select ${cols} from percha.${id(t2)} ${b} where ${donde} limit 1) x) as ${id(otro ?? t2)}`
+          : `(select coalesce(json_agg(x), '[]'::json) from (select ${cols} from percha.${id(t2)} ${b} where ${donde}) x) as ${id(otro ?? t2)}`);
       } else if (c === '*') out.push(`${alias}.*`);
       else { const m = /^(?:(\w+):)?(\w+)(?:::(\w+))?$/.exec(c); if (!m) throw new Falla(400, { code: 'PGRST100', message: `Columna no válida: ${c}` }); out.push(`${alias}.${id(m[2])}${m[3] ? '::' + id(m[3]) : ''} as ${id(m[1] ?? m[2])}`); }
     }
@@ -156,7 +154,7 @@ export function crearServidor({ pg, archivos, funciones, claveAnon = 'demo', cla
   const orden = (alias, q) => !q.get('order') ? '' : ' order by ' + q.get('order').split(',').map((x) => { const [c, ...m] = x.split('.'); return `${alias}.${id(c)}${m.includes('desc') ? ' desc' : ''}${m.includes('nullsfirst') ? ' nulls first' : m.includes('nullslast') ? ' nulls last' : ''}`; }).join(', ');
 
   async function tabla(req, nombre, q, quienEs) {
-    const prefiere = req.headers.get('prefer') ?? '', uno = (req.headers.get('accept') ?? '').includes('vnd.pgrst.object'), T = `public.${id(nombre)}`;
+    const prefiere = req.headers.get('prefer') ?? '', uno = (req.headers.get('accept') ?? '').includes('vnd.pgrst.object'), T = `percha.${id(nombre)}`;
     const devolver = prefiere.includes('return=representation'), cols = await columnas(nombre, 't', q.get('select')?.replace(/\s+/g, '') ?? '*');
     const arma = (interior) => `select coalesce(json_agg(r), '[]')::text j, count(*)::int n from (${interior}) r`;
     let filas, n, total = null, status = 200;
@@ -199,10 +197,10 @@ export function crearServidor({ pg, archivos, funciones, claveAnon = 'demo', cla
   async function rpc(req, nombre, quienEs) {
     const args = req.method === 'GET' ? {} : JSON.parse(await req.text() || '{}');
     if (!firmas.has(nombre)) firmas.set(nombre, (await pg.query(`select p.proretset conjunto, t.typname tipo, (select json_object_agg(n, format_type(p.proargtypes[i - 1], null)) from unnest(p.proargnames) with ordinality a (n, i) where i <= p.pronargs) args
-      from pg_proc p join pg_type t on t.oid = p.prorettype where p.pronamespace = 'public'::regnamespace and p.proname = ${lit(nombre)}`)).rows[0]);
+      from pg_proc p join pg_type t on t.oid = p.prorettype where p.pronamespace = 'percha'::regnamespace and p.proname = ${lit(nombre)}`)).rows[0]);
     const f = firmas.get(nombre), k = Object.keys(args);
-    if (!f || k.some((x) => !f.args?.[x])) { if (!f) firmas.delete(nombre); throw new Falla(404, { code: 'PGRST202', message: `Could not find the function public.${nombre}(${k.join(', ')}) in the schema cache` }); }
-    const llamada = `public.${id(nombre)}(${k.map((x) => `${id(x)} => a.${id(x)}`).join(', ')})`, de = k.length ? ` from json_to_record(${jsonLit(args)}) as a (${k.map((x) => `${id(x)} ${f.args[x]}`).join(', ')})` : '';
+    if (!f || k.some((x) => !f.args?.[x])) { if (!f) firmas.delete(nombre); throw new Falla(404, { code: 'PGRST202', message: `Could not find the function percha.${nombre}(${k.join(', ')}) in the schema cache` }); }
+    const llamada = `percha.${id(nombre)}(${k.map((x) => `${id(x)} => a.${id(x)}`).join(', ')})`, de = k.length ? ` from json_to_record(${jsonLit(args)}) as a (${k.map((x) => `${id(x)} ${f.args[x]}`).join(', ')})` : '';
     const r = await como(quienEs, async (tx) => {
       if (f.conjunto) return (await tx.query(`select coalesce(json_agg(r), '[]')::text j from (select ${llamada} r${de}) x`)).rows[0].j;
       if (f.tipo === 'void') { await tx.query(`select ${llamada}${de}`); return undefined; }
@@ -212,7 +210,7 @@ export function crearServidor({ pg, archivos, funciones, claveAnon = 'demo', cla
   }
 
   // ---------- /auth/v1 ----------
-  const usuario = (u) => ({ id: u.id, aud: 'authenticated', role: 'authenticated', email: u.email, email_confirmed_at: u.created_at, phone: '', app_metadata: { provider: 'email', providers: ['email'] }, user_metadata: u.meta ?? {}, identities: [], created_at: u.created_at, updated_at: u.created_at, is_anonymous: false });
+  const usuario = (u) => ({ id: u.id, aud: 'authenticated', role: 'authenticated', email: u.email, email_confirmed_at: u.created_at, phone: '', app_metadata: { provider: 'email', providers: ['email'], ...u.raw_app_meta_data }, user_metadata: u.meta ?? {}, identities: [], created_at: u.created_at, updated_at: u.created_at, is_anonymous: false });
   const noAuth = (status, error_code, msg) => new Falla(status, { code: status, error_code, msg });
   const fila = async (sql) => (await pg.query(sql)).rows[0];
   async function sesion(u) {
@@ -256,8 +254,9 @@ export function crearServidor({ pg, archivos, funciones, claveAnon = 'demo', cla
       if (req.method === 'POST') {
         const x = await cuerpo(), email = String(x.email).toLowerCase();
         if (await fila(`select 1 from auth.users where email = ${lit(email)}`)) throw noAuth(422, 'email_exists', 'A user with this email address has already been registered');
-        return responder(usuario(await fila(`insert into auth.users (email, clave, meta) values (${lit(email)}, ${lit(await cifrar(x.password))}, ${lit(JSON.stringify(x.user_metadata ?? {}))}) returning *`)));
+        return responder(usuario(await fila(`insert into auth.users (email, clave, meta, raw_app_meta_data) values (${lit(email)}, ${lit(await cifrar(x.password))}, ${lit(JSON.stringify(x.user_metadata ?? {}))}, ${lit(JSON.stringify(x.app_metadata ?? {}))}) returning *`)));
       }
+      if (req.method === 'GET') { const u = await fila(`select * from auth.users where id = ${lit(uid)}`); if (!u) throw noAuth(404, 'user_not_found', 'User not found'); return responder(usuario(u)); }
       if (req.method === 'DELETE') { await pg.query(`delete from auth.users where id = ${lit(uid)}`); return responder({}); }
       if (req.method === 'PUT') { const x = await cuerpo(); return responder(usuario(await fila(`update auth.users set clave = ${lit(await cifrar(x.password))} where id = ${lit(uid)} returning *`))); }
     }
@@ -311,7 +310,7 @@ export function crearServidor({ pg, archivos, funciones, claveAnon = 'demo', cla
       if (servicio === 'auth') return await auth(req, camino, q);
       if (servicio === 'storage') return await almacen(req, camino);
       if (servicio === 'functions') {
-        if (camino === 'sunat' && req.method === 'POST' && (await req.clone().json().catch(() => ({}))).accion === 'certificado') throw new Falla(422, { error: 'En la demostración no se guardan certificados ni claves SOL. Se cargan en la versión conectada a su servidor.' });
+        if (camino === 'percha-sunat' && req.method === 'POST' && (await req.clone().json().catch(() => ({}))).accion === 'certificado') throw new Falla(422, { error: 'En la demostración no se guardan certificados ni claves SOL. Se cargan en la versión conectada a su servidor.' });
         const f = (await funciones())[camino]; if (!f) throw new Falla(404, { error: 'No existe' });
         return await f(req);
       }

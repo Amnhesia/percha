@@ -1,5 +1,5 @@
 // Envío de comprobantes y bajas. Los importes llegan calculados desde Postgres: aquí no se recalcula nada.
-import type { SupabaseClient } from "npm:@supabase/supabase-js@2.45.4";
+import type { Base } from "../base.ts";
 import { texto } from "../base.ts";
 import { credencial } from "./credenciales.ts";
 import { firmar } from "./firma.ts";
@@ -9,20 +9,20 @@ import { bajaUbl, comprobanteUbl, resumenUbl } from "./ubl.ts";
 type J = Record<string, unknown>;
 export type Resultado = { estado: string; codigo?: string | null; mensaje?: string | null };
 
-async function guardar(admin: SupabaseClient, ruta: string, bytes: Uint8Array, tipo: string): Promise<string | null> {
-  const { error } = await admin.storage.from("comprobantes").upload(ruta, bytes, { contentType: tipo, upsert: true });
+async function guardar(admin: Base, ruta: string, bytes: Uint8Array, tipo: string): Promise<string | null> {
+  const { error } = await admin.storage.from("percha-comprobantes").upload(ruta, bytes, { contentType: tipo, upsert: true });
   if (error) console.error("archivo", ruta, error.message);
   return error ? null : ruta;
 }
 
-async function rpc(admin: SupabaseClient, fn: string, args: J) {
+async function rpc(admin: Base, fn: string, args: J) {
   const { data, error } = await admin.rpc(fn, args);
   if (error) throw new Error(`${fn}: ${error.message}`);
   return data;
 }
 
 /** Firma, envía y registra un comprobante. Las fallas de conexión quedan en cola; un rechazo es definitivo. */
-export async function enviar(admin: SupabaseClient, id: string, payload: J): Promise<Resultado> {
+export async function enviar(admin: Base, id: string, payload: J): Promise<Resultado> {
   if (!await rpc(admin, "sunat_reclamar", { p_id: id })) {
     return { estado: "ocupado", mensaje: "El comprobante ya se está enviando. Mira su estado en un momento." };
   }
@@ -52,7 +52,7 @@ export async function enviar(admin: SupabaseClient, id: string, payload: J): Pro
 }
 
 /** Envía la baja preparada en Postgres: factura = RA, boleta = RC con estado 3. Devuelve el ticket. */
-export async function enviarBaja(admin: SupabaseClient, p: J): Promise<Resultado & { lote_id: string }> {
+export async function enviarBaja(admin: Base, p: J): Promise<Resultado & { lote_id: string }> {
   const lote = String(p.lote_id);
   const cerrar = (ticket: string | null, xml: string | null, error: string | null) =>
     rpc(admin, "sunat_lote_ticket", { p_lote: lote, p_ticket: ticket, p_xml_path: xml, p_error: error });
@@ -76,7 +76,7 @@ export async function enviarBaja(admin: SupabaseClient, p: J): Promise<Resultado
   }
 }
 
-export async function consultarBaja(admin: SupabaseClient, lote: string): Promise<Resultado> {
+export async function consultarBaja(admin: Base, lote: string): Promise<Resultado> {
   const p = await rpc(admin, "sunat_lote_datos", { p_lote: lote }) as J | null;
   if (!p) return { estado: "cerrado", mensaje: "La baja ya tiene respuesta" };
   const emisor = { ...(p.emisor as J) };

@@ -13,7 +13,7 @@ fs.rmSync(destino, { recursive: true, force: true }); fs.mkdirSync(destino, { re
 
 // 1. Programas. La edición da nombre a la base de cada navegador: mientras no cambie, se conserva lo que alguien probó y solo
 // se le suman las migraciones nuevas. Cámbiala si cambia la tienda de muestra o una migración ya publicada.
-const EDICION = 'ced393b7', partes = esquema();
+const EDICION = '2', partes = esquema();
 const comun = { bundle: true, format: 'esm', platform: 'browser', target: 'es2022', minify: true, logLevel: 'error', plugins: [deno], external: ['node:*'] };
 await Promise.all([['pagina', 'demo'], ['trabajador', 'trabajador'], ['funciones', 'funciones']].map(([de, a]) => build({ ...comun, entryPoints: [en('demo', `${de}.mjs`)], outfile: path.join(destino, `${a}.js`) })));
 fs.writeFileSync(path.join(destino, 'demo.js'), fs.readFileSync(path.join(destino, 'demo.js'), 'utf8').replace('__VERSION__', EDICION));
@@ -32,7 +32,7 @@ Object.assign(process.env, { SUPABASE_URL: base, SUPABASE_ANON_KEY: 'demo', SUPA
 process.argv.push('--muestra');
 await import('./preparar.mjs');
 // Un pedido esperando, para que haya algo que atender desde el primer minuto.
-const publico = async (f, datos) => { const r = await fetch(`${base}/rest/v1/rpc/${f}`, { method: 'POST', headers: { apikey: 'demo' }, body: JSON.stringify(datos) }), j = await r.json(); if (!r.ok) throw new Error(`${f}: ${j.message}`); return j; };
+const publico = async (f, datos) => { const r = await fetch(`${base}/rest/v1/rpc/${f}`, { method: 'POST', headers: { apikey: 'demo', 'Content-Profile': 'percha' }, body: JSON.stringify(datos) }), j = await r.json(); if (!r.ok) throw new Error(`${f}: ${j.message}`); return j; };
 const web = await publico('tienda_publica', { p_clave: 'retama' }), prenda = web.prendas.find((p) => p.variantes.some((v) => v.stock > 1));
 await publico('crear_pedido', { p_clave: 'retama', p_datos: { nombre: 'Lucía Prueba', telefono: '900000000', entrega: 'recojo', metodo_pago: 'yape', acepta: true, tipo_doc: '1', num_doc: '00000000' }, p_items: [{ variante_id: prenda.variantes.find((v) => v.stock > 1).id, cantidad: 1 }] });
 fs.writeFileSync(path.join(destino, 'esquema.json'), JSON.stringify({ ...partes, semilla: await extraer(pg) }));

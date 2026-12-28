@@ -12,7 +12,7 @@ import { deno, esquema, RAIZ } from '../herramientas/demo-piezas.mjs';
 
 const URL_ = 'http://localhost/demo', red = globalThis.fetch;
 Object.assign(process.env, { SUPABASE_URL: URL_, ANON: 'demo', SERVICE: 'demo-servicio', DNI_SIMULADO: 'si' });
-globalThis.PERCHA_DEMO = { SUPABASE_URL: URL_, SUPABASE_ANON_KEY: 'demo', SUPABASE_SERVICE_ROLE_KEY: 'demo-servicio', DATOS_ORG_PE_HABILITADO: 'true' };
+globalThis.PERCHA_DEMO = { SUPABASE_URL: URL_, SUPABASE_ANON_KEY: 'demo', SUPABASE_SERVICE_ROLE_KEY: 'demo-servicio', PERCHA_DATOS_ORG_PE: 'true' };
 
 const pg = await PGlite.create({ extensions: { unaccent } });
 await instalar(pg, esquema());

@@ -9,8 +9,8 @@ export type Contribuyente = { nombre: string; estado: string; condicion: string;
 /** "no figura" y "no responde" son cosas distintas: solo la primera dice algo del RUC. */
 export type Respuesta = { estado: "encontrado"; datos: Contribuyente } | { estado: "no_figura" } | { estado: "no_responde" };
 
-// PADRON_RESPALDO_URL: otra copia, por si la principal falla.
-const origenes: Origen[] = [...new Set([Deno.env.get("PADRON_URL") || "https://amnhesia.github.io/romsystems-padron-ruc", Deno.env.get("PADRON_RESPALDO_URL") ?? ""])]
+// PERCHA_PADRON_RESPALDO_URL: otra copia, por si la principal falla.
+const origenes: Origen[] = [...new Set([Deno.env.get("PERCHA_PADRON_URL") || "https://amnhesia.github.io/romsystems-padron-ruc", Deno.env.get("PERCHA_PADRON_RESPALDO_URL") ?? ""])]
   .map((u) => u.trim().replace(/\/+$/, "")).filter((u) => u.startsWith("https://")).map((base) => ({ base, circuito: new Circuito() }));
 
 // Memoria corta y acotada: varias consultas seguidas suelen caer en trozos ya leídos.

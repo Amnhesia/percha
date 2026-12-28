@@ -44,7 +44,7 @@ Future<void> imprimir(BuildContext c, Mapa comp, {required bool ticket}) => inte
 Future<void> bajarPdf(BuildContext c, Mapa comp) => intentar(c, () async =>
     descargar(await pdfDe(Alcance.leer(c), comp['token'] as String, ticket: false), '${numeroComprobante(comp['serie'], comp['numero'])}.pdf', 'application/pdf'));
 
-String enlaceArchivo(Mapa comp, String tipo) => '${Config.url}/functions/v1/archivo-cpe?token=${comp['token']}&tipo=$tipo';
+String enlaceArchivo(Mapa comp, String tipo) => '${Config.url}/functions/v1/percha-archivo-cpe?token=${comp['token']}&tipo=$tipo';
 
 String nombreDocumento(Mapa c) => '${nombresTipo['${c['tipo']}']!.toLowerCase()} ${numeroComprobante(c['serie'], c['numero'])}';
 

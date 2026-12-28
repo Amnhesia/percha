@@ -46,7 +46,7 @@ const circuito = new Circuito();
 
 /** null = no se obtuvo (apagado, ocupado, caído o sin datos): sigue la siguiente fuente. */
 export async function buscarDni(dni: string, turnos: Turnos, op: { http?: typeof fetch; circuito?: Circuito; plazo?: number; encendido?: boolean } = {}): Promise<string | null> {
-  if (!(op.encendido ?? Deno.env.get("DATOS_ORG_PE_HABILITADO") !== "false") || !/^\d{8}$/.test(dni)) return null;
+  if (!(op.encendido ?? Deno.env.get("PERCHA_DATOS_ORG_PE") !== "false") || !/^\d{8}$/.test(dni)) return null;
   const terminar = (op.circuito ?? circuito).pedir();
   if (!terminar) return null;
   const corte = new AbortController(), inicio = Date.now();

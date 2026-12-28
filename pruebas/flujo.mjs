@@ -4,13 +4,13 @@
 import { createClient } from '@supabase/supabase-js';
 const URL_ = process.env.SUPABASE_URL, ANON = process.env.ANON, SERVICE = process.env.SERVICE;
 if (!/127\.0\.0\.1|localhost/.test(URL_ ?? '') && process.env.CONFIRMAR_REMOTO !== 'si') throw new Error('Solo en local, o con CONFIRMAR_REMOTO=si');
-const op = { auth: { persistSession: false } };
+const op = { db: { schema: 'percha' }, auth: { persistSession: false } };
 const srv = createClient(URL_, SERVICE, op), anon = createClient(URL_, ANON, op);
 let bien = 0; const mal = [];
 const ok = (n, c, extra) => { if (c) { bien++; console.log('  ok  ' + n); } else { mal.push(n); console.log('MAL   ' + n, extra === undefined ? '' : JSON.stringify(extra)?.slice(0, 400)); } };
 const debe = ({ data, error }) => { if (error) throw new Error(error.message); return data; };
 const falla = async (n, p, re) => { const { error } = await p; ok(n, error && re.test(error.message), error?.message ?? 'no falló'); };
-const fn = async (c, nombre, body) => { const { data, error } = await c.functions.invoke(nombre, { body }); if (!error) return data; let m = error.message; try { m = (await error.context.json()).error; } catch { /* */ } return { error: m }; };
+const fn = async (c, nombre, body) => { const { data, error } = await c.functions.invoke('percha-' + nombre, { body }); if (!error) return data; let m = error.message; try { m = (await error.context.json()).error; } catch { /* */ } return { error: m }; };
 const entrar = async (email, password) => { const c = createClient(URL_, ANON, op); debe(await c.auth.signInWithPassword({ email, password })); return c; };
 const uid = Math.random().toString(36).slice(2, 8), correos = [];
 const correo = (n) => { const e = `${n}-${uid}@example.com`; correos.push(e); return e; };
@@ -22,8 +22,14 @@ try {
   const ua = debe(await srv.auth.admin.createUser({ email: cAdmin, password: 'clave-larga-1', email_confirm: true })).user; usuarios.push(ua.id);
   debe(await srv.from('plataforma_admins').insert({ user_id: ua.id }));
   const plat = await entrar(cAdmin, 'clave-larga-1');
-  const reg = await createClient(URL_, ANON, op).auth.signUp({ email: correo('intruso'), password: 'clave-larga-1' });
-  ok('nadie se registra solo', !!reg.error, reg);
+  const intruso = createClient(URL_, ANON, op), reg = await intruso.auth.signUp({ email: correo('intruso'), password: 'clave-larga-1' });
+  if (reg.error) ok('nadie se registra solo', true);
+  else {                       // el proyecto se comparte: si allí se admite el registro, esa cuenta no debe ver ni crear nada en Percha
+    usuarios.push(reg.data.user.id);
+    const ve = await Promise.all(['tiendas', 'miembros', 'prendas', 'clientes', 'comprobantes', 'pedidos', 'plataforma_admins'].map((t) => intruso.from(t).select('*')));
+    ok('quien se registra solo no ve nada de Percha', ve.every((x) => x.data?.length === 0), ve.map((x) => x.error?.message ?? x.data.length));
+    ok('ni puede crear una tienda', /Solo la administración/.test((await fn(intruso, 'equipo', { accion: 'crear_tienda', nombre: 'X' })).error ?? ''));
+  }
   const cDueno = correo('duena');
   const slug = `retama-${uid}`;
   let r = await fn(plat, 'equipo', { accion: 'crear_tienda', nombre: 'Retama', slug, ruc: '20000000001', razon_social: 'RETAMA PRUEBA S.A.C.', nombre_dueno: 'Dueña Prueba', correo: cDueno, clave: 'clave-larga-2' });
@@ -84,6 +90,10 @@ try {
   d = await doc(plat, 'ruc', '20131312955', null); ok('la plataforma consulta al crear una tienda', caido(d) || d.fuente === 'sunat', d);
   d = await doc(dueno, 'ruc', '20131312955', null); ok('sin tienda, nadie más', /Indica la tienda/.test(d.error ?? ''), d);
   await falla('el turno del DNI no se toca desde fuera', dueno.rpc('consulta_dni_turno'), /permission/);
+  if (process.env.DNI_SIMULADO !== 'si') {        // solo el turno, sin consultar a nadie
+    const turno = async () => debe(await srv.rpc('consulta_dni_turno')), t = [await turno(), await turno(), await turno()];
+    ok('turnos del DNI: dos y a esperar', t[0] === 0 && t[1] === 0 && t[2] > 0 && t[2] <= 10000, t);
+  }
   if (process.env.DNI_SIMULADO === 'si') {        // nunca se consultan DNI inventados en el servicio de verdad: podrían ser de alguien
     d = await doc(vend, 'dni', '00000001'); ok('DNI: apellidos y nombres', d.fuente === 'dni' && d.nombre === 'PRUEBA ÑAHUI UNO' && !('direccion' in d), d);
     debe(await vend.from('clientes').insert({ tienda_id: T, tipo_doc: '1', num_doc: '00000001', nombre: 'Uno Prueba', telefono: '987000111' }).select());
@@ -125,7 +135,7 @@ try {
   ok('XML, CDR y hash guardados', !!fx.xml_path && !!fx.cdr_path && !!fx.hash, fx); ok('sin observaciones de SUNAT', !fx.sunat_observaciones, fx.sunat_observaciones);
   r = await env(vend, f1.id); ok('no se envía dos veces', /ya está aceptado/.test(r.error ?? ''), r);
   r = await env(vend, nv.id); ok('la nota de venta no va a SUNAT', /interna/.test(r.error ?? ''), r);
-  const xml = await fetch(`${URL_}/functions/v1/archivo-cpe?token=${f1.token}&tipo=xml`); ok('descarga pública del XML', xml.ok && (await xml.text()).includes('<Invoice'));
+  const xml = await fetch(`${URL_}/functions/v1/percha-archivo-cpe?token=${f1.token}&tipo=xml`); ok('descarga pública del XML', xml.ok && (await xml.text()).includes('<Invoice'));
 
   console.log('\n6. Cambios y devoluciones');
   const its = debe(await vend.from('comprobante_items').select('*').eq('comprobante_id', b1.id).order('orden'));

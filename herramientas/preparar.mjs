@@ -9,14 +9,14 @@ import { createClient } from '@supabase/supabase-js';
 
 const e = process.env, falta = ['SUPABASE_URL', 'SUPABASE_ANON_KEY', 'SUPABASE_SERVICE_ROLE_KEY', 'ADMIN_CORREO', 'ADMIN_CLAVE'].filter((k) => !e[k]);
 if (falta.length) { console.error('Faltan variables: ' + falta.join(', ')); process.exit(1); }
-const op = { auth: { persistSession: false } };
+const op = { db: { schema: 'percha' }, auth: { persistSession: false } };
 const servidor = createClient(e.SUPABASE_URL, e.SUPABASE_SERVICE_ROLE_KEY, op);
 const debe = ({ data, error }) => { if (error) throw new Error(error.message); return data; };
 const entrar = async (email, password) => { const c = createClient(e.SUPABASE_URL, e.SUPABASE_ANON_KEY, op); debe(await c.auth.signInWithPassword({ email, password })); return c; };
-const llamar = async (c, nombre, body) => { const { data, error } = await c.functions.invoke(nombre, { body }); if (error) throw new Error((await error.context?.json?.().catch(() => null))?.error ?? error.message); return data; };
+const llamar = async (c, nombre, body) => { const { data, error } = await c.functions.invoke('percha-' + nombre, { body }); if (error) throw new Error((await error.context?.json?.().catch(() => null))?.error ?? error.message); return data; };
 
 // 1. Cuenta de la plataforma (quien crea las tiendas y entrega los accesos).
-const alta = await servidor.auth.admin.createUser({ email: e.ADMIN_CORREO, password: e.ADMIN_CLAVE, email_confirm: true });
+const alta = await servidor.auth.admin.createUser({ email: e.ADMIN_CORREO, password: e.ADMIN_CLAVE, email_confirm: true, app_metadata: { origen: 'percha' } });
 if (alta.error && alta.error.code !== 'email_exists') throw new Error(alta.error.message);
 const plataforma = await entrar(e.ADMIN_CORREO, e.ADMIN_CLAVE);
 const yo = (await plataforma.auth.getUser()).data.user.id;

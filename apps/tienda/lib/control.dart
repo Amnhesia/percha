@@ -26,7 +26,7 @@ typedef Rpc = Future<Object?> Function(String funcion, Mapa datos);
 Future<Object?> llamar(String funcion, Mapa datos) async {
   final http.Response r;
   try {
-    r = await http.post(Uri.parse('${Config.url}/rest/v1/rpc/$funcion'), headers: {'apikey': Config.clave, if (Config.clave.startsWith('ey')) 'Authorization': 'Bearer ${Config.clave}', 'Content-Type': 'application/json'}, body: jsonEncode(datos))
+    r = await http.post(Uri.parse('${Config.url}/rest/v1/rpc/$funcion'), headers: {'apikey': Config.clave, if (Config.clave.startsWith('ey')) 'Authorization': 'Bearer ${Config.clave}', 'Content-Profile': 'percha', 'Content-Type': 'application/json'}, body: jsonEncode(datos))
         .timeout(const Duration(seconds: 25));
   } catch (_) {
     throw ErrorServidor('No hay conexión. Revisa tu internet e intenta de nuevo.');

@@ -46,7 +46,7 @@ class Enchufe extends EventTarget {
   pedido({ type, record }) {
     for (const [tema, cambios] of this.temas) {
       const ids = cambios.filter((c) => (c.event === '*' || c.event === type) && c.table === 'pedidos' && (!c.filter || c.filter === `tienda_id=eq.${record.tienda_id}`)).map((c) => c.id);
-      if (ids.length) this.decir([null, null, tema, 'postgres_changes', { ids, data: { schema: 'public', table: 'pedidos', type, commit_timestamp: new Date().toISOString(), columns: Object.keys(record).map((name) => ({ name, type: 'text' })), record, old_record: {}, errors: null } }]);
+      if (ids.length) this.decir([null, null, tema, 'postgres_changes', { ids, data: { schema: 'percha', table: 'pedidos', type, commit_timestamp: new Date().toISOString(), columns: Object.keys(record).map((name) => ({ name, type: 'text' })), record, old_record: {}, errors: null } }]);
     }
   }
 }

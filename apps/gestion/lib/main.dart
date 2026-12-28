@@ -13,7 +13,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   if (Config.rutasLimpias) usePathUrlStrategy();
   Archivos.base = Config.url;
-  await Supabase.initialize(url: Config.url, publishableKey: Config.clave);
+  await Supabase.initialize(url: Config.url, publishableKey: Config.clave, postgrestOptions: const PostgrestClientOptions(schema: 'percha'));
   final s = Sesion(ServidorSupabase(Supabase.instance.client));
   runApp(GestionApp(s));
   await s.iniciar();

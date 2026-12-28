@@ -12,7 +12,7 @@ int entero(Object? v) => v == null ? 0 : (v is num ? v.toInt() : int.tryParse('$
 /// Dirección pública de las imágenes (se fija al iniciar cada app).
 class Archivos {
   static String base = '';
-  static String url(String ruta) => ruta.startsWith('http') ? ruta : '$base/storage/v1/object/public/tiendas/$ruta';
+  static String url(String ruta) => ruta.startsWith('http') ? ruta : '$base/storage/v1/object/public/percha-tiendas/$ruta';
 }
 
 class Variante {

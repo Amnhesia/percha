@@ -1,5 +1,5 @@
 -- Distritos del Perú (códigos INEI, los mismos que usa SUNAT).
-insert into public.ubigeos (codigo, departamento, provincia, distrito) values
+insert into percha.ubigeos (codigo, departamento, provincia, distrito) values
 ('010101','AMAZONAS','CHACHAPOYAS','CHACHAPOYAS'),
 ('010102','AMAZONAS','CHACHAPOYAS','ASUNCION'),
 ('010103','AMAZONAS','CHACHAPOYAS','BALSAS'),

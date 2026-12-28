@@ -136,21 +136,21 @@ class ServidorSupabase implements Servidor {
     if (r.isEmpty) throw ErrorServidor('No se borró: no tienes permiso o ya no existe.');
   });
   @override
-  Future<Mapa> funcion(String nombre, Mapa cuerpo) => _intentar(() async => Mapa.from((await db.functions.invoke(nombre, body: cuerpo)).data as Map));
+  Future<Mapa> funcion(String nombre, Mapa cuerpo) => _intentar(() async => Mapa.from((await db.functions.invoke('percha-$nombre', body: cuerpo)).data as Map));
   @override
   Future<void> subir(String ruta, Uint8List bytes, String tipo) =>
-      _intentar(() => db.storage.from('tiendas').uploadBinary(ruta, bytes, fileOptions: FileOptions(contentType: tipo, cacheControl: '31536000')));
+      _intentar(() => db.storage.from('percha-tiendas').uploadBinary(ruta, bytes, fileOptions: FileOptions(contentType: tipo, cacheControl: '31536000')));
   @override
-  Future<void> borrarArchivos(List<String> rutas) => _intentar(() => db.storage.from('tiendas').remove(rutas));
+  Future<void> borrarArchivos(List<String> rutas) => _intentar(() => db.storage.from('percha-tiendas').remove(rutas));
   @override
   Future<List<String>> archivos(String carpeta) => _intentar(() async => [
-    for (final f in await db.storage.from('tiendas').list(path: carpeta, searchOptions: const SearchOptions(limit: 500, sortBy: SortBy(column: 'created_at', order: 'desc'))))
+    for (final f in await db.storage.from('percha-tiendas').list(path: carpeta, searchOptions: const SearchOptions(limit: 500, sortBy: SortBy(column: 'created_at', order: 'desc'))))
       if (f.id != null) '$carpeta/${f.name}',
   ]);
 
   @override
   void Function() escucharPedidos(String tienda, void Function(bool nuevo) alCambiar) {
-    final canal = db.channel('pedidos_$tienda').onPostgresChanges(event: PostgresChangeEvent.all, schema: 'public', table: 'pedidos',
+    final canal = db.channel('pedidos_$tienda').onPostgresChanges(event: PostgresChangeEvent.all, schema: 'percha', table: 'pedidos',
       filter: PostgresChangeFilter(type: PostgresChangeFilterType.eq, column: 'tienda_id', value: tienda), callback: (p) => alCambiar(p.eventType == PostgresChangeEvent.insert)).subscribe();
     return () => db.removeChannel(canal);
   }

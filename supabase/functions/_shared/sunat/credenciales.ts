@@ -1,7 +1,7 @@
 // Con qué se firma y se envía según el entorno del comprobante.
 //  · beta: certificado de prueba hecho al vuelo (SUNAT beta no valida quién lo emite) y usuario MODDATOS.
 //  · produccion: certificado y clave SOL de la tienda, que solo esta función puede descifrar.
-import type { SupabaseClient } from "npm:@supabase/supabase-js@2.45.4";
+import type { Base } from "../base.ts";
 import forge from "npm:node-forge@1.3.1";
 import { b64, type Entorno, type Sol } from "./soap.ts";
 
@@ -32,7 +32,7 @@ export function certificadoDePrueba(): Promise<string> {
 }
 
 /** `emisor.ruc` se completa aquí para que el XML y el usuario SOL lleven el mismo RUC. */
-export async function credencial(admin: SupabaseClient, tiendaId: string, entorno: unknown, emisor: Record<string, unknown>): Promise<Credencial> {
+export async function credencial(admin: Base, tiendaId: string, entorno: unknown, emisor: Record<string, unknown>): Promise<Credencial> {
   if (entorno !== "produccion") {
     emisor.ruc ||= RUC_BETA;
     return { entorno: "beta", pem: await certificadoDePrueba(), sol: { ruc: String(emisor.ruc), usuario: "MODDATOS", clave: "moddatos" } };

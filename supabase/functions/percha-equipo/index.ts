@@ -2,7 +2,7 @@
 //   crear_tienda  { nombre, slug, ruc?, razon_social?, nombre_dueno, correo, clave, contacto?, contrato_hasta?, ejemplo? }   solo la plataforma
 //   crear_miembro { tienda_id, nombre, correo, clave, rol }                                                                 dueño o administrador
 //   cambiar_clave { tienda_id, user_id, clave }                                                                             dueño/administrador, o la plataforma
-import type { SupabaseClient } from "npm:@supabase/supabase-js@2.45.4";
+import type { Base } from "../_shared/base.ts";
 import { clienteServicio, clienteUsuario, ErrorApi, json, servir, uuid } from "../_shared/base.ts";
 
 function correo(v: unknown): string {
@@ -15,8 +15,8 @@ function clave(v: unknown): string {
   return v;
 }
 /** Crea el usuario. Si el correo ya existe devuelve null: nunca se toca la contraseña de otra persona. */
-async function crearUsuario(admin: SupabaseClient, email: string, password: string, nombre: string): Promise<string | null> {
-  const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { nombre } });
+async function crearUsuario(admin: Base, email: string, password: string, nombre: string): Promise<string | null> {
+  const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { nombre }, app_metadata: { origen: "percha" } });
   if (!error) return data.user.id;
   if (/already|registered|exists/i.test(error.message)) return null;
   throw new ErrorApi(422, `No se pudo crear el acceso: ${error.message}`);
@@ -66,6 +66,9 @@ servir(async (req, c) => {
     if (m.rol === "dueno" && !plataforma && user !== quien) throw new ErrorApi(403, "La contraseña del dueño la cambia él mismo o la plataforma");
     const { count } = await admin.from("miembros").select("*", { count: "exact", head: true }).eq("user_id", user);
     if ((count ?? 0) > 1 && !plataforma && user !== quien) throw new ErrorApi(403, "Esa persona trabaja en otra tienda: debe cambiar su contraseña ella misma");
+    // Las cuentas se comparten con ROM Systems: desde Percha solo se cambia la contraseña de las que nacieron en Percha.
+    const { data: cuenta } = await admin.auth.admin.getUserById(user);
+    if (cuenta?.user?.app_metadata?.origen !== "percha" && user !== quien) throw new ErrorApi(403, "Esa cuenta no se creó aquí: debe cambiar su contraseña ella misma");
     const { error } = await admin.auth.admin.updateUserById(user, { password: clave(c.clave) });
     if (error) throw new ErrorApi(422, error.message);
     return json({ ok: true });

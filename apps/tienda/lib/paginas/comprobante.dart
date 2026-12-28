@@ -68,8 +68,8 @@ class _PaginaComprobanteState extends State<PaginaComprobante> {
         Wrap(spacing: 10, runSpacing: 10, children: [
           FilledButton.icon(onPressed: armando ? null : () => _pdf(d, false), icon: const Icon(Icons.picture_as_pdf_outlined), label: Text(armando ? 'Preparando' : 'Descargar PDF')),
           OutlinedButton(onPressed: armando ? null : () => _pdf(d, true), child: const Text('Ticket')),
-          if (sunat && x['xml_path'] != null) OutlinedButton(onPressed: () => c.abrir(Uri.parse('${Config.url}/functions/v1/archivo-cpe?token=${widget.token}&tipo=xml')), child: const Text('XML')),
-          if (sunat && x['cdr_path'] != null) OutlinedButton(onPressed: () => c.abrir(Uri.parse('${Config.url}/functions/v1/archivo-cpe?token=${widget.token}&tipo=cdr')), child: const Text('Constancia SUNAT')),
+          if (sunat && x['xml_path'] != null) OutlinedButton(onPressed: () => c.abrir(Uri.parse('${Config.url}/functions/v1/percha-archivo-cpe?token=${widget.token}&tipo=xml')), child: const Text('XML')),
+          if (sunat && x['cdr_path'] != null) OutlinedButton(onPressed: () => c.abrir(Uri.parse('${Config.url}/functions/v1/percha-archivo-cpe?token=${widget.token}&tipo=cdr')), child: const Text('Constancia SUNAT')),
         ]),
         const SizedBox(height: 28),
         for (final i in listaDe(d['items'])) Padding(padding: const EdgeInsets.symmetric(vertical: 5), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: Text('${i['cantidad']} × ${i['descripcion']}', style: s.cuerpo(t: 15))), Text(soles(decimal(i['total'])), style: s.cuerpo(t: 15, peso: 600))])),
