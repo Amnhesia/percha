@@ -133,7 +133,7 @@ class _EmitidoState extends State<_Emitido> {
         mensaje: s.redactarWa('vale', {'cliente': c['cliente_tipo_doc'] == '0' ? null : '${c['cliente_nombre']}', 'total': soles(decimal(c['total'])), 'codigo': widget.vale})), child: const Text('Enviar por WhatsApp')))),
       if (interno) const Aviso('Nota de venta interna: no va a SUNAT.', clase: 'info')
       else if (sunat == null) const Row(children: [SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2.4)), SizedBox(width: 10), Text('Enviando a SUNAT')])
-      else if (e == 'aceptado') Aviso('Aceptado por SUNAT${s.beta ? ' en el entorno de pruebas' : ''}.', clase: 'bien')
+      else if (e == 'aceptado') Aviso(Config.demo ? 'Aceptación simulada: en la demostración nada se envía a SUNAT.' : 'Aceptado por SUNAT${s.beta ? ' en el entorno de pruebas' : ''}.', clase: 'bien')
       else if (e == 'rechazado') Aviso('SUNAT lo rechazó: ${sunat!['mensaje'] ?? ''} Corrígelo desde Ventas.', clase: 'mal')
       else Aviso('Queda por enviar. ${sunat!['mensaje'] ?? 'Se intentará de nuevo en unos minutos.'}'),
       const SizedBox(height: 18),

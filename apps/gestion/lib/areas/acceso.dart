@@ -5,13 +5,17 @@ import 'package:comun/comun.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../config.dart';
 import '../piezas/comunes.dart';
 import '../servidor.dart';
 import '../sesion.dart';
 import '../tema.dart';
 
 class PantallaEntrar extends StatefulWidget {
-  const PantallaEntrar({super.key});
+  const PantallaEntrar({super.key, this.demo = Config.demo});
+
+  /// En la demostración se entra con un toque: las cuentas son de muestra.
+  final bool demo;
   @override
   State<PantallaEntrar> createState() => _PantallaEntrarState();
 }
@@ -48,7 +52,13 @@ class _PantallaEntrarState extends State<PantallaEntrar> {
       const SizedBox(height: 20),
       FilledButton(onPressed: entrando ? null : _entrar, style: FilledButton.styleFrom(minimumSize: const Size(64, 54)), child: Text(entrando ? 'Entrando' : 'Entrar')),
       const SizedBox(height: 18),
-      const Text('¿Olvidaste tu contraseña? Pide una nueva a quien administra tu tienda.', style: TextStyle(color: Tinte.tenue, fontSize: 14)),
+      if (!widget.demo) const Text('¿Olvidaste tu contraseña? Pide una nueva a quien administra tu tienda.', style: TextStyle(color: Tinte.tenue, fontSize: 14))
+      else ...[
+        const Aviso('Demostración: lo que hagas se guarda solo en este navegador y nada llega a SUNAT. No escribas datos reales.', clase: 'info'),
+        const SizedBox(height: 14),
+        for (final (icono, texto, cuenta) in const [(Icons.storefront_outlined, 'Entrar como dueña de Retama', 'retama@percha.demo'), (Icons.key_outlined, 'Entrar como administrador', 'plataforma@percha.demo')])
+          Padding(padding: const EdgeInsets.only(bottom: 10), child: OutlinedButton.icon(onPressed: entrando ? null : () { correo.text = cuenta; clave.text = 'percha-demo'; _entrar(); }, icon: Icon(icono), label: Text(texto))),
+      ],
     ])))));
     if (angosto) return Scaffold(backgroundColor: Colors.white, body: SafeArea(child: formulario));
     return Scaffold(backgroundColor: Colors.white, body: Row(children: [

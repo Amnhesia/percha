@@ -7,6 +7,7 @@ import 'package:comun/comun.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../config.dart';
 import '../piezas/comunes.dart';
 import '../servidor.dart';
 import '../sesion.dart';
@@ -162,7 +163,7 @@ class _SunatState extends State<_Sunat> {
       final c = d.$1, vence = c?['cert_vence'] == null ? null : DateTime.parse('${c!['cert_vence']}T00:00:00Z'), dias = vence?.difference(hoyLima()).inDays;
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 18, children: [
         Hoja(titulo: s.beta ? 'Entorno de pruebas' : 'Emites comprobantes reales', accion: Estado(s.beta ? 'Pruebas' : 'Producción', s.beta ? 'alerta' : 'bien'), hijo: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(s.beta ? 'Tus comprobantes van al servidor de pruebas de SUNAT: puedes practicar sin riesgo. Para emitir de verdad necesitas RUC, razón social, dirección, certificado digital y clave SOL.' : 'Cada boleta y factura se envía a SUNAT con el RUC ${t['ruc']}.', style: const TextStyle(color: Tinte.tenue)), const SizedBox(height: 14),
+          Text(s.beta ? '${Config.demo ? 'En esta demostración la respuesta de SUNAT es simulada.' : 'Tus comprobantes van al servidor de pruebas de SUNAT: puedes practicar sin riesgo.'} Para emitir de verdad necesitas RUC, razón social, dirección, certificado digital y clave SOL.' : 'Cada boleta y factura se envía a SUNAT con el RUC ${t['ruc']}.', style: const TextStyle(color: Tinte.tenue)), const SizedBox(height: 14),
           if (s.esDueno) OutlinedButton(onPressed: _entorno, child: Text(s.beta ? 'Pasar a producción' : 'Volver a pruebas')),
         ])),
         Hoja(titulo: 'Certificado digital y clave SOL', hijo: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

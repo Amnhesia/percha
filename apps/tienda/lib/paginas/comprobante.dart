@@ -57,7 +57,7 @@ class _PaginaComprobanteState extends State<PaginaComprobante> {
       if (r.data == null) return Text(r.hasError ? '${r.error}' : 'No encontramos este comprobante. Revisa que el enlace esté completo.', style: s.cuerpo(t: 18));
       final d = Mapa.from(r.data! as Map), x = d['comprobante'] as Map, e = d['emisor'] as Map, sunat = x['tipo'] != 'NV';
       tituloPagina('${nombresTipo[x['tipo']]} ${numeroComprobante(x['serie'], x['numero'])}');
-      final estado = switch ('${x['estado']}') { 'aceptado' => 'Aceptado por SUNAT', 'anulado' => 'Anulado', 'rechazado' => 'No válido', 'anulando' => 'En anulación', 'registrado' => 'Nota de venta', _ => 'En envío a SUNAT' };
+      final estado = switch ('${x['estado']}') { 'aceptado' => Config.demo ? 'Aceptación simulada, no se envió a SUNAT' : 'Aceptado por SUNAT', 'anulado' => 'Anulado', 'rechazado' => 'No válido', 'anulando' => 'En anulación', 'registrado' => 'Nota de venta', _ => 'En envío a SUNAT' };
       return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
         Text('${e['nombre']}', style: s.titulo('S')), if (sunat) Text('${e['razon_social']}, RUC ${e['ruc']}', style: s.cuerpo(t: 15, color: s.tenue)), const SizedBox(height: 26),
         Text('${nombresTipo[x['tipo']]}', style: s.cuerpo(t: 17)), Text(numeroComprobante(x['serie'], x['numero']), style: s.titulo('M')), const SizedBox(height: 8),

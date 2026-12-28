@@ -44,26 +44,20 @@ jobs:
       - run: |
           for f in supabase/functions/*/index.ts; do deno check --node-modules-dir=none "$f"; done
 
-  # Sin servidor conectado se prueba todo, pero no se publica una web que no podría abrir.
-  servidor:
+  # El recorrido completo (vender, emitir, pedir por la web…) sobre las tablas y funciones de verdad.
+  recorrido:
     runs-on: ubuntu-latest
-    outputs:
-      listo: ${{ steps.ver.outputs.listo }}
     steps:
       - uses: actions/checkout@v4
-        with: { sparse-checkout: publico.json, sparse-checkout-cone-mode: false }
-      - id: ver
-        run: |
-          if jq -e '(.SUPABASE_URL | length > 0) and (.SUPABASE_ANON_KEY | length > 0)' publico.json > /dev/null; then
-            echo "listo=si" >> "$GITHUB_OUTPUT"
-          else
-            echo "listo=no" >> "$GITHUB_OUTPUT"
-            echo "::notice file=publico.json::Falta conectar Supabase: completa publico.json (ver README) y se publicará."
-          fi
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --ignore-scripts && npm rebuild esbuild
+      - run: node pruebas/demo.mjs
 
+  # Con publico.json completo se publica conectado a Supabase. Si está vacío, se publica la demostración, que no necesita servidor.
   construir:
-    if: github.event_name != 'pull_request' && needs.servidor.outputs.listo == 'si'
-    needs: [probar, funciones, servidor]
+    if: github.event_name != 'pull_request'
+    needs: [probar, funciones, recorrido]
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -74,10 +68,12 @@ jobs:
         with: { channel: stable, flutter-version: '${{ env.FLUTTER }}', cache: true }
       - working-directory: apps/${{ matrix.app }}
         run: |
-          flutter build web --release --no-web-resources-cdn \
-            --base-href "/${{ github.event.repository.name }}/${{ matrix.app }}/" \
-            --dart-define-from-file=../../publico.json \
-            --dart-define=TIENDA_WEB="https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${{ github.event.repository.name }}/tienda/"
+          if jq -e '(.SUPABASE_URL | length > 0) and (.SUPABASE_ANON_KEY | length > 0)' ../../publico.json > /dev/null; then
+            SERVIDOR=(--dart-define-from-file=../../publico.json --dart-define=TIENDA_WEB="https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${{ github.event.repository.name }}/tienda/")
+          else
+            SERVIDOR=(--dart-define=DEMO=true)
+          fi
+          flutter build web --release --no-web-resources-cdn --base-href "/${{ github.event.repository.name }}/${{ matrix.app }}/" "${SERVIDOR[@]}"
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.app }}
@@ -91,10 +87,17 @@ jobs:
       url: ${{ steps.paginas.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
-        with: { sparse-checkout: portada }
       - uses: actions/download-artifact@v4
         with: { path: sitio }
       - run: cp portada/* sitio/
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - name: Agregar la demostración si no hay servidor
+        run: |
+          if ! jq -e '(.SUPABASE_URL | length > 0) and (.SUPABASE_ANON_KEY | length > 0)' publico.json > /dev/null; then
+            npm ci --ignore-scripts && npm rebuild esbuild
+            node herramientas/demo.mjs sitio
+          fi
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with: { path: sitio }

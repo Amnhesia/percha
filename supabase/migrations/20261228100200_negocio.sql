@@ -512,7 +512,7 @@ begin
     v_desc := coalesce(round((x->>'descuento')::numeric, 2), 0);
     if v_precio <= 0 or v_desc < 0 then raise exception 'Revisa el precio y el descuento' using errcode = '22023'; end if;
     if v_rol = 'vendedor' and v_precio * q - v_desc < round(v_etiqueta * q * (1 - t.descuento_max_vendedor / 100), 2) then
-      raise exception 'Como vendedor puedes descontar hasta % %%', trim(to_char(t.descuento_max_vendedor, 'FM990.##'), '.') using errcode = '42501', hint = 'descuento'; end if;
+      raise exception 'Como vendedor puedes descontar hasta % %%', trim_scale(t.descuento_max_vendedor) using errcode = '42501', hint = 'descuento'; end if;
     lineas := lineas || jsonb_build_object('variante_id', r.id, 'prenda_id', r.prenda_id, 'codigo', r.sku, 'descripcion',
       r.nombre || ' talla ' || r.talla || ' ' || lower(r.color), 'talla', r.talla, 'color', r.color, 'cantidad', q, 'precio', v_precio, 'descuento', v_desc, 'costo', r.costo);
   end loop;

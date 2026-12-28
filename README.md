@@ -16,6 +16,21 @@ Gestión, facturación electrónica SUNAT y página web para tiendas de ropa. So
 5. **Conecta su WhatsApp.** Escribe su número y listo: los mensajes ya están escritos (consulta por una prenda, pedido, pago, cómo llegar, cambio de talla y los avisos al cliente) y se pueden ajustar.
 6. **Publica.** Los pedidos llegan solos a la gestión, con sonido.
 
+## Demostración
+
+Mientras `publico.json` esté vacío, GitHub Pages publica una **demostración completa que no necesita servidor**: las mismas tablas, reglas y funciones corren dentro del navegador (carpeta `demo/`, con [PGlite](https://pglite.dev)).
+
+| Cuenta | Correo | Contraseña |
+|---|---|---|
+| Administrador de la plataforma | `plataforma@percha.demo` | `percha-demo` |
+| Dueña de la tienda Retama | `retama@percha.demo` | `percha-demo` |
+
+- Lo que se hace se guarda **solo en ese navegador**. En otro equipo empieza de nuevo. Un cambio en las tablas o en la muestra también empieza de nuevo.
+- El XML se arma y se firma de verdad, pero **la respuesta de SUNAT es simulada**. No guarda certificados ni claves SOL.
+- Sirve para mostrar y probar. Para trabajar con clientes hace falta el servidor, como sigue.
+
+Armarla en tu computadora: compila las dos webs con `--dart-define=DEMO=true`, júntalas en `sitio/` con lo que hay en `portada/` y ejecuta `node herramientas/demo.mjs sitio`.
+
 ## Ponerlo en marcha
 
 Necesitas una cuenta de [Supabase](https://supabase.com) (base de datos y servidor) y Node 20 o superior.
@@ -37,7 +52,7 @@ Después escribe la dirección y la clave pública del proyecto en `publico.json
 
 ### GitHub Pages
 
-En *Settings → Pages* elige **GitHub Actions** como origen. Cada cambio en `main` prueba todo y publica:
+En *Settings → Pages* elige **GitHub Actions** como origen. Cada cambio en `main` prueba todo y publica (conectado a Supabase si `publico.json` está completo; si no, la demostración):
 
 - `https://TU-USUARIO.github.io/REPO/` portada con los dos enlaces
 - `…/gestion/` la gestión
@@ -75,6 +90,7 @@ Cada venta se envía al momento. Si SUNAT o internet fallan, el servidor lo rein
 cd paquetes/comun && flutter test      # cuadros, plantillas y PDF
 cd apps/gestion && flutter test        # cada pantalla y ventana en computadora, tableta y celular
 cd apps/tienda && flutter test         # la web del cliente
+node pruebas/demo.mjs                  # recorrido completo, sin red (SUNAT simulada)
 SUPABASE_URL=http://127.0.0.1:54321 ANON=… SERVICE=… node pruebas/flujo.mjs
 ```
 
@@ -87,6 +103,7 @@ apps/gestion        gestión y constructor de la web
 apps/tienda         web pública
 paquetes/comun      modelos, cuadros, plantillas, dibujos, mensajes y PDF (los usan las dos)
 supabase            base de datos y funciones del servidor
+demo                servidor dentro del navegador para la demostración
 portada             página de inicio de GitHub Pages
 herramientas        preparación de la nube
 pruebas             recorrido completo

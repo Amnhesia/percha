@@ -4,6 +4,7 @@ library;
 import 'package:comun/comun.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../config.dart';
 import '../piezas/cliente.dart';
 import '../piezas/comunes.dart';
 import '../piezas/emision.dart';
@@ -42,7 +43,7 @@ class _PantallaVentasState extends State<PantallaVentas> {
   @override
   Widget build(BuildContext context) {
     final s = Alcance.de(context);
-    return Pantalla(titulo: 'Comprobantes', nota: s.beta ? 'Estás en el entorno de pruebas de SUNAT: nada de esto tiene valor tributario.' : null, acciones: [BotonEspera('Descargar en Excel', tenue: true, icono: Icons.download_outlined, alTocar: _excel)], hijos: [
+    return Pantalla(titulo: 'Comprobantes', nota: s.beta ? (Config.demo ? 'Demostración: SUNAT está simulada y nada de esto tiene valor tributario.' : 'Estás en el entorno de pruebas de SUNAT: nada de esto tiene valor tributario.') : null, acciones: [BotonEspera('Descargar en Excel', tenue: true, icono: Icons.download_outlined, alTocar: _excel)], hijos: [
       Wrap(spacing: 12, runSpacing: 12, children: [
         Buscador('Número, cliente o documento', (v) => setState(() => busca = v)),
         SizedBox(width: 178, child: CampoFecha('Desde', desde, (d) => setState(() { desde = d; vuelta++; }), quitar: true, vacio: 'Siempre')),

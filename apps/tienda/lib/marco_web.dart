@@ -6,6 +6,7 @@ import 'package:comun/descarga.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'config.dart';
 import 'control.dart';
 
 void irA(BuildContext context, Control c, String accion) {
@@ -47,6 +48,7 @@ class _MarcoWebState extends State<MarcoWeb> {
       drawer: _Menu(ir: (a) { llave.currentState?.closeDrawer(); ir(a); }),
       floatingActionButton: d.whatsapp == null ? null : _BotonWhatsapp(alTocar: () => c.escribir(widget.mensaje?.call() ?? redactar('general', {'tienda': d.nombre}, propios: d.mensajes))),
       body: Column(children: [
+        if (Config.demo) const AvisoDemo(),
         Encabezado(enBolsa: c.enBolsa, abrirMenu: () => llave.currentState?.openDrawer()),
         // Solo el contenido se puede seleccionar: si abarca los avisos, falla al aparecer uno.
         Expanded(child: SelectionArea(child: SingleChildScrollView(child: LayoutBuilder(builder: (context, m) {
@@ -61,6 +63,14 @@ class _MarcoWebState extends State<MarcoWeb> {
       ]),
     )));
   }
+}
+
+/// Para que nadie confunda la tienda de muestra con una de verdad.
+class AvisoDemo extends StatelessWidget {
+  const AvisoDemo({super.key});
+  @override
+  Widget build(BuildContext context) => Container(width: double.infinity, color: const Color(0xFF13211D), padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8), child: const Text(
+    'Tienda de demostración: los pedidos no son reales. No pagues nada.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white, fontSize: 14, height: 1.35, fontWeight: FontWeight.w600)));
 }
 
 class _Menu extends StatelessWidget {
