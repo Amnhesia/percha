@@ -10,7 +10,7 @@ import 'tema.dart';
 
 /// Lo que cada cuadro necesita: datos, estilo y qué hacer cuando se toca algo.
 class EntornoWeb extends InheritedWidget {
-  const EntornoWeb({super.key, required this.datos, required this.diseno, required this.estilo, required this.ir, required this.whatsapp, this.editando = false, required super.child});
+  const EntornoWeb({super.key, required this.datos, required this.diseno, required this.estilo, required this.ir, required this.whatsapp, this.editando = false, this.mapas = false, required super.child});
   final DatosTienda datos;
   final Diseno diseno;
   final Estilo estilo;
@@ -20,9 +20,12 @@ class EntornoWeb extends InheritedWidget {
   final void Function(String mensaje) whatsapp;
   final bool editando;
 
+  /// Carga el mapa de Google. En las miniaturas se dibuja uno, para no abrir una página de Google por cada una.
+  final bool mapas;
+
   static EntornoWeb de(BuildContext c) => c.dependOnInheritedWidgetOfExactType<EntornoWeb>()!;
   @override
-  bool updateShouldNotify(EntornoWeb o) => o.datos != datos || o.diseno != diseno || o.editando != editando || o.estilo.tema != estilo.tema;
+  bool updateShouldNotify(EntornoWeb o) => o.datos != datos || o.diseno != diseno || o.editando != editando || o.mapas != mapas || o.estilo.tema != estilo.tema;
 }
 
 const altoPx = {'S': 220.0, 'M': 340.0, 'L': 480.0, 'XL': 640.0};

@@ -36,7 +36,18 @@ class PaginaPrivacidad extends StatelessWidget {
     return _Texto('Cómo cuidamos tus datos', [
       '$quien usa tu nombre, celular, correo, documento y dirección solo para atender tu pedido, emitir tu comprobante y responder tus consultas.',
       'No vendemos tus datos. Los comprobantes se envían a SUNAT porque la ley lo exige, y se conservan durante el plazo que esta fija.',
+      'El mapa lo muestra Google Maps, y WhatsApp se abre en su propia aplicación: cada uno aplica su política de privacidad.',
       'Puedes pedir ver, corregir o borrar tus datos ${correo.isNotEmpty ? 'escribiendo a $correo' : 'escribiéndonos por WhatsApp'}, según la Ley 29733 de Protección de Datos Personales.',
     ]);
+  }
+}
+
+/// Siempre está cuando la tienda permite el mapa, aunque no haya puesto el cuadro «Dónde estamos» en su página.
+class PaginaUbicacion extends StatelessWidget {
+  const PaginaUbicacion({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final cuadro = [for (final p in Alcance.de(context).diseno?.paginas ?? const <Pagina>[]) ...p.bloques].where((b) => b.tipo == 'ubicacion').firstOrNull;
+    return MarcoWeb(titulo: 'Dónde estamos', ancho: false, hijo: LienzoPagina(bloques: [Bloque(id: 'ubicacion', tipo: 'ubicacion', p: {...?cuadro?.p, 'titulo': 'Dónde estamos', 'talla': 'L', 'alto': 'L', 'fondo': ''})]));
   }
 }

@@ -6,7 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'diseno.dart';
 import 'modelos.dart';
 
-enum TipoCampo { texto, parrafo, talla, alineacion, fondo, imagen, imagenes, accion, seleccion, prenda, prendas, numero, opcion, interruptor, lista, icono }
+enum TipoCampo { texto, parrafo, talla, alineacion, fondo, imagen, imagenes, accion, seleccion, prenda, prendas, numero, opcion, interruptor, lista, icono, mapa }
 
 class Campo {
   const Campo(this.clave, this.nombre, this.tipo, {this.opciones = const {}, this.min = 1, this.max = 12, this.def, this.sub = const [], this.ayuda, this.si});
@@ -105,7 +105,12 @@ const tiposBloque = <TipoBloque>[
   TipoBloque('whatsapp', 'WhatsApp', Icons.chat_outlined, 'Invita a escribirte con el mensaje ya puesto', [
     _titulo, _talla, Campo('texto', 'Texto', TipoCampo.parrafo), Campo('boton', 'Texto del botón', TipoCampo.texto, def: 'Escríbenos'), Campo('mensaje', 'Mensaje ya escrito', TipoCampo.parrafo, ayuda: 'Vacío = tu mensaje de consulta general'), _alin,
   ], inicial: {'titulo': '¿Dudas con la talla?', 'texto': 'Mándanos tus medidas y te decimos cuál te queda.', 'boton': 'Escríbenos', 'fondo': 'suave'}),
-  TipoBloque('ubicacion', 'Dónde estamos', Icons.place_outlined, 'Dirección, horario y cómo llegar', [_titulo, _talla, Campo('imagen', 'Foto del local', TipoCampo.imagen), _alto], inicial: {'titulo': 'Visítanos'}),
+  TipoBloque('ubicacion', 'Dónde estamos', Icons.place_outlined, 'Tu tienda en el mapa, con dirección, horario y cómo llegar', [
+    _titulo, _talla, Campo('punto', 'Mapa', TipoCampo.mapa),
+    Campo('referencia', 'Cómo reconocer el local', TipoCampo.texto, ayuda: 'Por ejemplo: segundo piso, al costado del banco'),
+    Campo('lugares', 'Lugares cercanos', TipoCampo.lista, sub: [Campo('nombre', 'Lugar', TipoCampo.texto, ayuda: 'Una estación, una galería, un parque'), Campo('nota', 'Nota', TipoCampo.texto, ayuda: 'Por ejemplo: a dos cuadras')]),
+    Campo('imagen', 'Foto del local', TipoCampo.imagen), _alto,
+  ], inicial: {'titulo': 'Visítanos'}),
   TipoBloque('cinta', 'Cinta de aviso', Icons.horizontal_rule, 'Una franja con un mensaje corto', [Campo('texto', 'Mensaje', TipoCampo.texto), _accion], inicial: {'texto': 'Nueva temporada en tienda', 'fondo': 'acento', 'completo': true}),
   TipoBloque('redes', 'Redes sociales', Icons.alternate_email, 'Botones a tus redes', [_titulo, _alin], inicial: {'titulo': 'Síguenos', 'alineacion': 'centro'}, ancho: 6),
   TipoBloque('espacio', 'Espacio', Icons.height, 'Aire entre cuadros', [Campo('alto_px', 'Alto', TipoCampo.numero, min: 8, max: 200, def: 48), Campo('linea', 'Con línea', TipoCampo.interruptor)], inicial: {'alto_px': 48}),

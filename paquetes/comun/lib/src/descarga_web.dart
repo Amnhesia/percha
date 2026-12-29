@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:js_interop';
 import 'dart:typed_data';
 
@@ -50,3 +51,12 @@ void sonar() {
   } catch (_) {}
 }
 
+/// La ubicación del equipo, si la persona lo permite en el navegador.
+Future<({double lat, double lng})?> dondeEstoy() {
+  final r = Completer<({double lat, double lng})?>();
+  web.window.navigator.geolocation.getCurrentPosition(
+    ((web.GeolocationPosition p) => r.complete((lat: p.coords.latitude, lng: p.coords.longitude))).toJS,
+    ((web.GeolocationPositionError _) => r.complete(null)).toJS,
+    web.PositionOptions(enableHighAccuracy: true, timeout: 12000, maximumAge: 0));
+  return r.future.timeout(const Duration(seconds: 20), onTimeout: () => null);
+}

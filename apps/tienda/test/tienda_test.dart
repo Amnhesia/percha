@@ -77,6 +77,21 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
+  testWidgets('«Dónde estamos» sale en el menú y muestra el pin solo si la tienda lo permite', (t) async {
+    final d = Mapa.from(dato('tienda'));
+    for (final permite in [true, false]) {
+      final x = Tienda();
+      x.respuestas['tienda_publica'] = {...d, 'web': {...Mapa.from(d['web'] as Map), 'mostrar_mapa': permite, 'mapa': permite ? '-12.065123,-77.014987' : null}};
+      await abrir(t, '/retama/ubicacion', tienda: x);
+      expect(t.widgetList<MapaGoogle>(find.byType(MapaGoogle)).map((m) => m.lugar), permite ? ['-12.065123,-77.014987'] : isEmpty);
+      t.state<ScaffoldState>(find.byType(Scaffold).first).openDrawer();
+      await asentar(t);
+      expect(find.widgetWithText(ListTile, 'Dónde estamos'), permite ? findsOneWidget : findsNothing);
+      expect(t.takeException(), isNull);
+      await t.pumpWidget(const SizedBox());
+    }
+  });
+
   testWidgets('una tienda personal no ofrece boleta, factura ni buscar comprobantes', (t) async {
     final x = Tienda(), d = Mapa.from(dato('tienda'));
     x.respuestas['tienda_publica'] = {...d, 'tienda': {...Mapa.from(d['tienda'] as Map), 'ruc': null, 'personal': true}};

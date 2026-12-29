@@ -105,7 +105,10 @@ class _PaginaBolsaState extends State<PaginaBolsa> {
       if (d.conPrecios) ...[
         seccion('Entrega'), error('zona'),
         if (recojo && zonas.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: SegmentedButton<String>(segments: const [ButtonSegment(value: 'recojo', label: Text('Recojo en tienda')), ButtonSegment(value: 'envio', label: Text('Envío'))], selected: {ent}, showSelectedIcon: false, onSelectionChanged: (v) => setState(() => entrega = v.first))),
-        if (ent == 'recojo') Padding(padding: const EdgeInsets.only(top: 12), child: Text('${d.direccionCompleta}\n${d.web['horario'] ?? ''}'.trim(), style: s.cuerpo()))
+        if (ent == 'recojo') Padding(padding: const EdgeInsets.only(top: 12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('${d.direccionCompleta}\n${d.web['horario'] ?? ''}'.trim(), style: s.cuerpo()),
+          if (d.permiteMapa) TextButton.icon(onPressed: () => c.abrir(Uri.parse(enlaceMapa(d))), icon: const Icon(Icons.place_outlined, size: 19), label: const Text('Cómo llegar')),
+        ]))
         else ...[
           RadioGroup<String>(groupValue: zona, onChanged: (v) => setState(() { zona = v; errores = {...errores}..remove('zona'); }), child: Column(children: [for (final x in zonas) RadioListTile<String>(value: x.nombre, contentPadding: EdgeInsets.zero, title: Text(x.nombre, style: s.cuerpo(peso: 600)), subtitle: x.plazo.isEmpty ? null : Text(x.plazo), secondary: Text(libre || x.costo == 0 ? 'Gratis' : soles(x.costo), style: s.cuerpo(peso: 600)))])),
           campo('direccion', 'Dirección y número', auto: AutofillHints.fullStreetAddress), campo('distrito', 'Distrito'), campo('referencia', 'Referencia (opcional)'),

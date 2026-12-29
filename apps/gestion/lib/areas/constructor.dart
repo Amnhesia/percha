@@ -179,7 +179,7 @@ class _ConstructorState extends State<Constructor> {
     return LayoutBuilder(key: lienzo, builder: (_, m) {
       final w = angosto ? m.maxWidth : equipo, aire = angosto ? 0.0 : 22.0, escala = math.min(1.0, (m.maxWidth - aire * 2) / w), margenY = angosto ? 0.0 : 20.0;
       void ir(String a) { if (a.startsWith('pagina:') && o.diseno.pagina(a.substring(7)) != null) { o.abrirPagina(a.substring(7)); } else { avisar(context, 'En tu web, este botón abre otra página.'); } }
-      final pagina = MediaQuery(data: MediaQuery.of(context).copyWith(size: Size(w, m.maxHeight / escala)), child: EntornoWeb(datos: datos, diseno: o.diseno, estilo: estilo, ir: ir, whatsapp: (t) => avisar(context, 'Abre WhatsApp con: "$t"'), editando: !probando,
+      final pagina = MediaQuery(data: MediaQuery.of(context).copyWith(size: Size(w, m.maxHeight / escala)), child: EntornoWeb(datos: datos, diseno: o.diseno, estilo: estilo, ir: ir, whatsapp: (t) => avisar(context, 'Abre WhatsApp con: "$t"'), editando: !probando, mapas: true,
         child: Theme(data: estilo.material, child: Material(color: estilo.fondo, child: DefaultTextStyle(style: estilo.cuerpo(), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
           IgnorePointer(ignoring: !probando, child: const Encabezado()),
           probando ? LienzoPagina(bloques: o.bloques) : _pagina(LienzoPagina(bloques: o.bloques, envolver: (b, c, col, hijo) => _cuadro(b, c, col, hijo, escala, w, angosto))),

@@ -43,7 +43,7 @@ class _MarcoWebState extends State<MarcoWeb> {
     final d = c.datos!, dis = c.diseno!, s = c.estilo;
     tituloPagina(widget.titulo.isEmpty ? d.nombre : '${widget.titulo}, ${d.nombre}');
     void ir(String a) => irA(context, c, a);
-    return Theme(data: s.material, child: EntornoWeb(datos: d, diseno: dis, estilo: s, ir: ir, whatsapp: c.escribir, child: Scaffold(
+    return Theme(data: s.material, child: EntornoWeb(datos: d, diseno: dis, estilo: s, ir: ir, whatsapp: c.escribir, mapas: true, child: Scaffold(
       key: llave,
       drawer: _Menu(ir: (a) { llave.currentState?.closeDrawer(); ir(a); }),
       floatingActionButton: d.whatsapp == null ? null : _BotonWhatsapp(alTocar: () => c.escribir(widget.mensaje?.call() ?? redactar('general', {'tienda': d.nombre}, propios: d.mensajes))),
@@ -86,7 +86,7 @@ class _Menu extends StatelessWidget {
       for (final c in d.categorias) op(c.nombre, 'categoria:${c.id}', chico: true),
       const Divider(height: 24),
       for (final p in e.diseno.paginas) if (!p.esInicio) op(p.titulo, 'pagina:${p.id}', chico: true),
-      op('Cambios y devoluciones', 'cambios', chico: true), if (!d.personal) op('Busca tu comprobante', 'comprobante', chico: true), op('Libro de reclamaciones', 'reclamos', chico: true),
+      if (d.permiteMapa) op('Dónde estamos', 'ubicacion', chico: true), op('Cambios y devoluciones', 'cambios', chico: true), if (!d.personal) op('Busca tu comprobante', 'comprobante', chico: true), op('Libro de reclamaciones', 'reclamos', chico: true),
     ])));
   }
 }

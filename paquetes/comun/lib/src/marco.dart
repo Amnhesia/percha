@@ -64,7 +64,7 @@ class PieWeb extends StatelessWidget {
             if (d.whatsapp != null) enlace('WhatsApp ${d.whatsapp}', 'whatsapp'),
             if ('${t['correo'] ?? ''}'.isNotEmpty) enlace('${t['correo']}', 'url:mailto:${t['correo']}'),
           ])),
-          SizedBox(width: ancho - .01, child: grupo('Ayuda', [enlace('Cambios y devoluciones', 'cambios'), if (!d.personal) enlace('Busca tu comprobante', 'comprobante'), enlace('Libro de reclamaciones', 'reclamos')])),
+          SizedBox(width: ancho - .01, child: grupo('Ayuda', [if (d.permiteMapa) enlace('Dónde estamos', 'ubicacion'), enlace('Cambios y devoluciones', 'cambios'), if (!d.personal) enlace('Busca tu comprobante', 'comprobante'), enlace('Libro de reclamaciones', 'reclamos')])),
           if (redes.isNotEmpty) SizedBox(width: ancho - .01, child: grupo('Síguenos', redes)),
         ]),
         const SizedBox(height: 36),

@@ -57,6 +57,7 @@ GoRouter crearRutas(Control c, {String? inicial}) {
     GoRoute(path: 'reclamos', pageBuilder: (_, s) => pagina(s, con(s, () => const PaginaReclamos()))),
     GoRoute(path: 'reclamo/:token', pageBuilder: (_, s) => pagina(s, con(s, () => PaginaReclamo(s.pathParameters['token']!)))),
     GoRoute(path: 'cambios', pageBuilder: (_, s) => pagina(s, con(s, () => const PaginaCambios()))),
+    GoRoute(path: 'ubicacion', pageBuilder: (_, s) => pagina(s, con(s, () => const PaginaUbicacion()))),
     GoRoute(path: 'privacidad', pageBuilder: (_, s) => pagina(s, con(s, () => const PaginaPrivacidad()))),
     GoRoute(path: 'p/:pagina', pageBuilder: (_, s) => pagina(s, con(s, () => PaginaPropia(s.pathParameters['pagina']!)))),
   ];

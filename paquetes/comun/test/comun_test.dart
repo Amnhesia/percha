@@ -60,12 +60,12 @@ void main() {
     expect(roto.inicio.bloques, isEmpty);
   });
 
-  Future<void> montar(WidgetTester t, DatosTienda d, Diseno dis, double w, {bool editando = false}) async {
+  Future<void> montar(WidgetTester t, DatosTienda d, Diseno dis, double w, {bool editando = false, bool mapas = false}) async {
     t.view.physicalSize = Size(w, 900);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
     final e = Estilo(dis.tema);
-    await t.pumpWidget(MaterialApp(theme: e.material, home: Scaffold(body: EntornoWeb(datos: d, diseno: dis, estilo: e, ir: (_) {}, whatsapp: (_) {}, editando: editando,
+    await t.pumpWidget(MaterialApp(theme: e.material, home: Scaffold(body: EntornoWeb(datos: d, diseno: dis, estilo: e, ir: (_) {}, whatsapp: (_) {}, editando: editando, mapas: mapas,
       child: SingleChildScrollView(child: Column(children: [const Encabezado(enBolsa: 2), for (final p in dis.paginas) LienzoPagina(bloques: p.bloques), const PieWeb()]))))));
     await t.pump(const Duration(seconds: 2));
     expect(t.takeException(), isNull);
@@ -113,5 +113,47 @@ void main() {
     for (final r in ['20131312955', '20100047218', '20100070970', '20000000001']) { expect(rucPorCompletar(r.substring(0, 10)), r); expect(rucValido(r), isTrue); }
     for (final v in ['', '2013131295512', '3013131295', '201313129']) { expect(rucPorCompletar(v), isNull); }
     expect([faltanDigitos('', 8), faltanDigitos('1', 8), faltanDigitos('1234567', 8), faltanDigitos('12345678', 8)], ['', 'Faltan 7 dígitos', 'Falta 1 dígito', '']);
+  });
+
+  test('coordenadas de un texto o de un enlace de Google Maps', () {
+    String? c(String t) => switch (coordenadas(t)) { final p? => escribirPunto(p), _ => null };
+    expect(c('-12.065123, -77.014987'), '-12.065123,-77.014987');
+    expect(c(' (-12.0651 -77.0149) '), '-12.065100,-77.014900');
+    expect(c('https://www.google.com/maps/place/Galer%C3%ADa/@-12.1,-77.1,17z/data=!3m1!4b1!8m2!3d-12.065123!4d-77.014987'), '-12.065123,-77.014987');
+    expect(c('https://www.google.com/maps/@-12.065123,-77.014987,18z'), '-12.065123,-77.014987');
+    expect(c('https://www.google.com/maps?q=-12.065123%2C-77.014987'), '-12.065123,-77.014987');
+    for (final t in ['', 'Jr. Gamarra 740', '740, 12', 'https://maps.app.goo.gl/abc', '-95.123,-77.123']) { expect(c(t), isNull, reason: t); }
+  });
+  test('qué busca Google y a dónde lleva «Cómo llegar»', () {
+    DatosTienda d(String? mapa, {String? direccion = 'Jr. Gamarra 740', bool permite = true}) => DatosTienda(tienda: {'nombre': 'Retama', 'direccion': direccion, 'distrito': 'LA VICTORIA', 'provincia': 'LIMA'}, web: {'mapa': mapa, 'mostrar_mapa': permite}, categorias: const [], prendas: const []);
+    expect(lugarDeTienda(d('-12.065123,-77.014987', permite: false)), 'Jr. Gamarra 740, La Victoria, Lima, Perú');
+    expect(enlaceMapa(d('-12.065123,-77.014987', permite: false)), isNot(contains('-12.06')));
+    expect(lugarDeTienda(d('-12.065123,-77.014987')), '-12.065123,-77.014987');
+    expect(lugarDeTienda(d(null)), 'Jr. Gamarra 740, La Victoria, Lima, Perú');
+    expect(lugarDeTienda(d('https://maps.app.goo.gl/abc')), 'Jr. Gamarra 740, La Victoria, Lima, Perú');
+    expect(lugarDeTienda(d(null, direccion: null)), '');
+    expect(enlaceMapa(d('-12.065123,-77.014987')), 'https://www.google.com/maps/dir/?api=1&destination=-12.065123%2C-77.014987');
+    expect(enlaceMapa(d('https://maps.app.goo.gl/abc')), 'https://maps.app.goo.gl/abc');
+    expect([calleParaBuscar('Jr. Gamarra 740, interior 12'), calleParaBuscar('AV. AVIACION 350 STAND 15'), calleParaBuscar('Psje. Las Flores 12'), calleParaBuscar('Galería El Rey')], ['Jirón Gamarra 740', 'Avenida Aviacion 350', 'Pasaje Las Flores 12', 'Galería El Rey']);
+  });
+  testWidgets('el cuadro de ubicación muestra el mapa, los lugares cercanos y se puede apagar', (t) async {
+    final base = tiendaDePrueba();
+    Future<void> con(Mapa p, {double w = 1240, bool permite = true, bool editando = false}) => montar(t, DatosTienda(tienda: {...base.tienda, 'direccion': 'Jr. Gamarra 740', 'distrito': 'LA VICTORIA'}, web: {...base.web, 'mapa': '-12.065123,-77.014987', 'mostrar_mapa': permite}, categorias: base.categorias, prendas: base.prendas),
+      Diseno(paginas: [Pagina(id: 'inicio', titulo: 'Inicio', bloques: [Bloque.nuevo('ubicacion', p: {'titulo': 'Visítanos', ...p})])]), w, mapas: true, editando: editando);
+    MapaGoogle mapa() => t.widget<MapaGoogle>(find.byType(MapaGoogle));
+    await con({'referencia': 'Segundo piso', 'lugares': [{'nombre': 'Estación Gamarra', 'nota': 'A dos cuadras'}, {'nombre': '', 'nota': 'x'}]});
+    expect(mapa().lugar, '-12.065123,-77.014987');
+    expect(find.text('Segundo piso'), findsOneWidget);
+    await t.tap(find.text('Estación Gamarra'));
+    await t.pump();
+    expect(mapa().lugar, 'Estación Gamarra, La Victoria, Perú');
+    await con({'lugares': [{'nombre': 'Estación Gamarra'}]}, permite: false);
+    expect(find.byType(MapaGoogle), findsNothing);
+    expect(find.text('Estación Gamarra'), findsNothing);
+    expect(find.textContaining('permite mostrarlo'), findsNothing);
+    await con({}, permite: false, editando: true);
+    expect(find.textContaining('permite mostrarlo'), findsOneWidget);
+    await con({}, w: 340);
+    expect(find.byType(MapaGoogle), findsOneWidget);
   });
 }

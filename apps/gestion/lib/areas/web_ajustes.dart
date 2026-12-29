@@ -5,6 +5,7 @@ import 'package:comun/comun.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../piezas/comunes.dart';
+import '../piezas/ubicar.dart';
 import '../sesion.dart';
 import '../tema.dart';
 import 'constructor.dart' show FaltaGestion;
@@ -132,7 +133,7 @@ class WebDatos extends StatefulWidget {
 
 class _WebDatosState extends State<WebDatos> {
   late final Sesion s = Alcance.leer(context);
-  late final ig = _c(s, 'instagram'), fb = _c(s, 'facebook'), tt = _c(s, 'tiktok'), horario = _c(s, 'horario'), mapa = _c(s, 'mapa'), cambios = _c(s, 'cambios');
+  late final ig = _c(s, 'instagram'), fb = _c(s, 'facebook'), tt = _c(s, 'tiktok'), horario = _c(s, 'horario'), cambios = _c(s, 'cambios');
   late bool precios = s.web['mostrar_precios'] != false;
 
   String? _red(TextEditingController t) { final x = t.text.trim().replaceFirst(RegExp(r'^https?://(www\.)?[^/]+/'), '').replaceAll(RegExp(r'^@|/+$'), '').split('?').first; return x.isEmpty ? null : x; }
@@ -142,14 +143,15 @@ class _WebDatosState extends State<WebDatos> {
     final sesion = Alcance.de(context), logo = sesion.web['logo_path'] as String?;
     if (!sesion.gestionLista) return const SingleChildScrollView(child: FaltaGestion());
     return Pantalla(titulo: 'Datos y redes', ancho: 900, acciones: [BotonEspera('Guardar', alTocar: () async {
-      await s.guardarWeb({'instagram': _red(ig), 'facebook': _red(fb), 'tiktok': _red(tt), 'horario': _n(horario), 'mapa': _n(mapa), 'cambios': _n(cambios), 'mostrar_precios': precios});
+      await s.guardarWeb({'instagram': _red(ig), 'facebook': _red(fb), 'tiktok': _red(tt), 'horario': _n(horario), 'cambios': _n(cambios), 'mostrar_precios': precios});
       if (context.mounted) avisar(context, 'Datos guardados');
     })], hijos: [
       Hoja(titulo: 'Logo', nota: 'Sale en tu web y en los comprobantes impresos.', hijo: Wrap(spacing: 16, runSpacing: 12, crossAxisAlignment: WrapCrossAlignment.center, children: [
         Container(width: 210, height: 96, padding: const EdgeInsets.all(10), decoration: BoxDecoration(border: Border.all(color: Tinte.linea), borderRadius: BorderRadius.circular(8)), child: logo == null ? Center(child: Text('${sesion.tienda!['nombre']}', textAlign: TextAlign.center, style: titular(20))) : Image.network(Archivos.url(logo), fit: BoxFit.contain, semanticLabel: 'Logo de la tienda')),
         OutlinedButton.icon(onPressed: () => cambiarLogo(context), icon: const Icon(Icons.upload_outlined, size: 20), label: Text(logo == null ? 'Subir logo' : 'Cambiar logo')), if (logo != null) TextButton(onPressed: () => intentar(context, () => s.guardarWeb({'logo_path': null})), child: const Text('Quitar')),
       ])), const SizedBox(height: 18),
-      Hoja(titulo: 'La tienda', hijo: Campos([CampoTexto('Horario', horario, max: 200, pista: 'Lunes a sábado de 10 a 20 h'), CampoTexto('Enlace de Google Maps', mapa, max: 200, ayuda: 'Vacío = busca tu dirección'), Ancho(CampoTexto('Cambios y devoluciones', cambios, lineas: 4, max: 1500, ayuda: 'Vacío = se muestra un texto general según tu política de cambios')), Ancho(Interruptor('Mostrar precios en la web', precios, (v) => setState(() => precios = v), nota: 'Si lo apagas, el cliente consulta por WhatsApp y no puede pedir en línea'))])), const SizedBox(height: 18),
+      const AjustesMapa(), const SizedBox(height: 18),
+      Hoja(titulo: 'La tienda', hijo: Campos([CampoTexto('Horario', horario, max: 200, pista: 'Lunes a sábado de 10 a 20 h'), Ancho(CampoTexto('Cambios y devoluciones', cambios, lineas: 4, max: 1500, ayuda: 'Vacío = se muestra un texto general según tu política de cambios')), Ancho(Interruptor('Mostrar precios en la web', precios, (v) => setState(() => precios = v), nota: 'Si lo apagas, el cliente consulta por WhatsApp y no puede pedir en línea'))])), const SizedBox(height: 18),
       Hoja(titulo: 'Redes', nota: 'Pega el enlace o escribe tu usuario.', hijo: Campos([CampoTexto('Instagram', ig, prefijo: '@'), CampoTexto('Facebook', fb), CampoTexto('TikTok', tt, prefijo: '@')])),
     ]);
   }

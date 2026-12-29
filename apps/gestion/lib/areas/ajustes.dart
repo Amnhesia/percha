@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../config.dart';
 import '../piezas/comunes.dart';
+import '../piezas/ubicar.dart';
 import '../servidor.dart';
 import '../sesion.dart';
 import '../tema.dart';
@@ -25,8 +26,8 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
   late String ver = widget.ver ?? 'tienda';
   @override
   Widget build(BuildContext context) => Pantalla(titulo: 'Ajustes', ancho: 940, hijos: [
-    Opciones(ver, const {'tienda': 'Datos de la tienda', 'sunat': 'Facturación SUNAT', 'venta': 'Reglas de venta', 'equipo': 'Equipo'}, (v) => setState(() => ver = v)), const SizedBox(height: 18),
-    switch (ver) { 'sunat' => const _Sunat(), 'venta' => const _Reglas(), 'equipo' => const _Equipo(), _ => const _Datos() },
+    Opciones(ver, const {'tienda': 'Datos de la tienda', 'sunat': 'Facturación SUNAT', 'mapa': 'Mapa', 'venta': 'Reglas de venta', 'equipo': 'Equipo'}, (v) => setState(() => ver = v)), const SizedBox(height: 18),
+    switch (ver) { 'sunat' => const _Sunat(), 'mapa' => const AjustesMapa(), 'venta' => const _Reglas(), 'equipo' => const _Equipo(), _ => const _Datos() },
   ]);
 }
 

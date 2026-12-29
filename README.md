@@ -15,7 +15,8 @@ Gestión, facturación electrónica SUNAT y página web para tiendas de ropa. So
 3. **Arma su web.** Elige una de seis plantillas y la cambia a su gusto: arrastra cuadros (un cuadro de venta de un jean, títulos, imágenes, ofertas…), jala sus bordes para poner dos, tres o cuatro por fila, sube su logo y sus fotos, y cambia colores y letras. Todo se guarda solo y se puede deshacer.
 4. **Autoriza qué se ve.** Cada prenda nueva queda *Por autorizar*. Con un check aparece en la web al instante; sin el check, solo existe en la gestión.
 5. **Conecta su WhatsApp.** Escribe su número y listo: los mensajes ya están escritos (consulta por una prenda, pedido, pago, cómo llegar, cambio de talla y los avisos al cliente) y se pueden ajustar.
-6. **Publica.** Los pedidos llegan solos a la gestión, con sonido.
+6. **Marca su mapa**, si quiere, en *Ajustes → Mapa* (también desde el cuadro «Dónde estamos» y en *Mi web → Datos y redes*): se mueve el mapa hasta que el pin quede en la puerta, o se usa «Estoy en la tienda ahora». El punto exacto se ve en la web solo si la tienda lo permite; si no, el servidor no lo entrega. Para marcar se usa OpenStreetMap y la web muestra el mapa de Google, sin claves en ninguno de los dos.
+7. **Publica.** Los pedidos llegan solos a la gestión, con sonido.
 
 ## Demostración
 

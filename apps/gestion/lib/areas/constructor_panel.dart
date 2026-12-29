@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../obra.dart';
 import '../piezas/comunes.dart';
 import '../piezas/imagenes.dart';
+import '../piezas/ubicar.dart';
 import '../sesion.dart';
 import '../tema.dart';
 import 'constructor.dart' show guia;
@@ -255,6 +256,11 @@ class ControlCampo extends StatelessWidget {
       case TipoCampo.opcion: return _con(c.nombre, Opciones<String>(t, c.opciones, alCambiar));
       case TipoCampo.interruptor: return Interruptor(c.nombre, valor == true, alCambiar, nota: c.ayuda);
       case TipoCampo.icono: return _con(c.nombre, Wrap(spacing: 6, runSpacing: 6, children: [for (final e in iconosWeb.entries) IconButton.outlined(tooltip: e.value.$1, style: IconButton.styleFrom(minimumSize: const Size(40, 40), backgroundColor: e.key == t ? Tinte.chilca : null, foregroundColor: e.key == t ? Colors.white : Tinte.tinta, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))), onPressed: () => alCambiar(e.key), icon: Icon(e.value.$2, size: 20))]));
+      case TipoCampo.mapa:
+        final marcada = coordenadas(Alcance.de(context).web['mapa'] as String?) != null;
+        return _con(c.nombre, Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          OutlinedButton.icon(onPressed: () => ubicarTienda(context), icon: const Icon(Icons.add_location_alt_outlined, size: 20), label: Text(marcada ? 'Mover el pin' : 'Marcar mi tienda')), const SizedBox(height: 8), const PermisoMapa(),
+        ]));
       case TipoCampo.lista:
         final l = listaDe(valor);
         return _con(c.nombre, Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

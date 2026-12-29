@@ -104,6 +104,9 @@ class DatosTienda {
   String? get whatsapp => web['whatsapp'] as String?;
   bool get conPrecios => web['mostrar_precios'] as bool? ?? true;
 
+  /// La tienda permitió mostrar en su web el punto que marcó en el mapa.
+  bool get permiteMapa => web['mostrar_mapa'] == true;
+
   /// Vende una persona sin RUC: no hay boletas ni facturas que ofrecer.
   bool get personal => tienda['personal'] == true;
   Map<String, String> get mensajes => {for (final e in (web['mensajes'] as Map? ?? {}).entries) '${e.key}': '${e.value}'};

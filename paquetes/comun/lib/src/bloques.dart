@@ -10,6 +10,7 @@ import 'diseno.dart';
 import 'formato.dart';
 import 'iconos.dart';
 import 'lienzo.dart';
+import 'mapa.dart';
 import 'mensajes.dart';
 import 'modelos.dart';
 import 'siluetas.dart';
@@ -146,7 +147,7 @@ class _Contenido extends StatelessWidget {
           onPressed: () => e.whatsapp(b.t('mensaje').trim().isNotEmpty ? b.t('mensaje') : redactar('general', {'tienda': e.datos.nombre}, propios: e.datos.mensajes)),
           style: FilledButton.styleFrom(backgroundColor: const Color(0xFF0B7A5B), foregroundColor: Colors.white), icon: const IconoWhatsapp(t: 20), label: Text(b.t('boton', 'Escríbenos')));
         return fila ? Row(children: [Expanded(child: textos), const SizedBox(width: 24), boton]) : Column(crossAxisAlignment: _cruce(al), children: [textos, const SizedBox(height: 18), boton]);
-      case 'ubicacion': return _ubicacion(e);
+      case 'ubicacion': return _Ubicacion(b, tinta, ancho, util);
       case 'cinta':
         return _tocable(e, Container(width: double.infinity, color: ancho > util ? null : null, padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 18), child: Text(b.t('texto'), textAlign: TextAlign.center, style: s.cuerpo(t: 16, peso: 600, color: tinta, altura: 1.3))));
       case 'redes':
@@ -270,13 +271,37 @@ class _Contenido extends StatelessWidget {
       if (b.t('titulo').isNotEmpty) Positioned(left: 20, right: 20, bottom: 18, child: Text(b.t('titulo'), style: e.estilo.titulo('S', color: Colors.white))),
     ]))));
   }
+}
 
-  Widget _ubicacion(EntornoWeb e) {
-    final s = e.estilo, d = e.datos, img = b.t('imagen');
+/// Dónde estamos: el mapa de Google con la tienda y, si se quiere, lugares cercanos para ubicarse.
+class _Ubicacion extends StatefulWidget {
+  const _Ubicacion(this.b, this.tinta, this.ancho, this.util);
+  final Bloque b;
+  final Color tinta;
+  final double ancho, util;
+  @override
+  State<_Ubicacion> createState() => _UbicacionState();
+}
+
+class _UbicacionState extends State<_Ubicacion> {
+  String? cerca;      // null = la tienda
+  @override
+  Widget build(BuildContext context) {
+    final e = EntornoWeb.de(context), s = e.estilo, d = e.datos, b = widget.b, tinta = widget.tinta, img = b.t('imagen'), alto = altoDe(b, widget.ancho);
+    final lugar = lugarDeTienda(d), conMapa = d.permiteMapa && lugar.isNotEmpty, distrito = enTitulo('${d.tienda['distrito'] ?? ''}');
+    final lugares = [if (conMapa) for (final x in b.lista('lugares')) if ('${x['nombre'] ?? ''}'.trim().isNotEmpty) ('${x['nombre']}'.trim(), '${x['nota'] ?? ''}'.trim())];
+    final visto = lugares.any((x) => x.$1 == cerca) ? cerca : null;
     Widget dato(IconData i, String t) => Padding(padding: const EdgeInsets.only(top: 12), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Icon(i, size: 22, color: tinta), const SizedBox(width: 12), Expanded(child: Text(t, style: s.cuerpo(t: 16, color: tinta)))]));
+    Widget ver(IconData i, String t, String nota, String? cual) => Semantics(button: true, selected: visto == cual, child: InkWell(onTap: () => setState(() => cerca = cual), child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(color: visto == cual ? tinta.withValues(alpha: .07) : null, border: Border(bottom: BorderSide(color: tinta.withValues(alpha: .14)))),
+      child: Row(children: [Icon(i, size: 20, color: tinta.withValues(alpha: visto == cual ? 1 : .65)), const SizedBox(width: 12), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(t, style: s.cuerpo(t: 15, peso: visto == cual ? 700 : 500, color: tinta, altura: 1.3)), if (nota.isNotEmpty) Text(nota, style: s.cuerpo(t: 14, color: tinta.withValues(alpha: .75), altura: 1.3))]))]))));
+    final angosto = widget.util <= 700;
     final datos = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      _titulo(s, b.t('titulo')), const SizedBox(height: 8),
+      if (!angosto || (img.isEmpty && !conMapa && !(e.editando && e.mapas))) ...[_titulo(s), const SizedBox(height: 8)],
       if (d.direccionCompleta.isNotEmpty) dato(Icons.place_outlined, d.direccionCompleta),
+      if (b.t('referencia').trim().isNotEmpty) dato(Icons.signpost_outlined, b.t('referencia').trim()),
       if ('${d.web['horario'] ?? ''}'.isNotEmpty) dato(Icons.schedule, '${d.web['horario']}'),
       if ('${d.tienda['telefono'] ?? ''}'.isNotEmpty) dato(Icons.call_outlined, '${d.tienda['telefono']}'),
       const SizedBox(height: 18),
@@ -284,17 +309,27 @@ class _Contenido extends StatelessWidget {
         OutlinedButton(onPressed: () => e.ir('url:${enlaceMapa(d)}'), style: OutlinedButton.styleFrom(foregroundColor: tinta), child: const Text('Cómo llegar')),
         TextButton(onPressed: () => e.whatsapp(redactar('ubicacion', {'tienda': d.nombre}, propios: d.mensajes)), style: TextButton.styleFrom(foregroundColor: tinta), child: const Text('Confirmar por WhatsApp')),
       ]),
+      if (lugares.isNotEmpty) ...[
+        const SizedBox(height: 22), Text('Ver en el mapa', style: s.cuerpo(t: 15, peso: 700, color: tinta)), const SizedBox(height: 6),
+        ver(Icons.storefront_outlined, d.nombre, '', null), for (final x in lugares) ver(Icons.place_outlined, x.$1, x.$2, x.$1),
+      ],
     ]);
-    if (img.isEmpty) return datos;
-    final foto = ClipRRect(borderRadius: s.radio, child: SizedBox(height: altoDe(b, ancho), child: _red(img)));
-    return util > 700 ? Row(children: [Expanded(child: datos), const SizedBox(width: 32), Expanded(child: foto)]) : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [foto, const SizedBox(height: 20), datos]);
+    final foto = img.isEmpty ? null : ClipRRect(borderRadius: s.radio, child: SizedBox(height: conMapa ? alto * .62 : alto, width: double.infinity, child: Image.network(Archivos.url(img), fit: BoxFit.cover, excludeFromSemantics: true, errorBuilder: (_, _, _) => const _SinImagen())));
+    final mapa = !conMapa ? (e.editando && e.mapas ? _pendiente(s, tinta) : null) : ClipRRect(borderRadius: s.radio, child: SizedBox(height: alto, child: e.mapas
+        ? MapaGoogle(visto == null ? lugar : [visto, if (distrito.isNotEmpty) distrito, 'Perú'].join(', '), titulo: 'Mapa: ${visto ?? d.nombre}', interactivo: !e.editando)
+        : MapaDibujado(s.suave, s.fondo, s.primario)));
+    if (mapa == null && foto == null) return datos;
+    if (angosto) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [_titulo(s), const SizedBox(height: 16), mapa ?? foto!, const SizedBox(height: 8), datos, if (mapa != null && foto != null) ...[const SizedBox(height: 22), foto]]);
+    return Row(crossAxisAlignment: mapa != null ? CrossAxisAlignment.start : CrossAxisAlignment.center, children: [
+      Expanded(flex: mapa != null ? 5 : 1, child: datos), const SizedBox(width: 36),
+      Expanded(flex: mapa != null ? 7 : 1, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [?mapa, if (mapa != null && foto != null) const SizedBox(height: 14), ?foto])),
+    ]);
   }
-}
 
-String enlaceMapa(DatosTienda d) {
-  final m = '${d.web['mapa'] ?? ''}'.trim();
-  if (m.startsWith('https://')) return m;
-  return 'https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(m.isNotEmpty ? m : '${d.nombre} ${d.direccionCompleta}')}';
+  Widget _pendiente(Estilo s, Color tinta) => Container(alignment: Alignment.center, padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 40), decoration: BoxDecoration(border: Border.all(color: tinta.withValues(alpha: .25)), borderRadius: s.radio),
+    child: Text('Marca tu tienda en el mapa y permite mostrarlo para que salga aquí', textAlign: TextAlign.center, style: s.cuerpo(t: 15, color: tinta.withValues(alpha: .7))));
+
+  Widget _titulo(Estilo s) => widget.b.t('titulo').isEmpty ? const SizedBox.shrink() : Semantics(header: true, child: Text(widget.b.t('titulo'), style: s.titulo(widget.b.t('talla', 'M'), color: widget.tinta, disponible: widget.util)));
 }
 
 String enlaceRed(String red, String usuario) {
