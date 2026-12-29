@@ -53,7 +53,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci --ignore-scripts && npm rebuild esbuild
-      - run: node pruebas/demo.mjs
+      - run: node pruebas/demo.mjs && node pruebas/compartir.mjs
 
   # Con publico.json completo se publica conectado a Supabase. Si está vacío, se publica la demostración, que no necesita servidor.
   construir:
@@ -70,7 +70,7 @@ jobs:
       - working-directory: apps/${{ matrix.app }}
         run: |
           if jq -e '(.SUPABASE_URL | length > 0) and (.SUPABASE_ANON_KEY | length > 0)' ../../publico.json > /dev/null; then
-            SERVIDOR=(--dart-define-from-file=../../publico.json --dart-define=TIENDA_WEB="https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${{ github.event.repository.name }}/tienda/")
+            SERVIDOR=(--dart-define-from-file=../../publico.json --dart-define=TIENDA_WEB="https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${{ github.event.repository.name }}/tienda/" --dart-define=COMPARTIR=true)
           else
             SERVIDOR=(--dart-define=DEMO=true)
           fi
@@ -98,6 +98,11 @@ jobs:
           if ! jq -e '(.SUPABASE_URL | length > 0) and (.SUPABASE_ANON_KEY | length > 0)' publico.json > /dev/null; then
             npm ci --ignore-scripts && npm rebuild esbuild
             node herramientas/demo.mjs sitio
+          fi
+      - name: Páginas para WhatsApp y Google
+        run: |
+          if jq -e '(.SUPABASE_URL | length > 0) and (.SUPABASE_ANON_KEY | length > 0)' publico.json > /dev/null; then
+            node herramientas/compartir.mjs sitio "/${{ github.event.repository.name }}/" "https://${GITHUB_REPOSITORY_OWNER,,}.github.io" || echo "::warning::No se armaron las páginas para compartir: se reintenta en la siguiente hora"
           fi
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

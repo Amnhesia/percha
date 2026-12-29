@@ -41,6 +41,7 @@ GoRouter crearRutas(Sesion s, {String? inicial}) {
     initialLocation: inicial, refreshListenable: s,
     redirect: (_, st) {
       final donde = st.matchedLocation;
+      if (donde == '/clave') return null;          // el enlace del correo funciona sin sesión
       if (!s.lista) return donde == '/cargando' ? null : '/cargando?ir=${Uri.encodeComponent('${st.uri}')}';
       if (!s.dentro) return donde == '/entrar' ? null : '/entrar';
       final ir = st.uri.queryParameters['ir'];
@@ -57,6 +58,7 @@ GoRouter crearRutas(Sesion s, {String? inicial}) {
       GoRoute(path: '/', redirect: (_, _) => '/hoy'),
       r('/cargando', (_) => const Scaffold(body: Center(child: CircularProgressIndicator()))),
       r('/entrar', (_) => const PantallaEntrar()),
+      r('/clave', (st) => PantallaClave(st.uri.queryParameters['t'] ?? '')),
       r('/elegir', (_) => const PantallaElegir()),
       r('/plataforma', (_) => const PantallaPlataforma()),
       r('/web/diseno', (_) => const Constructor()),

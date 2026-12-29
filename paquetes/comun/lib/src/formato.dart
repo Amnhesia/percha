@@ -70,7 +70,7 @@ const nombresGasto = {
 };
 const nombresMedio = {
   'efectivo': 'Efectivo', 'yape': 'Yape', 'plin': 'Plin', 'tarjeta': 'Tarjeta',
-  'transferencia': 'Transferencia', 'vale': 'Vale', 'adelanto': 'Adelanto', 'credito': 'Crédito', 'contraentrega': 'Al recibir',
+  'transferencia': 'Transferencia', 'vale': 'Vale', 'adelanto': 'Adelanto', 'credito': 'Crédito', 'contraentrega': 'Al recibir', 'en_linea': 'Tarjeta o Yape en línea',
 };
 const nombresPublico = {'mujer': 'Mujer', 'hombre': 'Hombre', 'ninos': 'Niños', 'bebe': 'Bebé', 'unisex': 'Unisex'};
 const nombresDocumento = {'1': 'DNI', '6': 'RUC', '4': 'Carné de extranjería', '7': 'Pasaporte', '0': 'Sin documento'};

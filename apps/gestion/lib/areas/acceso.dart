@@ -11,6 +11,54 @@ import '../servidor.dart';
 import '../sesion.dart';
 import '../tema.dart';
 
+/// Manda el enlace al correo. Dice lo mismo exista o no la cuenta, para no revelar quién la tiene.
+Future<void> _olvide(BuildContext c, String escrito) async {
+  final correo = TextEditingController(text: escrito.trim());
+  final enviado = await abrirPanel<bool>(c, titulo: 'Crear otra contraseña', ancho: 420, cuerpo: (_) => Builder(builder: (c) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    const Text('Te mandamos un enlace a tu correo para que crees una nueva.', style: TextStyle(color: Tinte.tenue)), const SizedBox(height: 16),
+    CampoTexto('Tu correo', correo, foco: true, teclado: TextInputType.emailAddress, max: 120), const SizedBox(height: 18),
+    BotonEspera('Enviar enlace', alTocar: () async {
+      if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(correo.text.trim())) throw ErrorServidor('Revisa el correo.');
+      final r = await Alcance.leer(c).s.funcion('acceso', {'accion': 'pedir', 'correo': correo.text.trim()});
+      if (c.mounted) Navigator.pop(c, r['enviado'] == true);
+    }),
+  ])));
+  if (enviado == null || !c.mounted) return;
+  await abrirPanel<void>(c, titulo: enviado ? 'Revisa tu correo' : 'Pídela a tu tienda', ancho: 420, cuerpo: (c) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    Text(enviado ? 'Si ${correo.text.trim()} tiene acceso a Percha, en unos minutos te llegará un enlace. Vale 30 minutos. Mira también en Spam.' : 'Por ahora no enviamos correos. Pide una contraseña nueva a quien administra tu tienda.'), const SizedBox(height: 18), FilledButton(onPressed: () => Navigator.pop(c), child: const Text('Entendido')),
+  ]));
+}
+
+/// La abre el enlace del correo.
+class PantallaClave extends StatefulWidget {
+  const PantallaClave(this.token, {super.key});
+  final String token;
+  @override
+  State<PantallaClave> createState() => _PantallaClaveState();
+}
+
+class _PantallaClaveState extends State<PantallaClave> {
+  final una = TextEditingController(), otra = TextEditingController();
+  bool lista = false;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(backgroundColor: Colors.white, body: SafeArea(child: Center(child: SingleChildScrollView(padding: const EdgeInsets.all(28), child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 380), child: AutofillGroup(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    Semantics(header: true, child: Text(lista ? 'Contraseña cambiada' : 'Crea tu contraseña', style: titular(32))), const SizedBox(height: 10),
+    if (lista) ...[const Text('Ya puedes entrar con ella. En los otros equipos se cerró la sesión.', style: TextStyle(color: Tinte.tenue, fontSize: 16)), const SizedBox(height: 22), FilledButton(onPressed: () => context.go('/entrar'), child: const Text('Entrar'))]
+    else ...[
+      const Text('Usa al menos 8 caracteres. Mejor si no la usas en otra página.', style: TextStyle(color: Tinte.tenue, fontSize: 16)), const SizedBox(height: 22),
+      CampoClave('Contraseña nueva', una), const SizedBox(height: 14), CampoClave('Escríbela otra vez', otra), const SizedBox(height: 20),
+      BotonEspera('Guardar contraseña', alTocar: () async {
+        if (una.text.length < 8) throw ErrorServidor('La contraseña debe tener al menos 8 caracteres.');
+        if (una.text != otra.text) throw ErrorServidor('Las dos contraseñas no son iguales.');
+        await Alcance.leer(context).s.funcion('acceso', {'accion': 'cambiar', 'token': widget.token, 'clave': una.text});
+        if (mounted) setState(() => lista = true);
+      }),
+      const SizedBox(height: 10), TextButton(onPressed: () => context.go('/entrar'), child: const Text('Volver')),
+    ],
+  ])))))));
+}
+
 class PantallaEntrar extends StatefulWidget {
   const PantallaEntrar({super.key, this.demo = Config.demo});
 
@@ -52,7 +100,7 @@ class _PantallaEntrarState extends State<PantallaEntrar> {
       const SizedBox(height: 20),
       FilledButton(onPressed: entrando ? null : _entrar, style: FilledButton.styleFrom(minimumSize: const Size(64, 54)), child: Text(entrando ? 'Entrando' : 'Entrar')),
       const SizedBox(height: 18),
-      if (!widget.demo) const Text('¿Olvidaste tu contraseña? Pide una nueva a quien administra tu tienda.', style: TextStyle(color: Tinte.tenue, fontSize: 14))
+      if (!widget.demo) Align(alignment: Alignment.centerLeft, child: TextButton(onPressed: () => _olvide(context, correo.text), child: const Text('¿Olvidaste tu contraseña?')))
       else ...[
         const Aviso('Demostración: lo que hagas se guarda solo en este navegador y nada llega a SUNAT. No escribas datos reales.', clase: 'info'),
         const SizedBox(height: 14),

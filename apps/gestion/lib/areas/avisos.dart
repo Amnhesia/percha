@@ -20,7 +20,7 @@ class _PantallaAvisosState extends State<PantallaAvisos> {
 
   Future<void> _avisar(Mapa a, Mapa v, Mapa p) async {
     final s = Alcance.leer(context);
-    await mandarWhatsapp(context, titulo: 'Avisar a ${a['nombre']}', celular: '${a['telefono']}', mensaje: s.redactarWa('llego_talla', {'cliente': '${a['nombre']}'.split(' ').first, 'prenda': '${p['nombre']}', 'talla': '${v['talla']}', 'color': '${v['color']}'.toLowerCase(), 'enlace': s.enlaceWeb('prenda/${p['id']}')}));
+    await mandarWhatsapp(context, titulo: 'Avisar a ${a['nombre']}', celular: '${a['telefono']}', mensaje: s.redactarWa('llego_talla', {'cliente': '${a['nombre']}'.split(' ').first, 'prenda': '${p['nombre']}', 'talla': '${v['talla']}', 'color': '${v['color']}'.toLowerCase(), 'enlace': s.enlaceCompartir('${p['id']}')}));
     if (!mounted) return;
     if (await confirmar(context, titulo: '¿Ya le escribiste?', texto: '${a['nombre']} saldrá de la lista.', si: 'Sí, ya le avisé') && mounted) { if (await intentar(context, () => s.s.rpc('marcar_aviso', {'p_id': a['id']})) && mounted) setState(() => vuelta++); }
   }

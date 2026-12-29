@@ -8,6 +8,9 @@ class Config {
   /// Si se compila para una sola tienda, su dirección (por ejemplo "retama"); así la web vive en la raíz del dominio.
   static const tienda = String.fromEnvironment('TIENDA');
 
+  /// Hay páginas armadas para WhatsApp y Google en /t/ (herramientas/compartir.mjs).
+  static const compartir = bool.fromEnvironment('COMPARTIR');
+
   /// Direcciones sin "#". Necesita que el servidor devuelva index.html en cualquier ruta (Cloudflare sí; GitHub Pages no).
   static const rutasLimpias = bool.fromEnvironment('RUTAS_LIMPIAS');
 }

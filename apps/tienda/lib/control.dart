@@ -41,6 +41,21 @@ Future<Object?> llamar(String funcion, Mapa datos) async {
   return j;
 }
 
+/// Las funciones del servidor (Edge Functions). El error llega ya redactado para el cliente.
+Future<Object?> llamarFuncion(String nombre, Mapa datos) async {
+  final http.Response r;
+  try {
+    r = await http.post(Uri.parse('${Config.url}/functions/v1/$nombre'), headers: {'apikey': Config.clave, 'Content-Type': 'application/json'}, body: jsonEncode(datos)).timeout(const Duration(seconds: 60));
+  } catch (_) {
+    throw ErrorServidor('No hay conexión. Revisa tu internet y mira esta página antes de intentar de nuevo.');
+  }
+  final t = utf8.decode(r.bodyBytes);
+  Object? j;
+  try { j = t.isEmpty ? null : jsonDecode(t); } catch (_) {/* no era JSON */}
+  if (r.statusCode >= 400) throw ErrorServidor(j is Map && j['error'] is String && (r.statusCode < 500 || r.statusCode == 504) ? j['error'] as String : 'Algo falló de nuestro lado. Intenta de nuevo.');
+  return j;
+}
+
 class LineaBolsa {
   LineaBolsa(this.prenda, this.variante, this.cantidad);
   final Prenda prenda;
@@ -50,8 +65,8 @@ class LineaBolsa {
 }
 
 class Control extends ChangeNotifier {
-  Control({this.rpc = llamar, this.unica = false});
-  final Rpc rpc;
+  Control({this.rpc = llamar, this.funcion = llamarFuncion, this.unica = false});
+  final Rpc rpc, funcion;
 
   /// true cuando esta web es de una sola tienda (su propio dominio).
   final bool unica;
@@ -172,6 +187,13 @@ class Control extends ChangeNotifier {
     final u = Uri.base, r = ruta(accion);
     if (Config.rutasLimpias) return '${u.origin}$r';
     return '${u.origin}${u.path}#$r';
+  }
+
+  /// El enlace que se comparte: con él, WhatsApp muestra la foto, el nombre y el precio.
+  String enlaceCompartir(String prenda) {
+    final u = Uri.base;
+    if (!Config.compartir || unica || !u.path.endsWith('/tienda/')) return enlace('prenda:$prenda');
+    return '${u.origin}${u.path.replaceFirst(RegExp(r'tienda/$'), 't/')}${datos?.slug ?? clave}/$prenda/';
   }
 
   Future<void> abrir(Uri u) async => launchUrl(u, webOnlyWindowName: '_blank', mode: LaunchMode.externalApplication);

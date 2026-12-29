@@ -32,7 +32,7 @@ class _PaginaPrendaState extends State<PaginaPrenda> {
     final v = talla == null ? null : p.variante(talla!, elegido);
     final fotos = p.fotos.where((f) => f.color == null || f.color == elegido).toList();
     final quedan = v == null ? null : v.stock - c.cantidadDe(v.id);
-    String mensaje() => mensajePrenda(d, p, talla: talla, color: elegido, enlace: c.enlace('prenda:${p.id}'));
+    String mensaje() => mensajePrenda(d, p, talla: talla, color: elegido, enlace: c.enlaceCompartir(p.id));
 
     final agotada = v != null && v.stock <= 0, promo = d.conPrecios ? d.promoDe(p) : null, guia = d.guiaDe(p);
 
@@ -79,7 +79,7 @@ class _PaginaPrendaState extends State<PaginaPrenda> {
         const SizedBox(height: 12),
         Wrap(spacing: 8, runSpacing: 8, children: [
           if (d.whatsapp != null) OutlinedButton.icon(onPressed: () => c.escribir(mensaje()), icon: IconoWhatsapp(t: 20, color: s.texto), label: const Text('Consultar esta prenda')),
-          TextButton.icon(onPressed: () => c.abrir(enlaceWhatsapp(redactar('compartir', {'tienda': d.nombre, 'prenda': p.nombre, 'precio': d.conPrecios ? soles(p.precioFinal) : null, 'enlace': c.enlace('prenda:${p.id}')}, propios: d.mensajes))), icon: const Icon(Icons.share_outlined, size: 20), label: const Text('Compartir')),
+          TextButton.icon(onPressed: () => c.abrir(enlaceWhatsapp(redactar('compartir', {'tienda': d.nombre, 'prenda': p.nombre, 'precio': d.conPrecios ? soles(p.precioFinal) : null, 'enlace': c.enlaceCompartir(p.id)}, propios: d.mensajes))), icon: const Icon(Icons.share_outlined, size: 20), label: const Text('Compartir')),
         ]),
         if (p.descripcion != null) Padding(padding: const EdgeInsets.only(top: 28), child: Text(p.descripcion!, style: s.cuerpo(t: 17, altura: 1.6))),
         for (final (n, t) in [('Tela', p.material), ('Cuidado', p.cuidados)]) if (t != null) Padding(padding: const EdgeInsets.only(top: 16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(n, style: s.cuerpo(t: 15, peso: 700)), Text(t, style: s.cuerpo(t: 16))])),

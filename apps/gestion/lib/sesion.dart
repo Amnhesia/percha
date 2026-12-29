@@ -244,6 +244,9 @@ class Sesion extends ChangeNotifier {
     return Config.rutasLimpias ? '$base$r' : '$base#/$r';
   }
 
+  /// Enlace de una prenda para WhatsApp o redes: sale con su foto y su precio.
+  String enlaceCompartir(String prenda) => web['dominio'] != null || Config.rutasLimpias || Config.demo || !Config.tiendaWeb.endsWith('/tienda/') ? enlaceWeb('prenda/$prenda') : '${Config.tiendaWeb.replaceFirst(RegExp(r'tienda/$'), 't/')}${tienda!['slug']}/$prenda/';
+
   String enlaceWebDe(String slug, String? dominio) => dominio != null ? 'https://$dominio/' : (Config.rutasLimpias ? '${Config.tiendaWeb}$slug' : '${Config.tiendaWeb}#/$slug');
 
   Map<String, String> get mensajesPropios => {for (final e in (web['mensajes'] as Map? ?? {}).entries) '${e.key}': '${e.value}'};

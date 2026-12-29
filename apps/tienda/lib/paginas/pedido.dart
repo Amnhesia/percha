@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../control.dart';
+import '../culqi_nulo.dart' if (dart.library.js_interop) '../culqi_web.dart';
 import '../marco_web.dart';
 
 /// Seguimiento del pedido. Se actualiza solo.
@@ -62,7 +63,8 @@ class _PaginaPedidoState extends State<PaginaPedido> {
         Icon(i <= actual ? Icons.check_circle : Icons.radio_button_unchecked, color: i <= actual ? s.primario : s.linea, size: 26), const SizedBox(width: 12), Text(e.$2, style: s.cuerpo(t: 17, peso: i == actual ? 700 : 400, color: i <= actual ? null : s.tenue)),
       ]))])),
       if (!cancelado && !pagado) Padding(padding: const EdgeInsets.only(top: 18), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Icon(x['reservado'] == true ? Icons.bookmark_added_outlined : Icons.info_outline, color: s.primario), const SizedBox(width: 10), Expanded(child: Text(x['reservado'] == true ? 'Tus prendas están guardadas${estado == 'nuevo' && x['reserva_hasta'] != null ? ' hasta el ${momento(x['reserva_hasta'])}' : ''}.' : 'El tiempo para guardar tus prendas terminó. Escríbenos antes de pagar para confirmar que siguen disponibles.', style: s.cuerpo(t: 16)))])),
-      if (pago != null && metodo != 'contraentrega') Container(margin: const EdgeInsets.only(top: 28), padding: const EdgeInsets.all(22), width: double.infinity, decoration: BoxDecoration(color: s.suave, borderRadius: s.radio), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      if (pago != null && metodo == 'en_linea') PagoEnLinea(token: widget.token, pago: Mapa.from(pago), total: decimal(x['total']), numero: '${x['numero']}', alPagar: leer),
+      if (pago != null && metodo != 'contraentrega' && metodo != 'en_linea') Container(margin: const EdgeInsets.only(top: 28), padding: const EdgeInsets.all(22), width: double.infinity, decoration: BoxDecoration(color: s.suave, borderRadius: s.radio), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('Paga ${soles(decimal(x['total']))} con ${nombresMedio[metodo]}', style: s.titulo('S')), const SizedBox(height: 8),
         Row(children: [Flexible(child: Text('${pago['destino']}', style: s.cuerpo(t: 22, peso: 700))), IconButton(tooltip: 'Copiar', onPressed: () { Clipboard.setData(ClipboardData(text: '${pago['destino']}')); avisar(context, 'Copiado'); }, icon: const Icon(Icons.copy, size: 20))]),
         if (pago['titular'] != null) Text('A nombre de ${pago['titular']}', style: s.cuerpo()),
@@ -91,5 +93,58 @@ class _PaginaPedidoState extends State<PaginaPedido> {
       const SizedBox(height: 18),
       Text(envio ? 'Lo enviamos a ${x['direccion']}, ${x['distrito']}.' : 'Lo recoges en ${d.direccionCompleta}. ${d.web['horario'] ?? ''}', style: s.cuerpo(color: s.tenue)),
     ]))));
+  }
+}
+
+/// Pagar al instante con tarjeta (en la ventana de Culqi) o con el código de aprobación de Yape.
+class PagoEnLinea extends StatefulWidget {
+  const PagoEnLinea({super.key, required this.token, required this.pago, required this.total, required this.numero, required this.alPagar});
+  final String token, numero;
+  final Mapa pago;
+  final double total;
+  final Future<void> Function() alPagar;
+  @override
+  State<PagoEnLinea> createState() => _PagoEnLineaState();
+}
+
+class _PagoEnLineaState extends State<PagoEnLinea> {
+  final celular = TextEditingController(), codigo = TextEditingController();
+  bool yape = false, pagando = false;
+  String? error;
+  @override
+  void dispose() { celular.dispose(); codigo.dispose(); super.dispose(); }
+
+  Future<void> _pagar() async {
+    final c = Alcance.de(context), k = widget.pago['culqi'] as Map;
+    setState(() { pagando = true; error = null; });
+    try {
+      final Mapa d;
+      if (yape) { d = {'tipo': 'yape', 'celular': celular.text, 'codigo': codigo.text}; }
+      else {
+        final t = await tokenTarjeta(llave: '${k['llave']}', centimos: (widget.total * 100).round(), correo: '${k['correo'] ?? ''}', titulo: 'Pedido ${widget.numero}');
+        if (t == null) { if (mounted) setState(() => pagando = false); return; }
+        d = {'tipo': 'tarjeta', 'fuente': t};
+      }
+      await c.funcion('percha-culqi', {'accion': 'pagar', 'token': widget.token, ...d});
+      await widget.alPagar();
+    } on ErrorServidor catch (e) { error = e.mensaje; } catch (e) { error = '$e'.replaceFirst('Exception: ', ''); }
+    if (mounted) setState(() => pagando = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = Alcance.de(context).estilo, k = widget.pago['culqi'] as Map?;
+    return Container(margin: const EdgeInsets.only(top: 28), padding: const EdgeInsets.all(22), width: double.infinity, decoration: BoxDecoration(color: s.suave, borderRadius: s.radio), child: k == null ? Text('El pago en línea no está disponible ahora. Escríbenos para pagar de otra forma.', style: s.cuerpo()) : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text('Paga ${soles(widget.total)}', style: s.titulo('S')), const SizedBox(height: 14),
+      if (k['pruebas'] == true) Padding(padding: const EdgeInsets.only(bottom: 12), child: Text('Modo de pruebas: no uses una tarjeta de verdad.', style: s.cuerpo(peso: 700, color: s.primario))),
+      SegmentedButton<bool>(showSelectedIcon: false, segments: const [ButtonSegment(value: false, label: Text('Tarjeta')), ButtonSegment(value: true, label: Text('Yape'))], selected: {yape}, onSelectionChanged: pagando ? null : (v) => setState(() { yape = v.first; error = null; })), const SizedBox(height: 16),
+      if (yape) ...[
+        Text('En tu app Yape, abre el menú y toca «Código de aprobación». Cambia cada pocos minutos.', style: s.cuerpo(t: 15)), const SizedBox(height: 12),
+        TextField(controller: celular, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Celular de tu Yape')), const SizedBox(height: 12),
+        TextField(controller: codigo, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Código de aprobación (6 dígitos)')), const SizedBox(height: 16),
+      ] else Padding(padding: const EdgeInsets.only(bottom: 16), child: Text('Se abre la ventana segura de Culqi. La tienda no ve tu tarjeta.', style: s.cuerpo(t: 15))),
+      if (error != null) Padding(padding: const EdgeInsets.only(bottom: 14), child: Semantics(liveRegion: true, child: Text(error!, style: s.cuerpo(peso: 600, color: Theme.of(context).colorScheme.error)))),
+      FilledButton(onPressed: pagando ? null : _pagar, child: Text(pagando ? 'Confirmando tu pago' : 'Pagar ${soles(widget.total)}')),
+    ]));
   }
 }

@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Percha</title>
+<script>
+  // Una prenda recién publicada todavía no tiene su página para compartir: se abre igual en la web de la tienda.
+  const m = /^(.*\/)t\/([a-z0-9-]+)\/?(?:([0-9a-f-]{36})\/?)?$/.exec(location.pathname);
+  if (m) location.replace(m[1] + 'tienda/' + location.search + '#/' + m[2] + (m[3] ? '/prenda/' + m[3] : ''));
+</script>
+<style>body{font:18px/1.5 system-ui,sans-serif;margin:15vh auto;max-width:28em;padding:0 20px;color:#16211e}</style></head>
+<body><h1>Esta página no existe</h1><p>Revisa que el enlace esté completo.</p></body></html>

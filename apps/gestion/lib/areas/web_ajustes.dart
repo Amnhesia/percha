@@ -5,6 +5,7 @@ import 'package:comun/comun.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../config.dart';
 import '../piezas/comunes.dart';
 import '../piezas/imagenes.dart';
 import '../piezas/ubicar.dart';
@@ -133,7 +134,44 @@ class _WebEntregasState extends State<WebEntregas> {
         if (s.web['yape_qr'] != null || s.web['plin_qr'] != null || s.web['yape'] != null) Align(alignment: Alignment.centerLeft, child: TextButton.icon(onPressed: () => context.go('/ventas/pagos'), icon: const Icon(Icons.phonelink_ring_outlined, size: 20), label: const Text('Hacer que los pagos se confirmen solos'))),
         Interruptor('Pago al recibir', contraentrega, (v) => setState(() => contraentrega = v), nota: 'El cliente paga cuando recibe o recoge'),
       ])),
+      const SizedBox(height: 18), const _Culqi(),
     ]);
+  }
+}
+
+/// Pago con tarjeta: cada tienda conecta su propia cuenta de Culqi y el dinero le llega directo.
+class _Culqi extends StatefulWidget {
+  const _Culqi();
+  @override
+  State<_Culqi> createState() => _CulqiState();
+}
+
+class _CulqiState extends State<_Culqi> {
+  int vuelta = 0;
+
+  Future<void> _conectar() async {
+    final s = Alcance.leer(context), publica = TextEditingController(), secreta = TextEditingController();
+    final ok = await abrirPanel<bool>(context, titulo: 'Conectar Culqi', ancho: 500, cuerpo: (_) => Builder(builder: (c) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const Text('En CulqiPanel entra a Desarrollo, API Keys y copia tus dos llaves. Prueba primero con las de pruebas.', style: TextStyle(color: Tinte.tenue)), const SizedBox(height: 16),
+      CampoTexto('Llave pública', publica, max: 80, pista: 'pk_test_…'), const SizedBox(height: 14), CampoClave('Llave secreta', secreta), const SizedBox(height: 8),
+      const Text('La llave secreta se guarda cifrada. Nadie la vuelve a ver, ni en Percha.', style: TextStyle(fontSize: 14, color: Tinte.tenue)), const SizedBox(height: 18),
+      BotonEspera('Comprobar y conectar', alTocar: () async { await s.s.funcion('culqi', {'accion': 'conectar', 'tienda_id': s.id, 'llave_publica': publica.text.trim(), 'llave_secreta': secreta.text.trim()}); if (c.mounted) Navigator.pop(c, true); }),
+    ])));
+    if (ok == true && mounted) { setState(() => vuelta++); avisar(context, 'Culqi conectado'); }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = Alcance.de(context);
+    return Hoja(titulo: 'Tarjeta y Yape en línea, con Culqi', nota: 'El cliente paga en tu web y el pedido se confirma al instante, sin celular de por medio. Culqi cobra una comisión por venta.', hijo: Leer<List<Mapa>>(vuelta: vuelta, alto: 60, que: (s) => s.s.leer('pasarelas', campos: 'tienda_id,llave_publica,activa', iguales: {'tienda_id': s.id}), ver: (_, l, _) {
+      final g = l.firstOrNull, pruebas = '${g?['llave_publica']}'.startsWith('pk_test_');
+      if (g == null) return Align(alignment: Alignment.centerLeft, child: OutlinedButton.icon(onPressed: s.activa ? _conectar : null, icon: const Icon(Icons.credit_card, size: 20), label: const Text('Conectar mi cuenta de Culqi')));
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Aviso(pruebas ? 'Conectado en modo de pruebas: se paga con tarjetas de prueba y no se mueve dinero.' : 'Conectado. Tus clientes ya pueden pagar con tarjeta o Yape.', clase: pruebas ? 'alerta' : 'bien'), const SizedBox(height: 14),
+        Text('Para que ningún pago se pierda si se corta el internet, crea en CulqiPanel un webhook de «charge.creation.succeeded» con esta dirección:', style: const TextStyle(color: Tinte.tenue)), const SizedBox(height: 4), SelectableText('${Config.url}/functions/v1/percha-culqi?accion=aviso', style: const TextStyle(fontWeight: FontWeight.w600)), const SizedBox(height: 14),
+        Wrap(spacing: 10, runSpacing: 10, children: [OutlinedButton(onPressed: _conectar, child: Text(pruebas ? 'Pasar a producción' : 'Cambiar llaves')), TextButton(style: TextButton.styleFrom(foregroundColor: Tinte.mal), onPressed: () async { if (await confirmar(context, titulo: '¿Desconectar Culqi?', texto: 'Tu web dejará de ofrecer pago con tarjeta.', si: 'Desconectar', peligro: true) && context.mounted && await intentar(context, () => s.s.rpc('culqi_quitar', {'p_tienda': s.id})) && mounted) setState(() => vuelta++); }, child: const Text('Desconectar'))]),
+      ]);
+    }));
   }
 }
 

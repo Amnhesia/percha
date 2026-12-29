@@ -27,6 +27,9 @@ Gestión, facturación electrónica SUNAT y página web para tiendas de ropa. So
 - **Gastos y ganancia real.** Lo ganado en las prendas menos alquiler, sueldos y demás. Si el gasto salió de la caja, la caja lo descuenta.
 - **Promociones.** 2x1, 3x2 o un porcentaje al llevar varias, en todo, por categoría o en prendas escogidas. Se aplican solas en la tienda y en la web.
 - **Yape y Plin que se confirman solos.** El cliente paga con el QR de la tienda. La app **Percha Cobros** (`apps/cobros`, Android) lee el aviso en el celular de la tienda y el pedido se aprueba con su comprobante. El monto debe ser exacto; el nombre no, porque puede yapear otra persona: solo desempata entre pedidos iguales. También cobra en el mostrador.
+- **Tarjeta y Yape en línea** con la cuenta de Culqi de cada tienda (función `percha-culqi`). La llave secreta va cifrada en Vault; el aviso de Culqi se consulta antes de creerle.
+- **Compartir con foto y precio.** `herramientas/compartir.mjs` arma una página por prenda (`/t/tienda/prenda/`) al publicar y cada hora: es lo que leen WhatsApp y Google. El mapa del sitio está en `/sitemap.xml`.
+- **Contraseña por correo** (función `percha-acceso`). Necesita dos secretos en *Edge Functions → Secrets*: `PERCHA_CORREO_LLAVE` (de Brevo o Resend) y `PERCHA_CORREO_REMITENTE` (`Percha <correo@verificado>`). No toca el correo de ROM Systems.
 - **Avísame cuando llegue.** El cliente deja su celular en una talla agotada; al llegar, la gestión lo recuerda con el mensaje listo.
 - **Guía de medidas** por categoría o por prenda, y **visitas de la web**: de dónde llegan, qué miran y cuántos compran, sin guardar quién entra.
 - **Registro de cambios.** Quién cambió un precio, ajustó stock, anuló una venta o dio permisos. Se guarda un año y no se puede editar.

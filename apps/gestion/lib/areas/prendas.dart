@@ -8,7 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../piezas/comunes.dart';
-import '../piezas/emision.dart' show letrasPdf;
+import '../piezas/emision.dart' show letrasPdf, mandarWhatsapp;
 import '../piezas/etiquetas.dart';
 import '../piezas/hoja_calculo.dart';
 import '../piezas/matriz.dart';
@@ -105,11 +105,13 @@ class FilaPrenda extends StatelessWidget {
         const PopupMenuItem(value: 'stock', child: Text('Ver stock y movimientos')),
         if (admin) const PopupMenuItem(value: 'ajustar', child: Text('Ajustar stock')),
         const PopupMenuItem(value: 'etiquetas', child: Text('Imprimir etiquetas')),
+        if (s.enLinea && p.webEstado == 'publicada') const PopupMenuItem(value: 'compartir', child: Text('Compartir por WhatsApp')),
         if (admin) PopupMenuItem(value: 'destacar', child: Text(p.destacada ? 'Dejar de destacar' : 'Destacar en la web')),
         if (admin) const PopupMenuItem(value: 'archivar', child: Text('Archivar')),
       ], onSelected: (v) async {
         switch (v) {
           case 'editar': context.go('/prendas/${p.id}');
+          case 'compartir': await mandarWhatsapp(context, titulo: 'Compartir ${p.nombre}', mensaje: s.redactarWa('compartir', {'prenda': p.nombre, 'precio': soles(p.precioFinal), 'enlace': s.enlaceCompartir(p.id)}));
           case 'stock': await verStock(context, p);
           case 'ajustar': await ajustarStock(context, p);
           case 'etiquetas': await imprimirEtiquetas(context, [p]);

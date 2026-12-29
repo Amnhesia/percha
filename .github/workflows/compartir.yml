@@ -1,0 +1,53 @@
+name: Actualizar enlaces para compartir
+
+# Cada hora vuelve a armar las páginas que leen WhatsApp y Google, con las prendas y precios de ese momento.
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+  actions: write
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  actualizar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.paginas.outputs.page_url }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      # Las webs ya compiladas de la última publicación. Si vencieron (90 días), se publica todo de nuevo.
+      - id: ultima
+        run: |
+          id=$(gh run list --workflow publicar.yml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+          n=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/${id:-0}/artifacts" --jq '[.artifacts[] | select(.expired | not) | select(.name == "gestion" or .name == "tienda")] | length' 2>/dev/null || echo 0)
+          if [ "$n" = 2 ]; then echo "id=$id" >> "$GITHUB_OUTPUT"; else gh workflow run publicar.yml; fi
+      - if: steps.ultima.outputs.id
+        uses: actions/download-artifact@v4
+        with: { path: sitio, run-id: '${{ steps.ultima.outputs.id }}', github-token: '${{ github.token }}', pattern: '{gestion,tienda}' }
+      - if: steps.ultima.outputs.id
+        id: armar
+        run: |
+          web="https://${GITHUB_REPOSITORY_OWNER,,}.github.io" raiz="/${GITHUB_REPOSITORY#*/}/"
+          cp -r portada/. sitio/
+          node herramientas/compartir.mjs sitio "$raiz" "$web"
+          if [ "$(curl -sf "$web${raiz}t-huella.txt")" != "$(cat sitio/t-huella.txt)" ]; then echo "cambio=si" >> "$GITHUB_OUTPUT"; else echo "Nada cambió"; fi
+      - if: steps.armar.outputs.cambio
+        uses: actions/configure-pages@v5
+      - if: steps.armar.outputs.cambio
+        uses: actions/upload-pages-artifact@v3
+        with: { path: sitio }
+      - if: steps.armar.outputs.cambio
+        id: paginas
+        uses: actions/deploy-pages@v4

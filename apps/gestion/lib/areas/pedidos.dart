@@ -82,7 +82,7 @@ class _Pedido extends StatelessWidget {
       FilledButton(onPressed: () => Navigator.pop(c, true), child: Text('Continuar, ${soles(decimal(p['total']))}')),
     ])));
     if (sigue != true || !c.mounted) return;
-    final medio = p['metodo_pago'] == 'contraentrega' ? 'efectivo' : '${p['metodo_pago']}';
+    final medio = const {'contraentrega': 'efectivo', 'en_linea': 'tarjeta'}[p['metodo_pago']] ?? '${p['metodo_pago']}';
     final r = await cobrar(c, total: decimal(p['total']), si: 'Confirmar pago y emitir', credito: s.vendeAlCredito && '${cliente['tipo_doc']}' != '0', medio: medio, alCobrar: (pagos) async => Mapa.from(await s.s.rpc('cobrar_pedido', {'p_id': p['id'], 'p_datos': {'tipo': tipo, 'cliente': cliente}, 'p_pagos': [for (final x in pagos) {...x, if ('${x['referencia']}'.isEmpty && p['operacion'] != null) 'referencia': p['operacion']}]}) as Map));
     if (r == null || !c.mounted) return;
     s.refrescarPrendas().ignore();

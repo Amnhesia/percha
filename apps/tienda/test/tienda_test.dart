@@ -162,6 +162,33 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
+  testWidgets('pago en línea: rechazo con su motivo, y luego aprobado', (t) async {
+    final x = Tienda(), d = Mapa.from(dato('pedido')), usadas = <Mapa>[];
+    Object? responde = ErrorServidor('Tu tarjeta no tiene fondos');
+    x.respuestas['pedido_publico'] = {...d, 'estado': 'nuevo', 'pagado': false, 'metodo_pago': 'en_linea', 'operacion': null, 'comprobante_token': null, 'reservado': true, 'pago': {'destino': null, 'titular': null, 'qr': null, 'culqi': {'llave': 'pk_test_a', 'correo': 'rosa@example.com', 'pruebas': true}}};
+    SharedPreferences.setMockInitialValues({});
+    t.view.physicalSize = const Size(390, 844);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final c = Control(rpc: x.rpc, funcion: (f, m) async { usadas.add(m); final r = responde; if (r is ErrorServidor) throw r; return r; });
+    await t.pumpWidget(TiendaApp(c, inicial: '/retama/pedido/abc'));
+    await asentar(t);
+    expect(find.textContaining('Modo de pruebas'), findsOneWidget);
+    final pagar = find.textContaining('Pagar S/');
+    await tocar(t, pagar);
+    expect(find.text('Tu tarjeta no tiene fondos'), findsOneWidget);
+    expect(usadas.single, {'accion': 'pagar', 'token': 'abc', 'tipo': 'tarjeta', 'fuente': 'tkn_test_prueba'});
+    await tocar(t, find.text('Yape').last);
+    await t.enterText(find.widgetWithText(TextField, 'Celular de tu Yape'), '987000111');
+    await t.enterText(find.widgetWithText(TextField, 'Código de aprobación (6 dígitos)'), '123456');
+    responde = {'pagado': true};
+    x.respuestas['pedido_publico'] = {...d, 'estado': 'preparando', 'pagado': true, 'pago': null};
+    await tocar(t, pagar);
+    expect([usadas.last['tipo'], usadas.last['codigo']], ['yape', '123456']);
+    expect(find.text('Pago confirmado'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
   testWidgets('una tienda personal no ofrece boleta, factura ni buscar comprobantes', (t) async {
     final x = Tienda(), d = Mapa.from(dato('tienda'));
     x.respuestas['tienda_publica'] = {...d, 'tienda': {...Mapa.from(d['tienda'] as Map), 'ruc': null, 'personal': true}};

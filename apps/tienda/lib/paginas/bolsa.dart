@@ -51,6 +51,7 @@ class _PaginaBolsaState extends State<PaginaBolsa> {
       if (ent == 'envio' && zona == null) 'zona': 'Elige la zona de envío',
       if (ent == 'envio' && v('direccion').isEmpty) 'direccion': 'Escribe la dirección',
       if (ent == 'envio' && v('distrito').isEmpty) 'distrito': 'Escribe el distrito',
+      if (met == 'en_linea' && v('correo').isEmpty) 'correo': 'Escríbelo: ahí te llega la constancia del pago',
       if (met == null) 'metodo_pago': 'Elige cómo vas a pagar',
       if (!acepta) 'acepta': 'Marca esta casilla para continuar',
     };
