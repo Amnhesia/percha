@@ -9,7 +9,7 @@ const adb = (...a) => execFileSync('adb', a, { encoding: 'utf8', maxBuffer: 1 <<
 const mal = []; let bien = 0; const ok = (n, c, x) => { c ? bien++ : mal.push(n); console.log(c ? '  ok ' : 'MAL  ', n, c ? '' : JSON.stringify(x)?.slice(0, 500)); };
 const foto = (n) => fs.writeFileSync(`${S}/${n}.png`, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1 << 26 }));
 const nodos = () => { for (let i = 0; i < 4; i++) { try { sh('uiautomator dump /sdcard/v.xml'); return [...sh('cat /sdcard/v.xml').matchAll(/<node [^>]*>/g)].map(([n]) => { const a = (k) => n.match(new RegExp(` ${k}="([^"]*)"`))?.[1] ?? ''; const [x1, y1, x2, y2] = a('bounds').match(/\d+/g).map(Number); return { texto: a('text'), desc: a('content-desc'), clase: a('class'), x: (x1 + x2) >> 1, y: (y1 + y2) >> 1 }; }); } catch { /* la pantalla se estaba moviendo */ } } return []; };
-const busca = async (re, seg = 12) => { for (let i = 0; i < seg; i++) { const n = nodos().find((n) => re.test(n.texto) || re.test(n.desc)); if (n) return n; await espera(1000); } foto('no-encontrado'); throw new Error(`No aparece ${re}: ${nodos().map((n) => n.texto).filter(Boolean).join(' | ').slice(0, 400)}`); };
+const busca = async (re, seg = 12) => { for (let i = 0; i < seg; i++) { const l = nodos(), n = l.find((n) => re.test(n.texto) || re.test(n.desc)); if (n) return n; const w = l.find((n) => n.texto === 'Wait'); if (w) sh(`input tap ${w.x} ${w.y}`); await espera(1000); } foto('no-encontrado'); throw new Error(`No aparece ${re}: ${nodos().map((n) => n.texto).filter(Boolean).join(' | ').slice(0, 400)}`); };
 const toca = async (re) => { const n = await busca(re); sh(`input tap ${n.x} ${n.y}`); await espera(700); };
 
 // ---------- Servidor de mentira ----------
@@ -25,7 +25,9 @@ const aviso = (id, texto, paquete = YAPE) => sh(`am broadcast -f 0x20 -n ${paque
 const llega = async (n, seg = 25) => { for (let i = 0; i < seg && pagos().length < n; i++) await espera(1000); return pagos(); };
 
 try {
-  sh(`am start -W -n ${APP}/.Principal`); await busca(/Vincula este celular/); foto('1-vincular');
+  // El emulador recién encendido va lento: que sus propios avisos de "no responde" no tapen la app.
+  sh('settings put global hide_error_dialogs 1'); sh('am force-stop com.android.launcher3 || true'); await espera(8000);
+  sh(`am start -W -n ${APP}/.Principal`); await busca(/Vincula este celular/, 40); foto('1-vincular');
   await toca(/Código para vincular|Código de 8/); sh('input text ZZZZ9999'); await toca(/^Vincular$/); await busca(/no existe o ya venció/); ok('un código malo se explica', true);
   await toca(/Código para vincular|ZZZZ9999/); sh('input keyevent KEYCODE_MOVE_END'); for (let i = 0; i < 9; i++) sh('input keyevent KEYCODE_DEL'); sh('input text abcd2345'); await toca(/^Vincular$/); await busca(/Falta un permiso/); foto('2-permiso'); ok('se vincula y pide el permiso', pedidos.some((p) => p.perfil === 'percha'));
   sh(`cmd notification allow_listener ${APP}/${APP}.EscuchaPagos`); await espera(2500); sh(`am start -W -n ${APP}/.Principal`); await busca(/Escuchando pagos/); ok('con el permiso, escucha', true);
