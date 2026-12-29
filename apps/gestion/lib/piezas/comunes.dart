@@ -448,7 +448,8 @@ class Renglon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final e = TextStyle(fontWeight: fuerte ? FontWeight.w700 : FontWeight.w400, fontSize: fuerte ? 17 : 15, color: color ?? (fuerte ? Tinte.tinta : Tinte.tenue), fontFeatures: cifras);
-    return Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Row(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Flexible(flex: nombre.length.clamp(8, 48), child: Text(nombre, style: e)), const SizedBox(width: 14), Flexible(flex: valor.length.clamp(8, 48), child: Text(valor, textAlign: TextAlign.right, style: e.copyWith(color: color ?? Tinte.tinta)))]));
+    final monto = Text(valor, textAlign: TextAlign.right, softWrap: valor.length > 14, style: e.copyWith(color: color ?? Tinte.tinta));          // un precio no se parte en dos líneas
+    return Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Row(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Flexible(flex: nombre.length.clamp(8, 48), child: Text(nombre, style: e)), const SizedBox(width: 14), if (valor.length <= 14) monto else Flexible(flex: valor.length.clamp(8, 48), child: monto)]));
   }
 }
 

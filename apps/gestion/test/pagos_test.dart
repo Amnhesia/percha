@@ -86,12 +86,52 @@ void main() {
     });
   }
 
-  testWidgets('el pedido pagado sin comprobante dice qué falta y quién pagó', (t) async {
+  testWidgets('el pedido pagado sin comprobante dice qué falta y quién pagó, y se emite sin cobrar otra vez', (t) async {
     final f = ServidorFalso();
-    f.tablas['pedidos'] = [{...f.tablas['pedidos']!.first, 'estado': 'nuevo', 'comprobante_id': null, 'pago_at': '2026-12-29T15:00:00Z', 'pago_de': 'Juan Per*', 'pago_aviso': 'Pidió factura: revisa la razón social y emítela'}];
-    await abrir(t, '/ventas/pedidos', servidor: f);
-    expect(find.textContaining('de Juan Per*. Pidió factura'), findsOneWidget);
-    expect(find.text('Emitir comprobante'), findsOneWidget);
+    f.tablas['pedidos'] = [{...f.tablas['pedidos']!.first, 'estado': 'nuevo', 'comprobante_id': null, 'pagado': 126.91, 'pago_at': '2026-12-29T15:00:00Z', 'pago_de': 'Juan Per*', 'pago_aviso': 'El RUC 20999999991 no figura en SUNAT',
+      'pedido_pagos': [{'id': 'k1', 'medio': 'yape', 'monto': 126.91, 'nombre': 'Juan Per*', 'codigo': '551', 'cuando': '2026-12-29T15:00:00Z', 'pago_id': 'g1'}]}];
+    await abrir(t, '/ventas/pedidos', servidor: f, tamano: const Size(1366, 1400));
+    for (final n in ['no figura en SUNAT', 'S/ 126.91 con Yape, de Juan Per*', 'código 551', 'Pago completo']) { expect(find.textContaining(n), findsOneWidget, reason: n); }
     expect(find.textContaining('Aún no informa'), findsNothing);
+    expect(find.text('Anotar una parte'), findsNothing);
+    await t.tap(find.text('Emitir comprobante'));
+    await asentar(t);
+    await t.ensureVisible(find.text('Emitir comprobante').last);
+    await t.tap(find.text('Emitir comprobante').last);
+    await asentar(t);
+    expect((f.llamadas.lastWhere((l) => l.$1 == 'cobrar_pedido').$2 as Map)['p_pagos'], isEmpty, reason: 'el dinero ya llegó');
+    expect(t.takeException(), isNull);
   });
+
+  for (final ancho in const [1366.0, 360.0]) {
+    testWidgets('un pedido pagado en parte: cuánto falta, cada código, anotar otra parte y quitar una ($ancho)', (t) async {
+      final f = ServidorFalso()..respuestas['registrar_parte'] = null;
+      f.tablas['pedidos'] = [{...f.tablas['pedidos']!.first, 'estado': 'nuevo', 'comprobante_id': null, 'total': 50, 'pagado': 20, 'pago_at': null, 'operacion': null, 'parte': null,
+        'pedido_pagos': [{'id': 'k1', 'medio': 'yape', 'monto': 20, 'nombre': 'Rosa Qui*', 'codigo': '123', 'cuando': '2026-12-29T15:00:00Z', 'pago_id': 'g1'}]}];
+      await abrir(t, '/ventas/pedidos', servidor: f, tamano: Size(ancho, 1400));
+      for (final n in ['Pagó S/ 20.00 de S/ 50.00. Faltan S/ 30.00.', 'S/ 20.00 con Yape, de Rosa Qui*', 'Cobrar S/ 30.00']) { expect(find.text(n), findsOneWidget, reason: n); }
+      expect(find.textContaining('código 123'), findsOneWidget);
+      await t.ensureVisible(find.text('Anotar una parte'));
+      await t.tap(find.text('Anotar una parte'));
+      await asentar(t);
+      await t.enterText(find.widgetWithText(TextField, 'Cuánto pagó'), '40');
+      await t.tap(find.text('Anotar pago'));
+      await asentar(t);
+      expect(find.text('Solo faltan S/ 30.00.'), findsOneWidget);
+      expect(f.llamadas.where((l) => l.$1 == 'registrar_parte'), isEmpty);
+      await t.enterText(find.widgetWithText(TextField, 'Cuánto pagó'), '10,5');
+      await t.tap(find.text('Efectivo').last);
+      await asentar(t);
+      await t.tap(find.text('Anotar pago'));
+      await asentar(t);
+      expect(f.llamadas.lastWhere((l) => l.$1 == 'registrar_parte').$2, {'p_id': 'o1', 'p_medio': 'efectivo', 'p_monto': 10.5, 'p_ref': null});
+      await t.ensureVisible(find.byTooltip('Quitar este pago'));
+      await t.tap(find.byTooltip('Quitar este pago'));
+      await asentar(t);
+      await t.tap(find.text('Quitar'));
+      await asentar(t);
+      expect(f.llamadas.lastWhere((l) => l.$1 == 'quitar_parte').$2, {'p_id': 'k1'});
+      expect(t.takeException(), isNull);
+    });
+  }
 }

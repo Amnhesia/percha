@@ -184,9 +184,9 @@ class Control extends ChangeNotifier {
 
   /// Dirección completa para compartir.
   String enlace(String accion) {
-    final u = Uri.base, r = ruta(accion);
-    if (Config.rutasLimpias) return '${u.origin}$r';
-    return '${u.origin}${u.path}#$r';
+    final u = Uri.base, r = ruta(accion), origen = u.isScheme('http') || u.isScheme('https') ? u.origin : '';
+    if (Config.rutasLimpias) return '$origen$r';
+    return '$origen${u.path}#$r';
   }
 
   /// El enlace que se comparte: con él, WhatsApp muestra la foto, el nombre y el precio.

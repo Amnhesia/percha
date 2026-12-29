@@ -19,6 +19,8 @@ export async function pagar(dep: Dep, c: J) {
   if (error) throw new ErrorPago(error.code === "55P03" ? 409 : 422, error.message);
   const r = data as J; if (r.ya_pagado) return { pagado: true };
   const soltar = () => dep.rpc("culqi_soltar", { p_pedido: r.pedido_id });
+  // Se cobra solo lo que el comprador vio: pudo llegar otra parte, o cambiar el monto en otra pestaña.
+  if (c.centimos != null && Number(c.centimos) !== Number(r.centimos)) { await soltar(); throw new ErrorPago(409, "El monto por pagar cambió. Revísalo y vuelve a intentar"); }
   let cargo;
   try {
     const f = tipo === "yape" ? await tokenYape(dep.red, String(r.publica), celular, codigo, Number(r.centimos)) : fuente;

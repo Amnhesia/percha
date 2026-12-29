@@ -32,16 +32,20 @@ class _PantallaPagosState extends State<PantallaPagos> {
 
   Future<void> _asignar(Mapa g) async {
     final s = Alcance.leer(context);
-    final l = await s.s.leer('pedidos', iguales: {'tienda_id': s.id, 'comprobante_id': null, 'pago_at': null, 'total': g['monto']}, orden: 'created_at', desc: true, limite: 30);
+    final l = await s.s.leer('pedidos', iguales: {'tienda_id': s.id, 'comprobante_id': null, 'pago_at': null}, filtros: [('total', 'gte', '${g['monto']}')], orden: 'created_at', desc: true, limite: 60);
     if (!mounted) return;
-    final vivos = [for (final p in l) if (p['estado'] != 'cancelado') p]..sort((a, b) => (b['id'] == g['sugerido_id'] ? 1 : 0) - (a['id'] == g['sugerido_id'] ? 1 : 0));
+    final monto = decimal(g['monto']);
+    double falta(Mapa p) => redondear(decimal(p['total']) - decimal(p['pagado']));
+    // Primero el que se propone, luego los que quedan pagados con este monto, y al final los que recibirían una parte.
+    int lugar(Mapa p) => p['id'] == g['sugerido_id'] ? 0 : falta(p) == monto ? 1 : 2;
+    final vivos = [for (final p in l) if (p['estado'] != 'cancelado' && falta(p) >= monto) p]..sort((a, b) => lugar(a) - lugar(b));
     final id = await abrirPanel<String>(context, titulo: '¿De quién es este pago?', ancho: 480, cuerpo: (c) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Text('${soles(decimal(g['monto']))} de ${'${g['nombre']}'.isEmpty ? 'alguien sin nombre' : g['nombre']} por ${_app(g['app'])}. El nombre puede ser de otra persona.', style: const TextStyle(color: Tinte.tenue)), const SizedBox(height: 14),
-      if (vivos.isEmpty) const Text('No hay pedidos por pagar con ese monto exacto.'),
-      for (final p in vivos) Padding(padding: const EdgeInsets.only(bottom: 10), child: OutlinedButton(style: OutlinedButton.styleFrom(alignment: Alignment.centerLeft, padding: const EdgeInsets.all(14)), onPressed: () => Navigator.pop(c, p['id'] as String), child: Dos('Pedido ${p['numero']}, ${p['nombre']}', '${momento(p['created_at'])}${p['paga'] != null ? '. Paga ${p['paga']}' : ''}'))),
+      if (vivos.isEmpty) const Text('No hay pedidos por pagar a los que les falte ese monto.'),
+      for (final p in vivos) Padding(padding: const EdgeInsets.only(bottom: 10), child: OutlinedButton(style: OutlinedButton.styleFrom(alignment: Alignment.centerLeft, padding: const EdgeInsets.all(14)), onPressed: () => Navigator.pop(c, p['id'] as String), child: Dos('Pedido ${p['numero']}, ${p['nombre']}', '${falta(p) == monto ? 'Con este pago queda completo' : 'Sería una parte: le faltarían ${soles(redondear(falta(p) - monto))}'}. ${momento(p['created_at'])}${p['paga'] != null ? '. Paga ${p['paga']}' : ''}'))),
     ]));
     if (id == null || !mounted) return;
-    if (await intentar(context, () => s.s.rpc('asignar_pago', {'p_id': g['id'], 'p_pedido': id}), listo: 'Pago confirmado')) { s.contarPedidos().ignore(); s.refrescarPrendas().ignore(); _otra(); }
+    if (await intentar(context, () => s.s.rpc('asignar_pago', {'p_id': g['id'], 'p_pedido': id}), listo: 'Pago anotado en el pedido')) { s.contarPedidos().ignore(); s.refrescarPrendas().ignore(); _otra(); }
   }
 
   @override
@@ -63,6 +67,7 @@ class _PantallaPagosState extends State<PantallaPagos> {
             if (telefonos.any((f) => !_vivo(f))) const Padding(padding: EdgeInsets.only(top: 8), child: Aviso('Un celular dejó de avisar. Revisa que esté encendido, con internet y con Percha Cobros sin ahorro de batería.')),
             const Divider(height: 28),
             Interruptor('Aprobar los pedidos solo', solo, (v) => intentar(context, () => s.guardarWeb({'aprueba_solo': v}), listo: v ? 'Los pedidos se aprueban solos' : 'Tú confirmas cada pago'), nota: solo ? 'Si el monto es exacto, el pedido se aprueba aunque yapee otra persona. Queda anotado quién pagó.' : 'Percha te dice de quién parece ser y tú lo confirmas con un toque'),
+            Interruptor('Aceptar pagos por partes', s.web['pago_partes'] != false, (v) => intentar(context, () => s.guardarWeb({'pago_partes': v}), listo: v ? 'Los clientes pueden pagar por partes' : 'Solo se acepta el pago completo'), nota: 'Cada parte se anota con su monto y su código. El comprobante sale solo cuando se completa el total. Las prendas se guardan ${s.tienda?['separa_dias'] ?? 15} días.'),
           ])),
           if (faltan.isNotEmpty) Hoja(titulo: 'Por reconocer', nota: 'Pagos que llegaron y no se sabe de quién son. Se borran solos en 7 días.', relleno: 0, hijo: Padding(padding: const EdgeInsets.only(top: 10), child: Column(children: [
             for (final g in faltan) Fila(celdas: [Dos(soles(decimal(g['monto'])), '${'${g['nombre']}'.isEmpty ? 'Sin nombre' : g['nombre']}, ${_app(g['app'])}, ${momento(g['recibido_at'])}'), Text('${g['motivo'] ?? ''}', style: const TextStyle(color: Tinte.tenue)),

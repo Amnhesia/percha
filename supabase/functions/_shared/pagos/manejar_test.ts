@@ -14,9 +14,14 @@ function armar(responde: (url: string, cuerpo: Record<string, unknown>) => [numb
 
 Deno.test("tarjeta: cobra el total del pedido con la llave secreta y lo confirma", async () => {
   const x = armar(() => [201, cargo()]);
-  assertEquals(await pagar(x.dep, { token: T, tipo: "tarjeta", fuente: "tkn_test_abc", centimos: 1 }), { pagado: true });
+  assertEquals(await pagar(x.dep, { token: T, tipo: "tarjeta", fuente: "tkn_test_abc", centimos: 9990 }), { pagado: true });
   assertEquals([x.red[0].cuerpo.amount, x.red[0].cuerpo.source_id, x.red[0].llave], ["9990", "tkn_test_abc", "Bearer sk_test_secreta"]);
   assertEquals(x.base.at(-1), ["culqi_confirmar", { p_pedido: P, p_cargo: "chr_test_1", p_centimos: 9990, p_medio: "tarjeta", p_detalle: "Visa 1111" }]);
+});
+Deno.test("si el monto que vio el comprador ya no es el que falta, no cobra", async () => {
+  const x = armar(() => [201, cargo()]);
+  await assertRejects(() => pagar(x.dep, { token: T, fuente: "tkn_test_abc", centimos: 1 }), Error, "El monto por pagar cambió");
+  assertEquals([x.red.length, x.base.at(-1)![0]], [0, "culqi_soltar"]);
 });
 Deno.test("Yape: primero el código con la llave pública y luego el cobro", async () => {
   const x = armar((u) => u.includes("tokens/yape") ? [201, { id: "ype_test_9" }] : [201, cargo()]);
