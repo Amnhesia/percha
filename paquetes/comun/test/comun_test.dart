@@ -97,7 +97,7 @@ void main() {
           'comprobante': {'tipo': tipo, 'serie': 'B001', 'numero': 12, 'entorno': 'beta', 'estado': 'aceptado', 'fecha_emision': '2026-12-28', 'hora_emision': '14:05:00', 'total': 298.3, 'total_igv': 45.43, 'total_gravado': 252.37, 'total_icbper': .5,
             'cliente_tipo_doc': '1', 'cliente_num_doc': '45678912', 'cliente_nombre': 'Rosa Ñahui', 'hash': 'abc=', 'ref_tipo': '03', 'ref_serie': 'B001', 'ref_numero': 3, 'motivo': 'Cambio de talla'},
           'items': [for (var i = 0; i < n; i++) {'cantidad': 2, 'descripcion': 'Jean recto índigo talla 30', 'codigo': 'P1-IND-30', 'precio': 129.9, 'descuento': i.isEven ? 5 : 0, 'total': 259.8, 'icbper': 0}],
-          'pagos': [{'medio': 'yape', 'monto': 298.3}], 'emisor': {'nombre': 'Retama', 'razon_social': 'RETAMA S.A.C.', 'ruc': ruc ? '20000000001' : null, 'direccion': 'Jr. Gamarra 123', 'pie': 'Gracias por tu compra'},
+          'pagos': [{'medio': 'yape', 'monto': 98.3}, {'medio': 'credito', 'monto': 200}], if (tipo == '01') 'credito': {'monto': 200, 'cuotas': [{'monto': 100, 'vence': '2027-01-28'}, {'monto': 100, 'vence': '2027-02-28'}]}, 'emisor': {'nombre': 'Retama', 'razon_social': 'RETAMA S.A.C.', 'ruc': ruc ? '20000000001' : null, 'direccion': 'Jr. Gamarra 123', 'pie': 'Gracias por tu compra'},
         };
         for (final tk in [true, false]) {
           final b = await comprobantePdf(d, ticket: tk, letras: l);

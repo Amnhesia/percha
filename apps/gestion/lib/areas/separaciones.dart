@@ -124,7 +124,7 @@ class _Separacion extends StatelessWidget {
       FilledButton(onPressed: () => Navigator.pop(c, true), child: Text('Continuar, ${soles(falta)}')),
     ])));
     if (sigue != true || !c.mounted) return;
-    final r = await cobrar(c, total: falta, si: 'Cobrar y entregar', alCobrar: (pagos) async => Mapa.from(await s.s.rpc('entregar_separacion', {'p_id': x['id'], 'p_datos': {'tipo': tipo, 'cliente': cliente}, 'p_pagos': pagos}) as Map));
+    final r = await cobrar(c, total: falta, si: 'Cobrar y entregar', credito: s.vendeAlCredito && '${cliente['tipo_doc']}' != '0', alCobrar: (pagos) async => Mapa.from(await s.s.rpc('entregar_separacion', {'p_id': x['id'], 'p_datos': {'tipo': tipo, 'cliente': cliente}, 'p_pagos': pagos}) as Map));
     if (r == null || !c.mounted) return;
     s.refrescarPrendas().ignore();
     await mostrarEmitido(c, r.$1, vuelto: r.$2, celular: '${x['telefono'] ?? ''}', titulo: 'Prendas entregadas');

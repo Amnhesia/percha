@@ -132,7 +132,7 @@ class _DetalleState extends State<_Detalle> {
       if (!nv && decimal(c['total_igv']) > 0) Renglon('IGV', soles(decimal(c['total_igv']))),
       if (decimal(c['total_icbper']) > 0) Renglon('ICBPER', soles(decimal(c['total_icbper']))),
       Renglon('Total', soles(total), fuerte: true),
-      for (final p in listaDe(c['comprobante_pagos'])) Renglon('${tipo == '07' ? 'Devuelto en' : 'Pagó con'} ${nombresMedio['${p['medio']}']!.toLowerCase()}${'${p['referencia'] ?? ''}'.isEmpty ? '' : ' (${p['referencia']})'}', soles(decimal(p['monto']))),
+      for (final p in listaDe(c['comprobante_pagos'])) Renglon('${p['medio'] == 'credito' ? (tipo == '07' ? 'Descontado de su' : 'Quedó al') : tipo == '07' ? 'Devuelto en' : 'Pagó con'} ${nombresMedio['${p['medio']}']!.toLowerCase()}${'${p['referencia'] ?? ''}'.isEmpty ? '' : ' (${p['referencia']})'}', soles(decimal(p['monto']))),
       const SizedBox(height: 20),
       Wrap(spacing: 10, runSpacing: 10, children: [
         BotonEspera('Ticket', tenue: true, icono: Icons.receipt_long_outlined, alTocar: () => imprimir(context, c, ticket: true)), BotonEspera('Hoja A4', tenue: true, icono: Icons.print_outlined, alTocar: () => imprimir(context, c, ticket: false)), BotonEspera('PDF', tenue: true, icono: Icons.download_outlined, alTocar: () => bajarPdf(context, c)),
@@ -179,7 +179,9 @@ class _DetalleState extends State<_Detalle> {
   /// Nota de crédito. El reembolso por defecto es un vale: así se hace el cambio de talla en Vender.
   Future<bool> _devolver(Mapa c, List<Mapa> items) async {
     final s = Alcance.leer(context), cant = {for (final i in items) i['id'] as String: 0};
-    var reembolso = 'vale', regresa = true;
+    final deuda = (await s.s.leer('creditos', iguales: {'comprobante_id': c['id'], 'estado': 'abierto'})).firstOrNull, debe = deuda == null ? 0.0 : redondear(decimal(deuda['monto']) - decimal(deuda['pagado']) - decimal(deuda['descontado']));
+    if (!mounted) return false;
+    var reembolso = debe > 0 ? 'credito' : 'vale', regresa = true;
     final motivo = TextEditingController(text: 'Cambio de talla');
     String? error;
     double monto(Mapa i, int q) { final icb = entero(i['icbper_cantidad']) > 0 ? decimal(i['icbper']) * q / entero(i['cantidad']) : 0; return q == entero(i['cantidad']) - entero(i['devuelto']) ? decimal(i['total']) - decimal(i['devuelto_monto']) : redondear((decimal(i['total']) - decimal(i['icbper'])) * q / entero(i['cantidad'])) + icb; }
@@ -196,7 +198,8 @@ class _DetalleState extends State<_Detalle> {
           ]));
         }(),
         const Divider(height: 28), const Text('¿Cómo se le devuelve?', style: TextStyle(fontWeight: FontWeight.w600)), const SizedBox(height: 8),
-        Opciones(reembolso, const {'vale': 'Vale para otra prenda', 'efectivo': 'Efectivo', 'yape': 'Yape', 'plin': 'Plin', 'tarjeta': 'Tarjeta', 'transferencia': 'Transferencia'}, (v) => pintar(() => reembolso = v)),
+        Opciones(reembolso, {if (debe > 0) 'credito': 'Descontar de su deuda', 'vale': 'Vale para otra prenda', 'efectivo': 'Efectivo', 'yape': 'Yape', 'plin': 'Plin', 'tarjeta': 'Tarjeta', 'transferencia': 'Transferencia'}, (v) => pintar(() => reembolso = v)),
+        if (reembolso == 'credito') Padding(padding: const EdgeInsets.only(top: 8), child: Text('Debe ${soles(debe)} de esta compra.', style: const TextStyle(fontSize: 14, color: Tinte.tenue))),
         if (reembolso == 'vale') const Padding(padding: EdgeInsets.only(top: 8), child: Text('Para un cambio de talla: emite el vale y luego cobra la otra prenda en Vender usando su código.', style: TextStyle(fontSize: 14, color: Tinte.tenue))),
         const SizedBox(height: 16), CampoTexto('Motivo', motivo, max: 200), const SizedBox(height: 6),
         Interruptor('Las prendas vuelven al stock', regresa, (v) => pintar(() => regresa = v), nota: 'Desmárcalo si llegaron dañadas'),

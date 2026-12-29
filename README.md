@@ -23,6 +23,9 @@ Gestión, facturación electrónica SUNAT y página web para tiendas de ropa. So
 - **Locales.** Cada local lleva su stock y su caja; se trasladan prendas y se asigna a cada vendedor el suyo. Con un solo local no se nota.
 - **Reservas.** Un pedido de la web guarda sus prendas (de 2 horas a 3 días, según la tienda). Si no se paga, vuelven solas a la venta.
 - **Separaciones.** El cliente deja un adelanto, abona por partes y se lleva las prendas al completar. El comprobante se emite al entregar.
+- **Ventas al crédito.** Hasta 12 cuotas por semana, quincena o mes. La factura va a SUNAT con sus cuotas; se cobra por partes y se recuerda por WhatsApp.
+- **Gastos y ganancia real.** Lo ganado en las prendas menos alquiler, sueldos y demás. Si el gasto salió de la caja, la caja lo descuenta.
+- **Registro de cambios.** Quién cambió un precio, ajustó stock, anuló una venta o dio permisos. Se guarda un año y no se puede editar.
 
 ## Demostración
 

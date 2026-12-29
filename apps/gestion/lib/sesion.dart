@@ -51,6 +51,9 @@ class Sesion extends ChangeNotifier {
 
   /// Tienda de una persona sin RUC: solo da notas de venta.
   bool get personal => tienda?['ruc'] == null && tienda?['dni'] != null;
+  /// Al crédito vende la administración y, si se permite en las reglas, también los vendedores.
+  bool get vendeAlCredito => esAdmin || tienda?['credito_vendedor'] == true;
+
   /// Con un solo local nada de esto se muestra.
   bool get variosLocales => locales.where((l) => l['activo'] != false).length > 1;
 

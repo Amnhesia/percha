@@ -13,6 +13,7 @@ import '../piezas/ubicar.dart';
 import '../servidor.dart';
 import '../sesion.dart';
 import '../tema.dart';
+import 'cambios.dart';
 import 'locales.dart';
 import 'plataforma.dart' show claveSugerida, entregarAcceso;
 
@@ -27,8 +28,8 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
   late String ver = widget.ver ?? 'tienda';
   @override
   Widget build(BuildContext context) => Pantalla(titulo: 'Ajustes', ancho: 940, hijos: [
-    Opciones(ver, const {'tienda': 'Datos de la tienda', 'sunat': 'Facturación SUNAT', 'mapa': 'Mapa', 'locales': 'Locales', 'venta': 'Reglas de venta', 'equipo': 'Equipo'}, (v) => setState(() => ver = v)), const SizedBox(height: 18),
-    switch (ver) { 'sunat' => const _Sunat(), 'mapa' => const AjustesMapa(), 'locales' => const AjustesLocales(), 'venta' => const _Reglas(), 'equipo' => const _Equipo(), _ => const _Datos() },
+    Opciones(ver, const {'tienda': 'Datos de la tienda', 'sunat': 'Facturación SUNAT', 'mapa': 'Mapa', 'locales': 'Locales', 'venta': 'Reglas de venta', 'equipo': 'Equipo', 'cambios': 'Registro de cambios'}, (v) => setState(() => ver = v)), const SizedBox(height: 18),
+    switch (ver) { 'sunat' => const _Sunat(), 'mapa' => const AjustesMapa(), 'locales' => const AjustesLocales(), 'venta' => const _Reglas(), 'cambios' => const RegistroCambios(), 'equipo' => const _Equipo(), _ => const _Datos() },
   ]);
 }
 
@@ -209,7 +210,7 @@ class _Reglas extends StatefulWidget {
 class _ReglasState extends State<_Reglas> {
   late final Sesion s = Alcance.leer(context);
   late final bolsa = TextEditingController(text: numero2(decimal(s.tienda!['precio_bolsa']))), alerta = TextEditingController(text: '${s.tienda!['alerta_stock']}'), desc = TextEditingController(text: '${decimal(s.tienda!['descuento_max_vendedor']).round()}'), pie = TextEditingController(text: '${s.tienda!['pie_comprobante'] ?? ''}');
-  late bool sinStock = s.tienda!['vender_sin_stock'] == true;
+  late bool sinStock = s.tienda!['vender_sin_stock'] == true, credito = s.tienda!['credito_vendedor'] == true;
   late final dias = TextEditingController(text: '${s.tienda!['separa_dias'] ?? 15}'), minimo = TextEditingController(text: '${s.tienda!['separa_minimo'] ?? 0}');
   @override
   Widget build(BuildContext context) => Hoja(titulo: 'Reglas de venta', hijo: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -218,13 +219,14 @@ class _ReglasState extends State<_Reglas> {
       CampoTexto('Días para guardar una separación', dias, teclado: TextInputType.number, max: 3, formatos: soloDigitos, ayuda: 'Se puede cambiar en cada una'), CampoTexto('Adelanto mínimo (%)', minimo, teclado: TextInputType.number, max: 3, formatos: soloDigitos, ayuda: 'Cero = el cliente deja lo que quiera'),
       Ancho(CampoTexto('Texto al pie del comprobante', pie, max: 300, pista: 'Cambios hasta 7 días con etiqueta puesta')),
     ]), const SizedBox(height: 8),
-    Interruptor('Permitir vender sin stock', sinStock, (v) => setState(() => sinStock = v), nota: 'El stock queda en negativo hasta que registres el ingreso'), const SizedBox(height: 16),
+    Interruptor('Permitir vender sin stock', sinStock, (v) => setState(() => sinStock = v), nota: 'El stock queda en negativo hasta que registres el ingreso'),
+    Interruptor('Los vendedores pueden vender al crédito', credito, (v) => setState(() => credito = v), nota: 'Apagado: solo el dueño y los administradores'), const SizedBox(height: 16),
     Align(alignment: Alignment.centerLeft, child: BotonEspera('Guardar reglas', alTocar: () async {
       final b = leerMonto(bolsa.text) ?? 0, d = int.tryParse(desc.text) ?? 0, a = int.tryParse(alerta.text) ?? 0;
       final g = int.tryParse(dias.text) ?? 0, m = int.tryParse(minimo.text) ?? 0;
       if (g < 1 || g > 180 || m > 100) throw ErrorServidor('Una separación se guarda de 1 a 180 días y el adelanto mínimo va hasta 100 %.');
       if (b <= 0 || d > 100 || a > 100) throw ErrorServidor('Revisa los números: la bolsa cuesta más de cero y los demás van hasta 100.');
-      await s.guardarTienda({'precio_bolsa': b, 'descuento_max_vendedor': d, 'alerta_stock': a, 'vender_sin_stock': sinStock, 'separa_dias': g, 'separa_minimo': m, 'pie_comprobante': _n(pie)});
+      await s.guardarTienda({'precio_bolsa': b, 'descuento_max_vendedor': d, 'alerta_stock': a, 'vender_sin_stock': sinStock, 'credito_vendedor': credito, 'separa_dias': g, 'separa_minimo': m, 'pie_comprobante': _n(pie)});
       if (context.mounted) avisar(context, 'Reglas guardadas');
     })),
   ]));

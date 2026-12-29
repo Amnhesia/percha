@@ -64,9 +64,13 @@ String momento(Object? iso) {
 String numeroComprobante(Object? serie, Object? numero) => '$serie-${'$numero'.padLeft(8, '0')}';
 
 const nombresTipo = {'01': 'Factura', '03': 'Boleta', '07': 'Nota de crédito', 'NV': 'Nota de venta'};
+const nombresGasto = {
+  'alquiler': 'Alquiler', 'sueldos': 'Sueldos', 'servicios': 'Luz, agua, internet', 'movilidad': 'Movilidad y envíos',
+  'publicidad': 'Publicidad', 'insumos': 'Bolsas e insumos', 'impuestos': 'Impuestos', 'otros': 'Otros',
+};
 const nombresMedio = {
   'efectivo': 'Efectivo', 'yape': 'Yape', 'plin': 'Plin', 'tarjeta': 'Tarjeta',
-  'transferencia': 'Transferencia', 'vale': 'Vale', 'adelanto': 'Adelanto', 'contraentrega': 'Al recibir',
+  'transferencia': 'Transferencia', 'vale': 'Vale', 'adelanto': 'Adelanto', 'credito': 'Crédito', 'contraentrega': 'Al recibir',
 };
 const nombresPublico = {'mujer': 'Mujer', 'hombre': 'Hombre', 'ninos': 'Niños', 'bebe': 'Bebé', 'unisex': 'Unisex'};
 const nombresDocumento = {'1': 'DNI', '6': 'RUC', '4': 'Carné de extranjería', '7': 'Pasaporte', '0': 'Sin documento'};

@@ -189,7 +189,7 @@ class _CuentaState extends State<_Cuenta> {
     }
     if (tipo == '01' && '${c['tipo_doc']}' != '6') return avisar(context, 'La factura necesita el RUC del cliente.', mal: true);
     if (tipo == '03' && total > 700 && '${c['tipo_doc']}' == '0') return avisar(context, 'Una boleta de más de S/ 700 necesita el DNI del cliente.', mal: true);
-    final r = await cobrar(context, total: total, si: 'Cobrar y emitir', alCobrar: (pagos) async => Mapa.from(await s.s.rpc('vender', {'p_tienda': s.id, 'p_datos': {'tipo': tipo, 'clave': v.clave, 'local_id': s.localId, 'cliente': c}, 'p_items': v.items, 'p_pagos': pagos}) as Map));
+    final r = await cobrar(context, total: total, si: 'Cobrar y emitir', credito: s.vendeAlCredito && '${c['tipo_doc']}' != '0', alCobrar: (pagos) async => Mapa.from(await s.s.rpc('vender', {'p_tienda': s.id, 'p_datos': {'tipo': tipo, 'clave': v.clave, 'local_id': s.localId, 'cliente': c}, 'p_items': v.items, 'p_pagos': pagos}) as Map));
     if (r == null || !mounted) return;
     s.venta = Venta();
     final donde = widget.alTerminar == null ? context : Navigator.of(context, rootNavigator: true).context;
@@ -248,20 +248,30 @@ class _Pasos extends StatelessWidget {
 }
 
 /// Cobro con uno o varios medios. Devuelve lo que respondió [alCobrar] y el vuelto.
-Future<(Mapa, double)?> cobrar(BuildContext c, {required double total, required String si, required Future<Mapa> Function(List<Mapa> pagos) alCobrar, String? medio}) => abrirPanel<(Mapa, double)>(c, titulo: 'Cobrar ${soles(total)}', ancho: 500, cuerpo: (_) => _Cobro(total, si, alCobrar, medio));
+Future<(Mapa, double)?> cobrar(BuildContext c, {required double total, required String si, required Future<Mapa> Function(List<Mapa> pagos) alCobrar, String? medio, bool credito = false}) => abrirPanel<(Mapa, double)>(c, titulo: 'Cobrar ${soles(total)}', ancho: 500, cuerpo: (_) => _Cobro(total, si, alCobrar, medio, credito));
 
 class _Pago {
   _Pago(this.medio, double monto) : monto = TextEditingController(text: numero2(monto)), ref = TextEditingController();
   String medio;
   final TextEditingController monto, ref;
+
+  /// Solo para el crédito: en cuántas partes, cada cuántos días y desde cuándo.
+  int partes = 1, cada = 30;
+  DateTime primera = hoyLima().add(const Duration(days: 30));
+  DateTime vence(int i) => cada == 30 ? _mesDespues(primera, i) : primera.add(Duration(days: cada * i));
+  static DateTime _mesDespues(DateTime d, int n) { final fin = DateTime.utc(d.year, d.month + n + 1, 0).day; return DateTime.utc(d.year, d.month + n, d.day > fin ? fin : d.day); }
+
+  /// La última cuota se lleva el redondeo.
+  List<Mapa> cuotas(double total) { final una = (total * 100 / partes).floor() / 100; return [for (var i = 0; i < partes; i++) {'monto': i == partes - 1 ? redondear(total - una * (partes - 1)) : redondear(una), 'vence': fechaIso(vence(i))}]; }
 }
 
 class _Cobro extends StatefulWidget {
-  const _Cobro(this.total, this.si, this.alCobrar, this.medio);
+  const _Cobro(this.total, this.si, this.alCobrar, this.medio, this.credito);
   final double total;
   final String si;
   final Future<Mapa> Function(List<Mapa>) alCobrar;
   final String? medio;
+  final bool credito;
   @override
   State<_Cobro> createState() => _CobroState();
 }
@@ -297,12 +307,20 @@ class _CobroState extends State<_Cobro> {
     final r = leerMonto(recibido.text);
     if (r != null && r < efectivo) return setState(() => error = 'El efectivo recibido no alcanza.');
     try {
-      final x = await widget.alCobrar([for (final p in pagos) if (_de(p) > 0) {'medio': p.medio, 'monto': _de(p), 'referencia': p.ref.text.trim()}]);
+      final x = await widget.alCobrar([for (final p in pagos) if (_de(p) > 0) {'medio': p.medio, 'monto': _de(p), 'referencia': p.ref.text.trim(), if (p.medio == 'credito') 'cuotas': p.cuotas(_de(p))}]);
       if (mounted) Navigator.pop(context, (x, vuelto));
     } on ErrorServidor catch (e) {
       if (mounted) setState(() { error = e.mensaje; pista = e.pista; });
     }
   }
+
+  Widget _credito(_Pago p) => Padding(padding: const EdgeInsets.only(top: 14), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    const Text('¿En cuántas partes paga?', style: TextStyle(fontWeight: FontWeight.w600)), const SizedBox(height: 8),
+    Opciones(p.partes, {for (final n in const [1, 2, 3, 4, 6, 12]) n: '$n'}, (n) => setState(() => p.partes = n)), const SizedBox(height: 12),
+    if (p.partes > 1) ...[Opciones(p.cada, const {7: 'Cada semana', 15: 'Cada 15 días', 30: 'Cada mes'}, (n) => setState(() => p.cada = n)), const SizedBox(height: 14)],
+    CampoFecha(p.partes == 1 ? 'Paga el' : 'Primera cuota', p.primera, (d) => setState(() => p.primera = d == null || !d.isAfter(hoyLima()) ? hoyLima().add(const Duration(days: 1)) : d), desde: hoyLima().add(const Duration(days: 1))), const SizedBox(height: 8),
+    for (final (i, q) in p.cuotas(_de(p)).indexed) Renglon('${p.partes == 1 ? 'Vence' : 'Cuota ${i + 1},'} ${fecha(DateTime.parse('${q['vence']}T00:00:00Z'))}', soles(decimal(q['monto']))),
+  ]));
 
   @override
   Widget build(BuildContext context) {
@@ -310,13 +328,14 @@ class _CobroState extends State<_Cobro> {
     return CallbackShortcuts(bindings: {const SingleActivator(LogicalKeyboardKey.enter): () { if (falta == 0 && !sinCaja) _cobrar(); }}, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       for (final (i, p) in pagos.indexed) ...[
         if (i > 0) const Divider(height: 26),
-        Row(children: [Expanded(child: Opciones(p.medio, {for (final m in medios) m: nombresMedio[m]!}, (m) => setState(() { p.medio = m; p.ref.clear(); }))), if (pagos.length > 1) IconButton(tooltip: 'Quitar este pago', onPressed: () => setState(() { pagos.removeAt(i); if (pagos.length == 1) pagos.first.monto.text = numero2(widget.total); }), icon: const Icon(Icons.close))]),
+        Row(children: [Expanded(child: Opciones(p.medio, {for (final m in medios) m: nombresMedio[m]!, if (widget.credito && (p.medio == 'credito' || !pagos.any((x) => x.medio == 'credito'))) 'credito': 'Al crédito'}, (m) => setState(() { p.medio = m; p.ref.clear(); }))), if (pagos.length > 1) IconButton(tooltip: 'Quitar este pago', onPressed: () => setState(() { pagos.removeAt(i); if (pagos.length == 1) pagos.first.monto.text = numero2(widget.total); }), icon: const Icon(Icons.close))]),
         const SizedBox(height: 12),
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           if (pagos.length > 1 || p.medio == 'vale') Expanded(child: CampoMonto('Monto', p.monto, alCambiar: (_) => setState(() {}))),
-          if (p.medio != 'efectivo') ...[if (pagos.length > 1 || p.medio == 'vale') const SizedBox(width: 10), Expanded(child: CampoTexto(p.medio == 'vale' ? 'Código del vale' : 'N.° de operación (opcional)', p.ref, max: 60, alEnviar: p.medio == 'vale' ? (_) => _vale(p) : null, sufijo: p.medio == 'vale' ? IconButton(tooltip: 'Consultar el saldo', onPressed: () => _vale(p), icon: const Icon(Icons.search)) : null))],
+          if (p.medio != 'efectivo' && p.medio != 'credito') ...[if (pagos.length > 1 || p.medio == 'vale') const SizedBox(width: 10), Expanded(child: CampoTexto(p.medio == 'vale' ? 'Código del vale' : 'N.° de operación (opcional)', p.ref, max: 60, alEnviar: p.medio == 'vale' ? (_) => _vale(p) : null, sufijo: p.medio == 'vale' ? IconButton(tooltip: 'Consultar el saldo', onPressed: () => _vale(p), icon: const Icon(Icons.search)) : null))],
         ]),
       ],
+      for (final p in pagos) if (p.medio == 'credito') _credito(p),
       if (efectivo > 0) ...[
         const SizedBox(height: 14),
         CampoMonto('Con cuánto paga', recibido, foco: pagos.length == 1, ayuda: 'Para calcular el vuelto', alCambiar: (_) => setState(() {})), const SizedBox(height: 10),

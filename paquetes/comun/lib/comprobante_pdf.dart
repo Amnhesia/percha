@@ -44,11 +44,14 @@ Future<Uint8List> comprobantePdf(Mapa datos, {required bool ticket, required Let
     if (decimal(c['total_icbper']) > 0) ('ICBPER', decimal(c['total_icbper'])),
   ];
   final notas = <String>[
+    if (tipo != '07' && datos['credito'] != null) 'Cuotas: ${[for (final q in listaDe((datos['credito'] as Map)['cuotas'])) '${soles(decimal(q['monto']))} el ${fecha(DateTime.parse('${q['vence']}T00:00:00Z'))}'].join(', ')}',
     if (tipo == '07') 'Modifica: ${nombresTipo['${c['ref_tipo']}']} ${numeroComprobante(c['ref_serie'], c['ref_numero'])}. Motivo: ${c['motivo']}',
     if ('${c['nota'] ?? ''}'.isNotEmpty) '${c['nota']}',
   ];
   final leyenda = sinRuc ? 'Documento interno. No es comprobante de pago.' : nv ? 'Documento interno. No es comprobante de pago: pide tu boleta o factura.' : 'Representación impresa de la ${nombre.toLowerCase()}. Consúltala en la web de la tienda.';
   final aviso = anulado ? 'ANULADO' : (beta && !nv ? 'PRUEBA SIN VALOR TRIBUTARIO' : null);
+  final credito = datos['credito'] as Map?;
+  final formaPago = credito == null ? 'Contado' : 'Crédito por ${soles(decimal(credito['monto']))}';
   final cobro = pagos.map((p) => '${nombresMedio['${p['medio']}']} ${soles(decimal(p['monto']))}').join(', ');
 
   pw.Widget fila(String a, String b, {bool fuerte = false, double t = 9}) => pw.Padding(padding: const pw.EdgeInsets.symmetric(vertical: 1.2), child: pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [
@@ -114,7 +117,7 @@ Future<Uint8List> comprobantePdf(Mapa datos, {required bool ticket, required Let
         pw.Expanded(child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
           pw.Text('${c['cliente_nombre']}', style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold)), if (docCliente.isNotEmpty) pw.Text(docCliente, style: const pw.TextStyle(fontSize: 9)),
           if ('${c['cliente_direccion'] ?? ''}'.isNotEmpty) pw.Text('${c['cliente_direccion']}', style: const pw.TextStyle(fontSize: 9))])),
-        pw.Text('Fecha: ${fecha(f)} $hora\nMoneda: Soles\nForma de pago: Contado', textAlign: pw.TextAlign.right, style: const pw.TextStyle(fontSize: 9)),
+        pw.Text('Fecha: ${fecha(f)} $hora\nMoneda: Soles\nForma de pago: $formaPago', textAlign: pw.TextAlign.right, style: const pw.TextStyle(fontSize: 9)),
       ]),
       pw.SizedBox(height: 12),
       pw.Table(columnWidths: const {0: pw.FixedColumnWidth(40), 1: pw.FlexColumnWidth(), 2: pw.FixedColumnWidth(64), 3: pw.FixedColumnWidth(60), 4: pw.FixedColumnWidth(70)},
