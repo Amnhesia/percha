@@ -2,7 +2,7 @@ name: App Percha Cobros
 
 on:
   push:
-    paths: ['apps/cobros/**', '.github/workflows/cobros.yml']
+    paths: ['apps/cobros/**', 'portada/app/**', '.github/workflows/cobros.yml']
   workflow_dispatch:
 
 permissions:
@@ -29,6 +29,11 @@ jobs:
           gradle :app:assemblePrueba :falsa:assembleDebug -Pservidor=http://10.0.2.2:8099
           mkdir -p salida && cp app/build/outputs/apk/prueba/app-prueba.apk salida/app-debug.apk && cp falsa/build/outputs/apk/debug/falsa-debug.apk salida/falsa-debug.apk
           gradle :falsa:assembleDebug -Ppaquete=com.otra.app && cp falsa/build/outputs/apk/debug/falsa-debug.apk salida/otra-debug.apk
+      - name: La firma de la app publicada
+        run: |
+          cp ../../portada/app/percha-cobros.apk salida/publicada-debug.apk
+          "$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)/apksigner" verify --verbose --print-certs salida/publicada-debug.apk | tee salida/firma.txt
+          grep -q a3dac6139d5105532e8c3586da7a34def01cdbc806d81e0612eeb470019ecb27 salida/firma.txt
       - name: Permitir la aceleración del emulador
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -42,7 +47,7 @@ jobs:
           profile: pixel_6
           disable-animations: true
           working-directory: apps/cobros
-          script: adb install -g salida/app-debug.apk && adb install -g salida/falsa-debug.apk && adb install -g salida/otra-debug.apk && node prueba/recorrido.mjs
+          script: adb install salida/publicada-debug.apk && adb uninstall pe.percha.cobros && adb install -g salida/app-debug.apk && adb install -g salida/falsa-debug.apk && adb install -g salida/otra-debug.apk && node prueba/recorrido.mjs
       - name: Dejar el resultado
         if: always()
         run: |
