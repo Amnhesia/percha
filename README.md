@@ -36,6 +36,10 @@ Gestión, facturación electrónica SUNAT y página web para tiendas de ropa. So
 - **Guías de remisión** electrónicas para llevar una venta al cliente o mover prendas entre locales, con auto, camioneta o empresa de transporte.
 - **Registro de cambios.** Quién cambió un precio, ajustó stock, anuló una venta o dio permisos. Se guarda un año y no se puede editar.
 
+### Percha Cobros en un celular
+
+Se descarga de `/app/` y no está en Google Play. Play Protect bloquea las apps que leen avisos y no vienen de ahí, así que se pausa solo para instalarla. La página lo explica paso a paso. Se vincula escaneando el QR de *Ventas → Yape y Plin → Vincular celular*, o escribiendo el código.
+
 ### Publicar una versión nueva de Percha Cobros
 
 1. Sube `versionCode` en `apps/cobros/app/build.gradle.kts` y manda los cambios: GitHub la prueba en un celular virtual y deja el APK sin firmar en la rama `salida-cobros`.

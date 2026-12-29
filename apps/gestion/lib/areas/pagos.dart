@@ -5,10 +5,12 @@ import 'dart:async';
 
 import 'package:comun/comun.dart';
 import 'package:comun/descarga.dart' show sonar;
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
 import 'package:material_ui/material_ui.dart';
 
 import '../config.dart';
 import '../piezas/comunes.dart';
+import '../piezas/qr.dart';
 import '../sesion.dart';
 import '../tema.dart';
 
@@ -112,14 +114,15 @@ class _CodigoState extends State<_Codigo> {
 
   @override
   Widget build(BuildContext context) {
-    final k = '${widget.r['codigo']}', app = Config.tiendaWeb.replaceFirst(RegExp(r'tienda/$'), 'app/');
-    Widget paso(String n, Widget w) => Padding(padding: const EdgeInsets.only(top: 14), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Container(width: 28, height: 28, alignment: Alignment.center, decoration: BoxDecoration(color: Tinte.alertaSuave, borderRadius: BorderRadius.circular(8)), child: Text(n, style: const TextStyle(fontWeight: FontWeight.w700))), const SizedBox(width: 12), Expanded(child: w)]));
+    // El código va después del #: esa parte de la dirección no se manda a ningún servidor.
+    final s = Alcance.leer(context), k = '${widget.r['codigo']}', enlace = '${Config.tiendaWeb.replaceFirst(RegExp(r'tienda/$'), 'app/')}#$k', codigo = '${k.substring(0, 4)} ${k.substring(4)}';
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      paso('1', Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('En el celular Android de la tienda, abre este enlace e instala Percha Cobros:'), const SizedBox(height: 4), SelectableText(app, style: const TextStyle(fontWeight: FontWeight.w600, color: Tinte.cochinilla))])),
-      paso('2', const Text('Ábrela y escribe este código. Vale 15 minutos y una sola vez.')), const SizedBox(height: 14),
-      Semantics(label: 'Código ${k.split('').join(' ')}', excludeSemantics: true, child: Container(padding: const EdgeInsets.symmetric(vertical: 18), alignment: Alignment.center, decoration: BoxDecoration(color: Tinte.fondo, borderRadius: BorderRadius.circular(10)), child: SelectableText('${k.substring(0, 4)} ${k.substring(4)}', style: titular(34).copyWith(letterSpacing: 3)))),
-      paso('3', const Text('Dale el permiso para ver notificaciones cuando lo pida.')), const SizedBox(height: 18),
-      const Row(mainAxisAlignment: MainAxisAlignment.center, children: [Esperando(), SizedBox(width: 10), Flexible(child: Text('Esperando al celular', style: TextStyle(color: Tinte.tenue)))]),
+      const Text('En el celular de la tienda, abre Percha Cobros y toca «Escanear el código QR».', style: TextStyle(fontSize: 16.5)), const SizedBox(height: 16),
+      Center(child: CodigoQr(enlace, nombre: 'Código QR para vincular el celular')), const SizedBox(height: 14),
+      const Text('¿Todavía no tiene la app? Escanéalo con la cámara del celular y te lleva a instalarla.', textAlign: TextAlign.center, style: TextStyle(color: Tinte.tenue)), const Divider(height: 34),
+      Row(children: [const Expanded(child: Text('O escribe este código en la app')), const SizedBox(width: 12), Semantics(label: 'Código ${k.split('').join(' ')}', excludeSemantics: true, child: SelectableText(codigo, style: titular(24)))]),
+      if (defaultTargetPlatform == TargetPlatform.android) ...[const SizedBox(height: 14), OutlinedButton.icon(onPressed: () => s.abrir(Uri.parse(enlace)), icon: const Icon(Icons.phone_android), label: const Text('Vincular este mismo celular'))],
+      const SizedBox(height: 20), const Row(mainAxisAlignment: MainAxisAlignment.center, children: [Esperando(), SizedBox(width: 10), Flexible(child: Text('Esperando al celular. Vale 15 minutos y una sola vez.', style: TextStyle(color: Tinte.tenue)))]),
     ]);
   }
 }

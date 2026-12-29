@@ -10,26 +10,48 @@
   h1 { font-size: clamp(30px, 8vw, 44px); line-height: 1.08; margin: 0 0 10px; font-weight: 750; font-stretch: 112% } header p { margin: 0; font-size: 18px; opacity: .92; max-width: 34em }
   h2 { font-size: 22px; margin: 34px 0 6px } ol { padding: 0; margin: 0; list-style: none; counter-reset: n } li { counter-increment: n; position: relative; padding: 12px 0 12px 46px; border-bottom: 1px solid #dde4e0 }
   li::before { content: counter(n); position: absolute; left: 0; top: 12px; width: 30px; height: 30px; line-height: 30px; text-align: center; border-radius: 8px; background: #f9e3ae; font-weight: 700 }
+  [hidden] { display: none } #vincular h2 { margin-top: 0 }
   .boton { display: block; margin: 0 0 8px; padding: 17px; text-align: center; background: #a3154c; color: #fff; text-decoration: none; border-radius: 9px; font-weight: 700; font-size: 19px } .boton:focus-visible { outline: 3px solid #f2b632; outline-offset: 3px }
+  .segundo { background: transparent; color: #a3154c; border: 2px solid #a3154c; margin-top: 26px }
   .nota { background: #fff7e2; border: 1px solid #f2b632; border-radius: 10px; padding: 14px 16px } small { color: #5c6b65; font-size: 15px }
 </style>
 </head>
 <body>
 <header><div><h1>Percha Cobros</h1><p>Instálala en el celular donde te llegan los avisos de Yape o Plin. Cuando un cliente pague, su pedido se aprueba solo.</p></div></header>
 <main>
-  <a class="boton" href="percha-cobros.apk" download>Descargar para Android</a>
-  <small>Android 8 o más nuevo. No funciona en iPhone: Apple no deja que una app vea los avisos de otra.</small>
+  <section id="vincular" hidden>
+    <h2>Vincular este celular</h2>
+    <p>Tu código es <b id="codigo"></b>. Vale 15 minutos.</p>
+    <a class="boton" id="abrir">Abrir Percha Cobros</a>
+    <small>¿No se abre? Entonces falta instalarla, o es una versión anterior. Descárgala aquí abajo y vuelve a escanear el QR.</small>
+  </section>
+  <a class="boton" id="descargar" href="percha-cobros.apk" download>Descargar para Android</a>
+  <small>Versión 1.1, para Android 8 o más nuevo. No funciona en iPhone: Apple no deja que una app vea los avisos de otra.</small>
   <h2>Cómo instalarla</h2>
   <ol>
+    <li><b>Pausa Play Protect.</b> Abre Play Store, toca tu foto, <b>Play Protect</b> y el engranaje. Apaga <b>Analizar apps con Play Protect</b>; si te ofrece <b>Pausar</b>, elige eso.</li>
     <li>Abre el archivo descargado. Si Android lo pide, permite instalar desde tu navegador.</li>
-    <li>En Percha, entra a <b>Ventas, Yape y Plin</b>, toca <b>Vincular celular</b> y escribe el código en la app.</li>
+    <li><b>Vuelve a encender Play Protect</b> en el mismo lugar.</li>
+    <li>En Percha, entra a <b>Ventas, Yape y Plin</b> y toca <b>Vincular celular</b>. En la app, toca <b>Escanear el código QR</b>.</li>
     <li>Toca <b>Dar permiso</b> y enciende Percha Cobros en la lista.</li>
     <li>Pide que te yapeen S/ 1. Debe aparecer en la app en segundos.</li>
   </ol>
-  <h2>Si Android la bloquea</h2>
-  <p class="nota">Android desconfía de las apps que leen avisos y no vienen de Google Play. Si dice <b>Configuración restringida</b>, abre los datos de la app, toca los tres puntos y elige <b>Permitir configuración restringida</b>. Si <b>Play Protect</b> no deja instalarla, avísale a quien te dio Percha: no desactives la protección del celular por tu cuenta.</p>
+  <h2>Por qué hay que pausar Play Protect</h2>
+  <p class="nota">Google bloquea las apps que leen avisos y no vienen de Play Store, porque los estafadores usan ese mismo permiso. Google recomienda tenerlo siempre encendido: páusalo solo para instalar esta app, y enciéndelo apenas termines. Nunca lo hagas porque te lo pide alguien por teléfono o por mensaje.</p>
+  <h2>Si algo no te deja seguir</h2>
+  <p><b>Dice «Configuración restringida».</b> Intenta dar el permiso una vez. Después abre los datos de la app, toca los tres puntos de arriba y elige <b>Permitir configuración restringida</b>.</p>
+  <p><b>Deja de escuchar.</b> En Xiaomi, Redmi, POCO, Oppo, Vivo, Huawei y Honor hay que encender el <b>Inicio automático</b>. La app te lleva a esa pantalla.</p>
   <h2>Qué ve y qué no</h2>
-  <p>Solo mira los avisos de Yape, BBVA, Interbank, Scotiabank y BanBif. De cada pago recibido manda a tu tienda el monto, el nombre y el código de seguridad. No lee mensajes, no guarda claves y no puede mover tu dinero.</p>
+  <p>Solo mira los avisos de Yape, BBVA, Interbank, Scotiabank y BanBif. De cada pago recibido manda a tu tienda el monto, el nombre y el código de seguridad. No lee mensajes, no guarda claves y no puede mover tu dinero. La cámara solo se usa para leer el QR.</p>
 </main>
+<script>
+  // El QR de la gestión trae el código después del #, que no se manda a ningún servidor.
+  function vincular() {
+    const c = /^#([A-Z0-9]{8})$/i.exec(location.hash)?.[1].toUpperCase(), v = document.getElementById('vincular'), d = document.getElementById('descargar'); v.hidden = !c; d.classList.toggle('segundo', !!c); if (!c) return;
+    document.getElementById('codigo').textContent = c.slice(0, 4) + ' ' + c.slice(4);
+    document.getElementById('abrir').href = 'intent://vincular?c=' + c + '#Intent;scheme=perchacobros;package=pe.percha.cobros;end';
+  }
+  vincular(); addEventListener('hashchange', vincular);
+</script>
 </body>
 </html>

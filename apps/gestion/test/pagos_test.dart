@@ -1,5 +1,6 @@
 import 'package:comun/comun.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gestion/piezas/qr.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -66,7 +67,7 @@ void main() {
       expect(t.takeException(), isNull);
     });
 
-    testWidgets('vincular un celular: da el código y espera ($ancho)', (t) async {
+    testWidgets('vincular un celular: muestra el QR y el código, y espera ($ancho)', (t) async {
       final f = ServidorFalso()..respuestas['vincular_telefono'] = {'id': 'f1', 'codigo': 'ABCD2345'};
       await abrir(t, '/ventas/pagos', servidor: f, tamano: Size(ancho, 900));
       await t.tap(find.text('Vincular celular'));
@@ -74,7 +75,8 @@ void main() {
       await t.tap(find.text('Continuar'));
       await asentar(t);
       expect(find.text('ABCD 2345'), findsOneWidget);
-      expect(find.textContaining('/app/'), findsOneWidget);
+      expect(t.widget<CodigoQr>(find.byType(CodigoQr)).datos, endsWith('/app/#ABCD2345'));
+      expect(find.text('Vincular este mismo celular'), findsOneWidget, reason: 'la prueba corre como Android');
       f.tablas['telefonos_pago']!.add(telefono(0));
       await t.pump(const Duration(seconds: 3));
       await asentar(t);
