@@ -28,7 +28,7 @@ try {
   // El emulador recién encendido va lento: que sus propios avisos de "no responde" no tapen la app.
   sh('settings put global hide_error_dialogs 1'); sh('am force-stop com.android.launcher3 || true'); await espera(8000);
   sh(`am start -W -n ${APP}/.Principal`); await busca(/Vincula este celular/, 40); foto('1-vincular');
-  await toca(/Código para vincular|Código de 8/); sh('input text ZZZZ9999'); await toca(/^Vincular$/); await busca(/no existe o ya venció/); ok('un código malo se explica', true);
+  await toca(/Código para vincular|^Tu código$/); sh('input text ZZZZ9999'); await toca(/^Vincular$/); await busca(/no existe o ya venció/); ok('un código malo se explica', true);
   await toca(/Código para vincular|ZZZZ9999/); sh('input keyevent KEYCODE_MOVE_END'); for (let i = 0; i < 9; i++) sh('input keyevent KEYCODE_DEL'); sh('input text abcd2345'); await toca(/^Vincular$/); await busca(/Falta un permiso/); foto('2-permiso'); ok('se vincula y pide el permiso', pedidos.some((p) => p.perfil === 'percha'));
   sh(`cmd notification allow_listener ${APP}/${APP}.EscuchaPagos`); await espera(2500); sh(`am start -W -n ${APP}/.Principal`); await busca(/Escuchando pagos/); ok('con el permiso, escucha', true);
 

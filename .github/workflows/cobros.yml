@@ -26,8 +26,8 @@ jobs:
         run: gradle :app:assembleRelease :app:bundleRelease
       - name: Lo que usa el emulador
         run: |
-          gradle :app:assembleDebug :falsa:assembleDebug -Pservidor=http://10.0.2.2:8099
-          mkdir -p salida && cp app/build/outputs/apk/debug/app-debug.apk falsa/build/outputs/apk/debug/falsa-debug.apk salida/
+          gradle :app:assemblePrueba :falsa:assembleDebug -Pservidor=http://10.0.2.2:8099
+          mkdir -p salida && cp app/build/outputs/apk/prueba/app-prueba.apk salida/app-debug.apk && cp falsa/build/outputs/apk/debug/falsa-debug.apk salida/falsa-debug.apk
           gradle :falsa:assembleDebug -Ppaquete=com.otra.app && cp falsa/build/outputs/apk/debug/falsa-debug.apk salida/otra-debug.apk
       - name: Permitir la aceleración del emulador
         run: |

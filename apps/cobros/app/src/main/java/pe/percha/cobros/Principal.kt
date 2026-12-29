@@ -71,7 +71,7 @@ class Principal : Activity() {
         paso("1", "En Percha, entra a Ventas, Yape y Plin, y toca Vincular celular.")
         paso("2", "Escribe aquí el código que aparece.")
         val campo = EditText(this).apply {
-            hint = "Código de 8 letras"; textSize = 24f; letterSpacing = .12f; gravity = Gravity.CENTER; setText(escrito); inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            hint = "Tu código"; textSize = 24f; letterSpacing = .12f; gravity = Gravity.CENTER; setText(escrito); inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             filters = arrayOf(InputFilter.LengthFilter(9), InputFilter.AllCaps()); contentDescription = "Código para vincular"; background = caja(Color.WHITE, 0xFFB9C4BF.toInt()); setPadding(dp(12), dp(14), dp(12), dp(14)) }
         poner(campo, arriba = 10)
         val aviso = texto("", COCHINILLA).apply { visibility = View.GONE }
@@ -112,7 +112,7 @@ class Principal : Activity() {
         l.forEach { f ->
             val v = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = caja(Color.WHITE, 0xFFDDE4E0.toInt()); setPadding(dp(14), dp(11), dp(14), dp(11)) }
             fun linea(t: String, s: Float, c: Int, fuerte: Boolean = false) = v.addView(TextView(this).apply { text = t; textSize = s; setTextColor(c); if (fuerte) typeface = Typeface.DEFAULT_BOLD })
-            linea("S/ ${f.pago.monto}", 18f, TINTA, true)
+            linea("S/ %,.2f".format(Locale.US, f.pago.monto.toDouble()), 18f, TINTA, true)
             linea("${f.pago.nombre.ifEmpty { "Sin nombre" }}, ${if (f.pago.app == "yape") "Yape" else "Plin"}, ${hora(f.fecha)}", 14.5f, TENUE)
             linea(when (f.estado) { "asignado" -> f.detalle.ifEmpty { "Confirmado" } + if (f.detalle.startsWith("Pedido")) " confirmado" else ""; "pendiente" -> "Por enviar a la tienda"; else -> f.detalle.ifEmpty { "Recibido" } }, 14.5f, if (f.estado == "asignado") 0xFF1B6B47.toInt() else 0xFF8A5A00.toInt(), true)
             poner(v, arriba = 8)
@@ -134,6 +134,7 @@ class Principal : Activity() {
     private fun subtitulo(t: String) = poner(TextView(this).apply { text = t; textSize = 19f; setTextColor(TINTA); typeface = Typeface.DEFAULT_BOLD }, 24)
     private fun texto(t: String, c: Int = TENUE, s: Float = 16f) = TextView(this).apply { text = t; textSize = s; setTextColor(c); setLineSpacing(0f, 1.15f) }.also { poner(it, 10) }
     private fun paso(n: String, t: String) = poner(LinearLayout(this).apply {
+        isBaselineAligned = false; gravity = Gravity.CENTER_VERTICAL      // alineado por renglón, el texto de dos líneas salía cortado
         addView(TextView(context).apply { text = n; textSize = 17f; gravity = Gravity.CENTER; setTextColor(CHILCA); typeface = Typeface.DEFAULT_BOLD; background = caja(0xFFF9E3AE.toInt(), 0xFFF2B632.toInt()) }, LinearLayout.LayoutParams(dp(32), dp(32)).apply { marginEnd = dp(12) })
         addView(TextView(context).apply { text = t; textSize = 16f; setTextColor(TINTA) }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)) }, 14)
     private fun tarjeta(t: String, d: String) = poner(LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = caja(0xFFFFF7E2.toInt(), 0xFFF2B632.toInt()); setPadding(dp(14), dp(12), dp(14), dp(12))

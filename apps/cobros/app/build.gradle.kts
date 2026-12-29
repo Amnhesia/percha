@@ -19,7 +19,11 @@ android {
         buildConfigField("String", "LLAVE_PUBLICA", "\"${publico["SUPABASE_ANON_KEY"]}\"")
     }
     buildFeatures { buildConfig = true }
-    buildTypes { release { isMinifyEnabled = true; proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt")) } }
+    buildTypes {
+        release { isMinifyEnabled = true; proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt")) }
+        // Igual que la que se instala de verdad, pero puede hablar con el servidor de mentira del emulador.
+        create("prueba") { initWith(getByName("release")); signingConfig = signingConfigs.getByName("debug") }
+    }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
     lint { warningsAsErrors = false; abortOnError = true }
