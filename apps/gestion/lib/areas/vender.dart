@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../piezas/cliente.dart';
 import '../piezas/comunes.dart';
+import 'pendientes.dart' show mostrarProvisional;
 import '../piezas/emision.dart';
 import '../piezas/matriz.dart';
 import '../servidor.dart';
@@ -190,11 +191,15 @@ class _CuentaState extends State<_Cuenta> {
     }
     if (tipo == '01' && '${c['tipo_doc']}' != '6') return avisar(context, 'La factura necesita el RUC del cliente.', mal: true);
     if (tipo == '03' && total > 700 && '${c['tipo_doc']}' == '0') return avisar(context, 'Una boleta de más de S/ 700 necesita el DNI del cliente.', mal: true);
-    final r = await cobrar(context, total: total, si: 'Cobrar y emitir', credito: s.vendeAlCredito && '${c['tipo_doc']}' != '0', alCobrar: (pagos) async => Mapa.from(await s.s.rpc('vender', {'p_tienda': s.id, 'p_datos': {'tipo': tipo, 'clave': v.clave, 'promo': v.descuentoPromo, 'local_id': s.localId, 'cliente': c}, 'p_items': v.items, 'p_pagos': pagos}) as Map));
+    final r = await cobrar(context, total: total, si: 'Cobrar y emitir', credito: s.vendeAlCredito && '${c['tipo_doc']}' != '0', alCobrar: (pagos) => s.vender({'tipo': tipo, 'clave': v.clave, 'promo': v.descuentoPromo, 'local_id': s.localId, 'cliente': c}, v.items, pagos, total: total));
     if (r == null || !mounted) return;
     s.venta = Venta();
     final donde = widget.alTerminar == null ? context : Navigator.of(context, rootNavigator: true).context;
     widget.alTerminar?.call();
+    if (r.$1['provisional'] == true) {
+      if (donde.mounted) await mostrarProvisional(donde, r.$1, vuelto: r.$2);
+      return;
+    }
     s.refrescarPrendas().ignore();
     s.refrescarCaja().ignore();
     if (!donde.mounted) return;
@@ -339,7 +344,7 @@ class _CobroState extends State<_Cobro> {
 
   @override
   Widget build(BuildContext context) {
-    final s = Alcance.de(context), sinCaja = s.caja == null && efectivo > 0;
+    final s = Alcance.de(context), sinCaja = s.caja == null && efectivo > 0 && !s.sinConexion;
     return CallbackShortcuts(bindings: {const SingleActivator(LogicalKeyboardKey.enter): () { if (falta == 0 && !sinCaja) _cobrar(); }}, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       for (final (i, p) in pagos.indexed) ...[
         if (i > 0) const Divider(height: 26),
@@ -361,6 +366,7 @@ class _CobroState extends State<_Cobro> {
       Align(alignment: Alignment.centerLeft, child: TextButton.icon(onPressed: () => setState(() { final f = falta > 0 ? falta : 0.0; if (pagos.length == 1 && f == 0) pagos.first.monto.text = ''; pagos.add(_Pago(pagos.any((p) => p.medio == 'yape') ? 'efectivo' : 'yape', f)); }), icon: const Icon(Icons.add, size: 19), label: const Text('Pagar con otro medio más'))),
       const Divider(height: 22),
       if (falta != 0) Renglon(falta > 0 ? 'Falta' : 'Sobra', soles(falta.abs()), fuerte: true, color: Tinte.mal) else Renglon('Vuelto', soles(vuelto), fuerte: true),
+      if (s.sinConexion && s.caja == null && efectivo > 0) const Padding(padding: EdgeInsets.only(top: 12), child: Aviso('Tu caja está cerrada. Cobra igual: la venta se envía cuando vuelva el internet y abras tu caja.')),
       if (sinCaja) Padding(padding: const EdgeInsets.only(top: 12), child: Aviso('Para cobrar en efectivo abre tu caja.', accion: TextButton(onPressed: () => abrirCaja(context), child: const Text('Abrir caja')))),
       if (error != null) Padding(padding: const EdgeInsets.only(top: 12), child: Semantics(liveRegion: true, child: Aviso(error!, clase: 'mal', accion: pista == 'caja' && !sinCaja ? TextButton(onPressed: () => abrirCaja(context), child: const Text('Abrir caja')) : null))),
       const SizedBox(height: 16),

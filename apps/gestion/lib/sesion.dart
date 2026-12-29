@@ -2,6 +2,7 @@
 library;
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:comun/comun.dart';
 import 'package:comun/descarga.dart';
@@ -85,17 +86,123 @@ class Sesion extends ChangeNotifier {
   bool get enLinea => marcha['en_linea'] == true;
   bool get cambiosSinPublicar => marcha['cambios_sin_publicar'] == true;
 
+  /// Al abrir sin internet se usa la copia guardada en este equipo. La sesión solo se cierra si el servidor dice que ya no vale.
   Future<void> iniciar() async {
-    if (s.usuario != null) {
-      try {
-        await _cargarCuenta();
-      } on ErrorServidor {
-        await s.salir().catchError((_) {});
-        _usuario = null;
-      }
+    errorInicio = null;
+    final copia = await _leerCopia();
+    try {
+      if (s.usuario != null) await _cargarCuenta();
+    } on ErrorServidor catch (e) {
+      if (!e.sinRed) { await s.salir().catchError((_) {}); _usuario = null; }
+      else if (copia != null && copia['usuario'] == s.usuario) { await _usarCopia(copia); }
+      else { errorInicio = e.mensaje; notifyListeners(); return; }
     }
     lista = true;
+    _dejarRed ??= alCambiarRed((hay) { if (hay) { volver().ignore(); } else if (tienda != null) { seCorto(); } });
     notifyListeners();
+  }
+  String? errorInicio;
+
+  // ---------- Sin internet ----------
+  bool sinConexion = false;
+
+  /// Ventas hechas sin internet que esperan en este equipo. Cada una lleva su clave: si se manda dos veces, es la misma.
+  List<Mapa> porEnviar = [];
+  int get conProblema => porEnviar.where((v) => v['error'] != null).length;
+  void Function()? _dejarRed;
+  Timer? _reintento;
+  bool _enviando = false;
+  Mapa _crudo = {};
+  String get _claveCola => 'ventas_$id';
+
+  Future<Mapa?> _leerCopia() async {
+    try { final t = await leerLocal('copia'); return t == null ? null : Mapa.from(jsonDecode(t) as Map); } catch (_) { return null; }
+  }
+
+  /// Lo necesario para vender. Se borra al cerrar sesión.
+  Future<void> _guardarCopia() async {
+    if (tienda == null || sinConexion || plataforma) return;
+    try {
+      await guardarLocal('copia', jsonEncode({'usuario': _usuario, 'rol': rol, 'nombre': nombre, 'tiendas': tiendas, 'tienda': tienda, 'local_fijo': localFijo, 'local': _local, 'locales': locales, 'web': web, 'marcha': marcha, 'caja': caja, 'crudo': _crudo, 'fecha': DateTime.now().toIso8601String()}));
+    } catch (_) {/* sin espacio en el equipo: se sigue con internet */}
+  }
+
+  Future<void> _usarCopia(Mapa k) async {
+    _usuario = k['usuario'] as String;
+    rol = '${k['rol']}'; nombre = '${k['nombre']}'; tiendas = listaDe(k['tiendas']); tienda = Mapa.from(k['tienda'] as Map); localFijo = k['local_fijo'] as String?; _local = k['local'] as String?;
+    locales = listaDe(k['locales']); web = Mapa.from(k['web'] as Map); marcha = Mapa.from(k['marcha'] as Map); caja = k['caja'] == null ? null : Mapa.from(k['caja'] as Map); _crudo = Mapa.from(k['crudo'] as Map);
+    await _leerCola();
+    _armarPrendas();
+    seCorto();
+  }
+
+  Future<void> _leerCola() async { try { porEnviar = listaDe(jsonDecode(await leerLocal(_claveCola) ?? '[]')); } catch (_) { porEnviar = []; } if (porEnviar.isNotEmpty) _programar(); }
+  Future<void> _guardarCola() => guardarLocal(_claveCola, jsonEncode(porEnviar));
+  void _programar() => _reintento ??= Timer.periodic(const Duration(seconds: 20), (_) => volver().ignore());
+
+  /// El servidor dejó de contestar: desde aquí se vende con lo guardado.
+  void seCorto() { sinConexion = true; _programar(); notifyListeners(); }
+
+  /// Vende. Si el servidor no contesta, la venta se guarda en este equipo y se manda sola después.
+  Future<Mapa> vender(Mapa datos, List<Mapa> items, List<Mapa> pagos, {required double total}) async {
+    if (!sinConexion) {
+      try { return Mapa.from(await s.rpc('vender', {'p_tienda': id, 'p_datos': datos, 'p_items': items, 'p_pagos': pagos}) as Map); }
+      on ErrorServidor catch (e) { if (!e.sinRed) rethrow; seCorto(); }
+    }
+    if (plataforma) throw ErrorServidor.sinRed();
+    if (pagos.any((p) => const ['vale', 'credito'].contains(p['medio']))) throw ErrorServidor('Sin internet no se puede cobrar con vale ni al crédito.');
+    final v = <String, dynamic>{'datos': {...datos, 'sin_conexion': true, 'fecha': DateTime.now().toUtc().toIso8601String()}, 'items': items, 'pagos': pagos, 'total': total, 'detalle': [for (final l in venta.lineas) '${l.cantidad} × ${l.prenda.nombre}, talla ${l.variante.talla} ${l.variante.color.toLowerCase()}'], 'provisional': true};
+    porEnviar = [...porEnviar, v];
+    await _guardarCola();
+    _armarPrendas();
+    notifyListeners();
+    return v;
+  }
+
+  /// Prueba si ya hay internet, manda lo pendiente en orden y se pone al día. Lo que el servidor no acepta queda con su motivo.
+  Future<void> volver() async {
+    if (_enviando || tienda == null || (!sinConexion && porEnviar.isEmpty)) return;
+    _enviando = true;
+    try {
+      if (s.usuario == null) { _vaciar(); return; }          // se cerró la sesión: lo guardado se manda al entrar otra vez en este equipo
+      var mandadas = 0;
+      if (porEnviar.isEmpty) await s.leer('tiendas', campos: 'id', iguales: {'id': id});
+      for (final v in [...porEnviar]) {
+        try {
+          await s.rpc('vender', {'p_tienda': id, 'p_datos': v['datos'], 'p_items': v['items'], 'p_pagos': v['pagos']});
+          porEnviar = [for (final x in porEnviar) if (!identical(x, v)) x];
+          mandadas++;
+        } on ErrorServidor catch (e) {
+          if (e.sinRed) rethrow;
+          v..['error'] = e.mensaje..['pista'] = e.pista;
+        }
+        await _guardarCola();
+      }
+      final volvio = sinConexion;
+      sinConexion = false;
+      if (porEnviar.isEmpty) { _reintento?.cancel(); _reintento = null; }
+      if (volvio || mandadas > 0) await Future.wait([refrescarPrendas(avisar: false), refrescarCaja(avisar: false), contarPedidos(avisar: false)]);
+    } on ErrorServidor catch (e) {
+      if (e.sinRed) sinConexion = true;
+    } finally { _enviando = false; notifyListeners(); }
+  }
+
+  Future<void> quitarPendiente(Mapa v) async {
+    porEnviar = [for (final x in porEnviar) if (!identical(x, v)) x];
+    await _guardarCola();
+    _armarPrendas();
+    notifyListeners();
+  }
+
+  /// Arma las prendas con lo último que dijo el servidor, menos lo vendido aquí que él todavía no sabe.
+  void _armarPrendas() {
+    final sale = <String, int>{};
+    for (final v in porEnviar) { for (final i in listaDe(v['items'])) { if (i['variante_id'] != null && (v['datos'] as Map)['local_id'] == localId) sale['${i['variante_id']}'] = (sale['${i['variante_id']}'] ?? 0) + entero(i['cantidad']); } }
+    Mapa ajustada(Mapa v) => !sale.containsKey(v['id']) ? v : {...v, 'stock': entero(v['stock']) - sale[v['id']]!, 'existencias': [for (final e in listaDe(v['existencias'])) e['local_id'] == localId ? {...e, 'stock': entero(e['stock']) - sale[v['id']]!} : e]};
+    promociones = listaDe(_crudo['promociones']);
+    guias = listaDe(_crudo['guias']);
+    categorias = [for (final c in listaDe(_crudo['categorias'])) Categoria.de(c)];
+    prendas = [for (final p in listaDe(_crudo['prendas'])) Prenda.de(sale.isEmpty ? p : {...p, 'variantes': [for (final v in listaDe(p['variantes'])) ajustada(v)]}, local: localId)];
   }
 
   Future<void> entrar(String correo, String clave) async {
@@ -119,7 +226,9 @@ class Sesion extends ChangeNotifier {
   }
 
   Future<void> salir() async {
+    if (porEnviar.isNotEmpty) throw ErrorServidor('Tienes ${porEnviar.length} ${porEnviar.length == 1 ? 'venta' : 'ventas'} por enviar en este equipo. Conéctate a internet antes de salir.');
     await s.salir();
+    await borrarLocal('copia').catchError((_) {});
     _vaciar();
   }
 
@@ -143,6 +252,11 @@ class Sesion extends ChangeNotifier {
     pedidosNuevos = 0;
     venta = Venta();
     locales = [];
+    porEnviar = [];
+    sinConexion = false;
+    _crudo = {};
+    _reintento?.cancel();
+    _reintento = null;
     promociones = [];
     guias = [];
     _local = localFijo = null;
@@ -161,6 +275,9 @@ class Sesion extends ChangeNotifier {
     tienda = filas.first;
     localFijo = m?['local_id'] as String?;
     _local = localFijo ?? (await SharedPreferences.getInstance()).getString('local_$t');
+    sinConexion = false;
+    _crudo = {};
+    await _leerCola();
     await Future.wait([refrescarLocales(avisar: false), refrescarCaja(avisar: false)]);
     await Future.wait([refrescarWeb(avisar: false), refrescarPrendas(avisar: false), contarPedidos(avisar: false)]);
     _dejarPedidos = s.escucharPedidos(t, (nuevo) {
@@ -196,16 +313,16 @@ class Sesion extends ChangeNotifier {
       s.leer('prendas', campos: '*,variantes(*,existencias(local_id,stock,reservado)),prenda_fotos(*)', iguales: {'tienda_id': id, 'activa': true}, orden: 'created_at', desc: true),
       s.leer('promociones', iguales: {'tienda_id': id}, orden: 'created_at'), s.leer('guias_medidas', iguales: {'tienda_id': id}, orden: 'created_at'),
     ]);
-    promociones = r[2];
-    guias = r[3];
-    categorias = [for (final c in r[0]) Categoria.de(c)];
-    prendas = [for (final p in r[1]) Prenda.de(p, local: localId)];
+    _crudo = {'categorias': r[0], 'prendas': r[1], 'promociones': r[2], 'guias': r[3]};
+    _armarPrendas();
+    _guardarCopia().ignore();
     if (avisar) await refrescarMarcha();
   }
 
   Future<void> refrescarCaja({bool avisar = true}) async {
     final r = await s.leer('cajas', iguales: {'tienda_id': id, 'user_id': s.usuario, 'cerrada_at': null});
     caja = r.firstOrNull;
+    if (_crudo.isNotEmpty) _guardarCopia().ignore();
     if (avisar) notifyListeners();
   }
 
@@ -258,6 +375,8 @@ class Sesion extends ChangeNotifier {
   void dispose() {
     _escucha?.cancel();
     _dejarPedidos?.call();
+    _reintento?.cancel();
+    _dejarRed?.call();
     super.dispose();
   }
 }

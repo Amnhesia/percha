@@ -31,8 +31,19 @@ import 'areas/web_ajustes.dart';
 import 'areas/web_reclamos.dart';
 import 'marco.dart';
 import 'sesion.dart';
+import 'tema.dart';
 
 const _soloAdmin = ['/web', '/ajustes', '/ventas/reportes', '/ventas/gastos', '/ventas/pagos', '/prendas/nueva', '/prendas/ingreso', '/prendas/traslados', '/prendas/promociones', '/prendas/medidas'];
+
+/// Mientras abre. Si es la primera vez en este equipo y no hay internet, lo dice y deja reintentar.
+class _Cargando extends StatelessWidget {
+  const _Cargando(this.s);
+  final Sesion s;
+  @override
+  Widget build(BuildContext context) => Scaffold(body: Center(child: ListenableBuilder(listenable: s, builder: (_, _) => s.errorInicio == null ? const CircularProgressIndicator() : Padding(padding: const EdgeInsets.all(28), child: Column(mainAxisSize: MainAxisSize.min, children: [
+    const Icon(Icons.cloud_off_outlined, size: 46, color: Tinte.tenue), const SizedBox(height: 14), Text(s.errorInicio!, textAlign: TextAlign.center, style: const TextStyle(fontSize: 17)), const SizedBox(height: 18), FilledButton(onPressed: s.iniciar, child: const Text('Intentar de nuevo')),
+  ])))));
+}
 
 GoRouter crearRutas(Sesion s, {String? inicial}) {
   Page<void> p(GoRouterState st, Widget w) => NoTransitionPage(key: st.pageKey, child: w);
@@ -45,8 +56,8 @@ GoRouter crearRutas(Sesion s, {String? inicial}) {
       if (!s.lista) return donde == '/cargando' ? null : '/cargando?ir=${Uri.encodeComponent('${st.uri}')}';
       if (!s.dentro) return donde == '/entrar' ? null : '/entrar';
       final ir = st.uri.queryParameters['ir'];
-      final inicio = s.tienda != null ? '/hoy' : (s.plataforma ? '/plataforma' : '/elegir');
-      if (donde == '/cargando' && ir != null && !ir.startsWith('/cargando') && !ir.startsWith('/entrar') && ir != '/') return ir;
+      final inicio = s.tienda != null ? (s.sinConexion ? '/vender' : '/hoy') : (s.plataforma ? '/plataforma' : '/elegir');
+      if (donde == '/cargando' && ir != null && !ir.startsWith('/cargando') && !ir.startsWith('/entrar') && ir != '/' && !(s.sinConexion && ir == '/hoy')) return ir;
       if (donde == '/entrar' || donde == '/cargando' || donde == '/') return inicio;
       if (donde == '/plataforma') return s.plataforma ? null : inicio;
       if (donde == '/elegir') return null;
@@ -56,7 +67,7 @@ GoRouter crearRutas(Sesion s, {String? inicial}) {
     },
     routes: [
       GoRoute(path: '/', redirect: (_, _) => '/hoy'),
-      r('/cargando', (_) => const Scaffold(body: Center(child: CircularProgressIndicator()))),
+      r('/cargando', (_) => _Cargando(s)),
       r('/entrar', (_) => const PantallaEntrar()),
       r('/clave', (st) => PantallaClave(st.uri.queryParameters['t'] ?? '')),
       r('/elegir', (_) => const PantallaElegir()),

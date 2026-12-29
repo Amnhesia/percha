@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'areas/caja.dart' show abrirCaja;
+import 'areas/pendientes.dart';
 import 'piezas/comunes.dart';
 import 'sesion.dart';
 import 'tema.dart';
@@ -34,6 +35,7 @@ class Marco extends StatelessWidget {
     final todas = actual < 0 ? null : _secciones[areas[actual].$1];
     final secciones = [for (final x in todas ?? const <(String, String, bool)>[]) if ((!x.$3 || s.esAdmin) && (x.$1 != '/prendas/traslados' || s.variosLocales)) x];
     final avisos = <Widget>[
+      if (s.sinConexion || s.porEnviar.isNotEmpty) AvisoSinConexion(s),
       if (!s.activa) const Aviso('La tienda está suspendida: puedes consultar y descargar, pero no vender ni editar. Comunícate con quien te dio el servicio.', clase: 'mal'),
       if (s.plataforma && s.tiendas.every((t) => t['tienda_id'] != s.id)) Aviso('Estás ayudando en ${s.tienda!['nombre']} como plataforma.', clase: 'info', accion: TextButton(onPressed: () { s.cerrarTienda(); context.go('/plataforma'); }, child: const Text('Volver a las tiendas'))),
     ];
@@ -158,7 +160,7 @@ class _MenuCuenta extends StatelessWidget {
       switch (v) {
         case 'web': s.abrir(Uri.parse(s.enlaceWeb()));
         case 'clave': cambiarMiClave(context);
-        case 'salir': s.salir();
+        case 'salir': intentar(context, s.salir);
         default: context.go(v);
       }
     });

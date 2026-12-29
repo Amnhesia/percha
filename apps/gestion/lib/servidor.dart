@@ -8,8 +8,12 @@ import 'package:comun/comun.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class ErrorServidor implements Exception {
-  ErrorServidor(this.mensaje, [this.pista]);
+  ErrorServidor(this.mensaje, [this.pista]) : sinRed = false;
+  ErrorServidor.sinRed([this.mensaje = 'No hay conexión. Revisa tu internet e intenta de nuevo.']) : pista = null, sinRed = true;
   final String mensaje;
+
+  /// No se llegó al servidor, o no respondió: no se sabe si alcanzó a hacer lo que se pidió.
+  final bool sinRed;
 
   /// Qué falta resolver, si el servidor lo indicó: caja, stock, pago, cliente, descuento, gestion, web.
   final String? pista;
@@ -63,6 +67,8 @@ class ServidorSupabase implements Servidor {
       rethrow;
     } on PostgrestException catch (e) {
       throw ErrorServidor(_mensaje(e.message), e.hint);
+    } on AuthRetryableFetchException {
+      throw ErrorServidor.sinRed();
     } on AuthException catch (e) {
       throw ErrorServidor(switch (e.code) {
         'invalid_credentials' => 'El correo o la contraseña no coinciden.',
@@ -70,7 +76,7 @@ class ServidorSupabase implements Servidor {
         'same_password' => 'Escribe una contraseña distinta a la actual.',
         'over_request_rate_limit' => 'Demasiados intentos. Espera un minuto y vuelve a probar.',
         'user_banned' => 'Este acceso está desactivado.',
-        _ => e is AuthRetryableFetchException ? 'No hay conexión. Revisa tu internet e intenta de nuevo.' : 'No se pudo entrar: ${e.message}',
+        _ => 'No se pudo entrar: ${e.message}',
       });
     } on StorageException catch (e) {
       throw ErrorServidor(e.message.contains('size') ? 'La imagen pesa demasiado.' : 'No se pudo guardar la imagen: ${_mensaje(e.message)}');
@@ -78,10 +84,10 @@ class ServidorSupabase implements Servidor {
       final d = e.details;
       throw ErrorServidor(d is Map && d['error'] is String ? d['error'] as String : 'El servicio no respondió. Intenta de nuevo.');
     } on TimeoutException {
-      throw ErrorServidor('El servidor tardó demasiado. Intenta de nuevo.');
+      throw ErrorServidor.sinRed('El servidor tardó demasiado. Intenta de nuevo.');
     } catch (e) {
       final t = '$e';
-      throw ErrorServidor(t.contains('ClientException') || t.contains('Failed to fetch') || t.contains('SocketException') ? 'No hay conexión. Revisa tu internet e intenta de nuevo.' : t);
+      throw t.contains('ClientException') || t.contains('Failed to fetch') || t.contains('SocketException') || t.contains('XMLHttpRequest') ? ErrorServidor.sinRed() : ErrorServidor(t);
     }
   }
 

@@ -30,6 +30,10 @@ class ServidorFalso implements Servidor {
   /// Respuesta o error (ErrorServidor) preparados para una función.
   final respuestas = <String, Object?>{};
 
+  /// Como si se cortara el internet.
+  bool sinRed = false;
+  void _red() { if (sinRed) throw ErrorServidor.sinRed(); }
+
   late final tablas = <String, List<Mapa>>{
     'plataforma_admins': [if (plataforma) {'user_id': 'u1'}],
     'miembros': [{'rol': rol, 'nombre': 'Rosa', 'tienda_id': 't1', 'user_id': 'u1', 'activo': true, 'correo': 'rosa@tienda.test', 'tiendas': {'id': 't1', 'nombre': 'Retama', 'slug': 'retama', 'activa': true}}, {'rol': 'vendedor', 'nombre': 'Lucía Fernández de la Cruz', 'tienda_id': 't1', 'user_id': 'u2', 'activo': false, 'correo': 'lucia.fernandez.delacruz@tienda.test'}],
@@ -83,6 +87,7 @@ class ServidorFalso implements Servidor {
 
   @override
   Future<Object?> rpc(String funcion, [Mapa datos = const {}]) async {
+    _red();
     llamadas.add((funcion, datos));
     if (respuestas.containsKey(funcion)) { final r = respuestas[funcion]; if (r is ErrorServidor) throw r; return r; }
     return switch (funcion) {
@@ -101,7 +106,8 @@ class ServidorFalso implements Servidor {
     for (final f in tablas[tabla]!) if (iguales.entries.every((e) => !f.containsKey(e.key) && e.value != null || f[e.key] == e.value)) f,
   ];
   @override
-  Future<Mapa> insertar(String tabla, Mapa fila) async { llamadas.add(('insertar $tabla', fila)); final f = {'id': 'n${llamadas.length}', ...fila}; tablas[tabla]!.add(f); return f; }
+  Future<Mapa> insertar(String tabla, Mapa fila) async {
+    _red(); llamadas.add(('insertar $tabla', fila)); final f = {'id': 'n${llamadas.length}', ...fila}; tablas[tabla]!.add(f); return f; }
   @override
   Future<void> actualizar(String tabla, Mapa cambios, Map<String, Object> donde) async {
     llamadas.add(('actualizar $tabla', cambios));

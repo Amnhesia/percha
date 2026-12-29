@@ -5,6 +5,7 @@ import 'package:comun/comun.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../piezas/comunes.dart';
+import '../servidor.dart';
 import '../sesion.dart';
 import '../tema.dart';
 
@@ -13,8 +14,14 @@ Future<bool> abrirCaja(BuildContext c) async {
   if (!s.activa) { avisar(c, 'La tienda está suspendida.', mal: true); return false; }
   return await abrirPanel<bool>(c, titulo: s.variosLocales ? 'Abrir caja en ${s.local!['nombre']}' : 'Abrir caja', ancho: 400, cuerpo: (_) => Builder(builder: (c) {
     Future<void> abrir() async {
-      await s.s.rpc('abrir_caja', {'p_tienda': s.id, 'p_monto': leerMonto(monto.text) ?? 0, 'p_local': s.localId});
+      try { await s.s.rpc('abrir_caja', {'p_tienda': s.id, 'p_monto': leerMonto(monto.text) ?? 0, 'p_local': s.localId}); }
+      on ErrorServidor catch (e) {
+        if (!e.sinRed) rethrow;
+        s.seCorto();
+        throw ErrorServidor('Sin internet no se puede abrir la caja. Vende igual: ábrela cuando vuelva la conexión y las ventas se envían.');
+      }
       await s.refrescarCaja();
+      s.volver().ignore();          // las ventas en efectivo hechas sin internet esperaban esto
       if (c.mounted) { Navigator.pop(c, true); avisar(c, 'Caja abierta'); }
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

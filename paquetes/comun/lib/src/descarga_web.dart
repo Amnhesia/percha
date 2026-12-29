@@ -63,3 +63,30 @@ Future<({double lat, double lng})?> dondeEstoy() {
 
 /// La página desde donde llegó, si el navegador la dice.
 String paginaAnterior() => web.document.referrer;
+
+// ---------- Sin internet ----------
+// En la caché del navegador caben cientos de megas; en localStorage, cinco.
+Future<web.Cache> _datos() => web.window.caches.open('percha-datos').toDart;
+web.RequestInfo _ruta(String clave) => Uri.base.resolve('/percha-local/${Uri.encodeComponent(clave)}').toString().toJS;
+Future<void> guardarLocal(String clave, String texto) async => (await _datos()).put(_ruta(clave), web.Response(texto.toJS)).toDart;
+Future<String?> leerLocal(String clave) async { final r = await (await _datos()).match(_ruta(clave)).toDart; return r == null ? null : (await r.text().toDart).toDart; }
+Future<void> borrarLocal(String clave) async => (await _datos()).delete(_ruta(clave)).toDart;
+bool hayRed() => web.window.navigator.onLine;
+void Function() alCambiarRed(void Function(bool hay) f) {
+  final si = ((web.Event _) => f(true)).toJS, no = ((web.Event _) => f(false)).toJS;
+  web.window..addEventListener('online', si)..addEventListener('offline', no);
+  return () => web.window..removeEventListener('online', si)..removeEventListener('offline', no);
+}
+
+/// Guarda la aplicación en el equipo para poder abrirla sin internet (web/sw.js).
+Future<void> prepararSinConexion() async {
+  if (!web.window.isSecureContext) return;
+  try {
+    final sw = web.window.navigator.serviceWorker;
+    await sw.register('sw.js'.toJS).toDart;
+    final listo = await sw.ready.toDart;
+    // La primera vez los archivos cargaron antes de que él existiera: se le dice cuáles son.
+    final l = [Uri.base.removeFragment().toString(), for (final e in web.window.performance.getEntriesByType('resource').toDart) e.name];
+    listo.active?.postMessage(l.jsify());
+  } catch (_) {/* ventana privada o navegador viejo: se trabaja solo con internet */}
+}

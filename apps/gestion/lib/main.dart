@@ -1,4 +1,5 @@
 import 'package:comun/comun.dart';
+import 'package:comun/descarga.dart' show prepararSinConexion;
 import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -16,6 +17,7 @@ Future<void> main() async {
   await Supabase.initialize(url: Config.url, publishableKey: Config.clave, postgrestOptions: const PostgrestClientOptions(schema: 'percha'));
   final s = Sesion(ServidorSupabase(Supabase.instance.client));
   runApp(GestionApp(s));
+  if (!Config.demo) prepararSinConexion().ignore();
   await s.iniciar();
 }
 
