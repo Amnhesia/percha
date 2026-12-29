@@ -2,7 +2,7 @@
 // Recibe el comprobante ya calculado en Postgres (armar_envio_sunat): aquí no se recalcula nada.
 // La estructura replica la que SUNAT ya aceptó en beta (01/03/07/08, RC y RA).
 
-import { correlativo, declaraciones, el, fechaLima, n2, nu, t, texto } from "./xml.ts";
+import { correlativo, declaraciones, el, fechaLima, n2, nu, redondear, t, texto } from "./xml.ts";
 import { importeEnLetras } from "./letras.ts";
 
 // deno-lint-ignore no-explicit-any
@@ -223,6 +223,37 @@ function cabeceraLote(e: J, version: string, custom: string, id: string, ref: st
 }
 
 /** Resumen diario de boletas (RC). */
+/** Guía de remisión remitente (09), versión 2022. Sin las columnas de la DAM ni contenedores: es ropa. */
+export function guiaUbl(g: J, e: J, comp: J | null, op: OpcionesUbl = {}): DocumentoUbl {
+  const f = fechaLima(g.fecha), id = `${g.serie}-${correlativo(g.numero)}`, ns = declaraciones({ "": "urn:oasis:names:specification:ubl:schema:xsd:DespatchAdvice-2", ...NS_BASE });
+  const cat = (n: string, nombre: string, lista = "list") => ({ [`${lista}AgencyName`]: "PE:SUNAT", [`${lista}Name`]: nombre, [`${lista}URI`]: `urn:pe:gob:sunat:cpe:see:gem:catalogos:catalogo${n}` });
+  const doc = (tipo: unknown, num: unknown) => t("cbc:ID", num, { schemeID: tipo, ...cat("06", "Documento de Identidad", "scheme") });
+  const parte = (raiz: string, tipo: unknown, num: unknown, nombre: unknown) => el(raiz, null, el("cac:Party", null, el("cac:PartyIdentification", null, doc(tipo, num)), el("cac:PartyLegalEntity", null, t("cbc:RegistrationName", nombre))));
+  // El establecimiento solo se exige entre locales propios; en una venta sobra y un código mal puesto la haría rechazar.
+  const lugar = (raiz: string, l: J) => el(raiz, null, t("cbc:ID", l.ubigeo, { schemeAgencyName: "PE:INEI", schemeName: "Ubigeos" }), g.motivo === "04" && t("cbc:AddressTypeCode", l.codigo, { listID: e.ruc }), el("cac:AddressLine", null, t("cbc:Line", l.direccion)));
+  const empresa = g.transporte === "empresa", c = g.conductor as J | null, tr = g.transportista as J | null;
+  const cuerpo = [
+    EXTENSION, t("cbc:UBLVersionID", "2.1"), t("cbc:CustomizationID", "2.0"), t("cbc:ID", id), t("cbc:IssueDate", f.fecha), t("cbc:IssueTime", f.hora),
+    t("cbc:DespatchAdviceTypeCode", "09", cat("01", "Tipo de Documento")), g.nota && t("cbc:Note", g.nota),
+    comp && el("cac:AdditionalDocumentReference", null, t("cbc:ID", `${comp.serie}-${comp.numero}`), t("cbc:DocumentTypeCode", comp.tipo, cat("61", "Documento relacionado al transporte")), t("cbc:DocumentType", comp.tipo === "01" ? "Factura" : "Boleta de Venta"),
+      el("cac:IssuerParty", null, el("cac:PartyIdentification", null, doc("6", e.ruc)))),
+    firmaCab(e, op.firmaUri ?? "#PerchaSign"),
+    parte("cac:DespatchSupplierParty", "6", e.ruc, e.razon_social), parte("cac:DeliveryCustomerParty", g.destinatario.tipo_doc, g.destinatario.num_doc, g.destinatario.nombre),
+    el("cac:Shipment", null, t("cbc:ID", "SUNAT_Envio"), t("cbc:HandlingCode", g.motivo, cat("20", "Motivo de traslado")), t("cbc:HandlingInstructions", g.motivo === "01" ? "Venta" : "Traslado entre establecimientos de la misma empresa"),
+      t("cbc:GrossWeightMeasure", redondear(Number(g.peso), 3).toFixed(3), { unitCode: "KGM" }), t("cbc:TotalTransportHandlingUnitQuantity", g.bultos), g.transporte === "auto" && t("cbc:SpecialInstructions", "SUNAT_Envio_IndicadorTrasladoVehiculoM1L"),
+      el("cac:ShipmentStage", null, t("cbc:TransportModeCode", empresa ? "01" : "02", cat("18", "Modalidad de traslado")),
+        !empresa && el("cac:TransitPeriod", null, t("cbc:StartDate", g.fecha_traslado)),
+        empresa && el("cac:CarrierParty", null, el("cac:PartyIdentification", null, t("cbc:ID", tr!.ruc, { schemeID: "6" })), el("cac:PartyLegalEntity", null, t("cbc:RegistrationName", tr!.nombre), tr!.mtc && t("cbc:CompanyID", tr!.mtc))),
+        empresa && el("cac:LoadingTransportEvent", null, t("cbc:OccurrenceDate", g.fecha_traslado)),
+        c && el("cac:DriverPerson", null, doc(c.tipo_doc, c.num_doc), t("cbc:FirstName", c.nombres), t("cbc:FamilyName", c.apellidos), t("cbc:JobTitle", "Principal"), el("cac:IdentityDocumentReference", null, t("cbc:ID", c.licencia)))),
+      el("cac:Delivery", null, lugar("cac:DeliveryAddress", g.llegada), el("cac:Despatch", null, lugar("cac:DespatchAddress", g.partida))),
+      g.placa && el("cac:TransportHandlingUnit", null, el("cac:TransportEquipment", null, t("cbc:ID", g.placa)))),
+    ...((g.items ?? []) as J[]).map((i, n) => el("cac:DespatchLine", null, t("cbc:ID", n + 1), t("cbc:DeliveredQuantity", nu(i.cantidad), { unitCode: "NIU" }), el("cac:OrderLineReference", null, t("cbc:LineID", n + 1)),
+      el("cac:Item", null, t("cbc:Description", i.descripcion), i.codigo && el("cac:SellersItemIdentification", null, t("cbc:ID", i.codigo))))),
+  ].filter((x) => typeof x === "string").join("");
+  return { xml: `<DespatchAdvice${ns}>${cuerpo}</DespatchAdvice>`, ns, nombre: `${e.ruc}-09-${id}` };
+}
+
 export function resumenUbl(r: J, e: J, op: OpcionesUbl = {}): DocumentoUbl {
   const ref = fechaLima(r.fecha_generacion).fecha;
   const em = fechaLima(r.fecha_comunicacion);

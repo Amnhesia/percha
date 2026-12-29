@@ -9,6 +9,7 @@ import '../piezas/matriz.dart';
 import '../sesion.dart';
 import '../tema.dart';
 import 'ajustes.dart' show CampoDistrito;
+import 'guias.dart' show guiaDe;
 
 String? _n(TextEditingController t) => t.text.trim().isEmpty ? null : t.text.trim();
 
@@ -105,7 +106,8 @@ class _PantallaTrasladosState extends State<PantallaTraslados> {
 
   static int math0(int n) => n > 0 ? n : 0;
 
-  Future<void> _detalle(BuildContext c, Mapa t) => abrirPanel(c, titulo: 'Traslado', cuerpo: (_) => Leer<List<Mapa>>(que: (s) => s.s.leer('movimientos_stock', campos: 'cantidad,variantes(talla,color,prendas(nombre))', iguales: {'referencia_id': t['id'], 'local_id': t['hacia_id']}, orden: 'id'), ver: (_, l, _) => Column(children: [
+  Future<void> _detalle(BuildContext c, Mapa t) => abrirPanel(c, titulo: 'Traslado', cuerpo: (p) => Leer<List<Mapa>>(que: (s) => s.s.leer('movimientos_stock', campos: 'cantidad,variantes(talla,color,prendas(nombre))', iguales: {'referencia_id': t['id'], 'local_id': t['hacia_id']}, orden: 'id'), ver: (_, l, _) => Column(children: [
     for (final m in l) () { final v = Mapa.from(m['variantes'] as Map); return Renglon('${(v['prendas'] as Map)['nombre']}, talla ${v['talla']} ${'${v['color']}'.toLowerCase()}', '${m['cantidad']}'); }(),
+    if (!Alcance.leer(c).personal) Padding(padding: const EdgeInsets.only(top: 18), child: Align(alignment: Alignment.centerLeft, child: OutlinedButton.icon(onPressed: () { Navigator.pop(p); guiaDe(c, traslado: t); }, icon: const Icon(Icons.local_shipping_outlined, size: 20), label: const Text('Guía de remisión')))),
   ])));
 }

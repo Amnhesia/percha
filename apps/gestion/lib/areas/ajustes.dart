@@ -13,6 +13,7 @@ import '../piezas/ubicar.dart';
 import '../servidor.dart';
 import '../sesion.dart';
 import '../tema.dart';
+import 'guias.dart' show CredencialGuias;
 import 'cambios.dart';
 import 'locales.dart';
 import 'plataforma.dart' show claveSugerida, entregarAcceso;
@@ -190,6 +191,7 @@ class _SunatState extends State<_Sunat> {
           else ...[Renglon('Titular', '${c['cert_titular'] ?? ''}'), Renglon('RUC del certificado', '${c['cert_ruc'] ?? 'No lo indica'}'), Renglon('Vence', vence == null ? '' : fecha(vence)), Renglon('Usuario SOL', '${c['sol_usuario']}'), if (dias != null && dias < 45) Padding(padding: const EdgeInsets.only(top: 8), child: Aviso(dias < 0 ? 'El certificado ya venció: SUNAT rechazará tus comprobantes.' : 'El certificado vence en $dias días. Renuévalo con tiempo.', clase: dias < 0 ? 'mal' : 'alerta'))],
           const SizedBox(height: 14), Align(alignment: Alignment.centerLeft, child: OutlinedButton(onPressed: !s.activa ? null : (t['ruc'] == null ? () => avisar(context, 'Primero registra el RUC en Datos de la tienda.', mal: true) : () => _certificado(c != null)), child: Text(c == null ? 'Cargar certificado' : 'Cambiar'))),
         ])),
+        CredencialGuias(c, () => setState(() => vuelta++)),
         _series(d.$2, s),
         Hoja(titulo: 'Envío e impuestos', hijo: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Interruptor('Enviar a SUNAT apenas vendo', t['sunat_envio_automatico'] != false, (v) => intentar(context, () => s.guardarTienda({'sunat_envio_automatico': v})), nota: 'Si algo falla, se vuelve a intentar solo'), const SizedBox(height: 10),

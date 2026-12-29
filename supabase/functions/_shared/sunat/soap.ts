@@ -48,7 +48,7 @@ function entidades(s: string): string {
 }
 
 /** Lee el CDR (ZIP con R-*.xml): código de respuesta, descripción y observaciones. */
-export function leerCdr(zipBytes: Uint8Array): { codigo: string; descripcion: string; notas: string[] } {
+export function leerCdr(zipBytes: Uint8Array): { codigo: string; descripcion: string; notas: string[]; enlace: string | null } {
   const archivos = unzipSync(zipBytes);
   const nombre = Object.keys(archivos).find((n) => /\.xml$/i.test(n) && !n.endsWith("/"));
   if (!nombre) throw new Error("El CDR no contiene un XML");
@@ -57,7 +57,9 @@ export function leerCdr(zipBytes: Uint8Array): { codigo: string; descripcion: st
   const codigo = /<cbc:ResponseCode[^>]*>([^<]*)<\/cbc:ResponseCode>/.exec(respuesta)?.[1]?.trim() ?? "";
   const descripcion = entidades(/<cbc:Description[^>]*>([^<]*)<\/cbc:Description>/.exec(respuesta)?.[1]?.trim() ?? "");
   const notas = [...xml.matchAll(/<cbc:Note[^>]*>([^<]*)<\/cbc:Note>/g)].map((m) => entidades(m[1].trim())).filter(Boolean);
-  return { codigo, descripcion, notas };
+  // En las guías, SUNAT manda aquí el enlace que va en el código QR.
+  const enlace = entidades(/<cbc:DocumentDescription[^>]*>\s*(https:[^<\s]*)\s*<\/cbc:DocumentDescription>/.exec(xml)?.[1] ?? "") || null;
+  return { codigo, descripcion, notas, enlace };
 }
 
 /** 0 = aceptado; 2000–3999 = rechazado; 4000+ = aceptado con observaciones. */

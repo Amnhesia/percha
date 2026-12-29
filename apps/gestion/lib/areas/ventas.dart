@@ -12,6 +12,7 @@ import '../piezas/hoja_calculo.dart';
 import '../servidor.dart';
 import '../sesion.dart';
 import '../tema.dart';
+import 'guias.dart' show guiaDe;
 import 'caja.dart' show abrirCaja;
 
 class PantallaVentas extends StatefulWidget {
@@ -143,6 +144,7 @@ class _DetalleState extends State<_Detalle> {
         const Divider(height: 34),
         Wrap(spacing: 10, runSpacing: 10, children: [
           if ((tipo == '01' || tipo == '03') && const ['emitido', 'aceptado'].contains(estado) && queda > 0) FilledButton.icon(onPressed: () async { if (await _devolver(c, items)) _otra(); }, icon: const Icon(Icons.swap_horiz, size: 20), label: const Text('Cambio o devolución')),
+          if ((tipo == '01' || tipo == '03') && const ['emitido', 'aceptado'].contains(estado) && queda > 0 && !s.personal) OutlinedButton.icon(onPressed: () => '${c['cliente_tipo_doc']}' == '0' ? avisar(context, 'La guía necesita el documento del cliente: emite el comprobante con su DNI o RUC.', mal: true) : guiaDe(context, comprobante: c), icon: const Icon(Icons.local_shipping_outlined, size: 20), label: const Text('Guía de remisión')),
           if ((tipo == '01' || tipo == '03') && estado == 'aceptado' && s.esAdmin && decimal(c['acreditado']) == 0) BotonEspera('Dar de baja', tenue: true, peligro: true, alTocar: () => _baja(c)),
           if (nv && estado == 'registrado' && s.esAdmin) BotonEspera('Anular', tenue: true, peligro: true, alTocar: () async {
             final m = await pedirTexto(context, titulo: '¿Anular la nota de venta?', etiqueta: 'Motivo', si: 'Anular', ayuda: 'Las prendas vuelven al stock y el dinero sale de la caja donde entró, si sigue abierta.', peligro: true);

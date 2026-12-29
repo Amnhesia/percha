@@ -8,7 +8,7 @@ import { b64, type Entorno, type Sol } from "./soap.ts";
 /** RUC de pruebas cuando la tienda todavía no registró el suyo. */
 export const RUC_BETA = "20000000001";
 
-export interface Credencial { entorno: Entorno; sol: Sol; pem: string }
+export interface Credencial { entorno: Entorno; sol: Sol; pem: string; gre?: { id: string; clave: string } }
 
 let prueba: Promise<string> | null = null;
 
@@ -41,5 +41,5 @@ export async function credencial(admin: Base, tiendaId: string, entorno: unknown
   if (error) throw new Error(`No se pudieron leer las credenciales: ${error.message}`);
   if (!data?.pem || !data.usuario || !data.clave) throw new Error("La tienda emite en producción, pero falta su certificado digital o su clave SOL");
   if (!emisor.ruc) throw new Error("La tienda no tiene RUC");
-  return { entorno: "produccion", pem: data.pem, sol: { ruc: String(emisor.ruc), usuario: data.usuario, clave: data.clave } };
+  return { entorno: "produccion", pem: data.pem, sol: { ruc: String(emisor.ruc), usuario: data.usuario, clave: data.clave }, gre: data.gre_id && data.gre_clave ? { id: data.gre_id, clave: data.gre_clave } : undefined };
 }

@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:comun/comprobante_pdf.dart';
 import 'package:comun/comun.dart';
+import 'package:comun/guia_pdf.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -106,6 +107,21 @@ void main() {
           if (dir != null && n == 1) File('$dir/$tipo${ruc ? '' : '-personal'}-${tk ? 'ticket' : 'a4'}.pdf').writeAsBytesSync(b);
         }
       }
+    }
+  });
+
+  test('PDF de una guía de remisión en cada modalidad', () async {
+    ByteData f(String n) => ByteData.sublistView(File('lib/letras/$n').readAsBytesSync());
+    final l = LetrasPdf(f('Archivo-Regular.ttf'), f('Archivo-Bold.ttf'));
+    for (final (modo, n) in [('auto', 1), ('camion', 70), ('empresa', 3)]) {
+      final g = {'serie': 'T001', 'numero': 7, 'estado': modo == 'auto' ? 'prueba' : 'aceptado', 'motivo': modo == 'empresa' ? '01' : '04', 'fecha_emision': '2026-12-29', 'hora_emision': '10:20:30', 'fecha_traslado': '2026-12-30', 'peso': 4.5, 'bultos': 2, 'transporte': modo, 'placa': modo == 'camion' ? 'ABC123' : null, 'nota': 'Dejar en portería',
+        'conductor': modo == 'camion' ? {'tipo_doc': '1', 'num_doc': '12345678', 'nombres': 'JUAN', 'apellidos': 'PÉREZ', 'licencia': 'Q12345678'} : null, 'transportista': modo == 'empresa' ? {'ruc': '20100070970', 'nombre': 'OLVA', 'mtc': null} : null,
+        'destinatario': {'tipo_doc': '6', 'num_doc': '20000000001', 'nombre': 'RETAMA S.A.C.'}, 'partida': {'direccion': 'Jr. Gamarra 740', 'ubigeo': '150115'}, 'llegada': {'direccion': 'Av. Abancay 210', 'ubigeo': '150101'},
+        'enlace_sunat': modo == 'auto' ? null : 'https://e-factura.sunat.gob.pe/v1/contribuyente/gre/comprobantes/descargaqr?hashqr=${'a' * 60}', 'items': [for (var i = 0; i < n; i++) {'codigo': 'P$i', 'descripcion': 'Jean recto talla 30 índigo', 'cantidad': 2}]};
+      final b = await guiaPdf(g, tienda: {'nombre': 'Retama', 'razon_social': 'RETAMA S.A.C.', 'ruc': '20000000001', 'direccion': 'Jr. Gamarra 740'}, comprobante: modo == 'empresa' ? 'Boleta B001-00000012' : null, distritos: {'150115': 'La Victoria, Lima, Lima'}, letras: l);
+      expect(b.length, greaterThan(5000));
+      final dir = Platform.environment['GUARDAR_PDF'];
+      if (dir != null) File('$dir/guia-$modo.pdf').writeAsBytesSync(b);
     }
   });
 

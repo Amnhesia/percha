@@ -63,7 +63,7 @@ String momento(Object? iso) {
 
 String numeroComprobante(Object? serie, Object? numero) => '$serie-${'$numero'.padLeft(8, '0')}';
 
-const nombresTipo = {'01': 'Factura', '03': 'Boleta', '07': 'Nota de crédito', 'NV': 'Nota de venta'};
+const nombresTipo = {'01': 'Factura', '03': 'Boleta', '07': 'Nota de crédito', '09': 'Guía de remisión', 'NV': 'Nota de venta'};
 const nombresGasto = {
   'alquiler': 'Alquiler', 'sueldos': 'Sueldos', 'servicios': 'Luz, agua, internet', 'movilidad': 'Movilidad y envíos',
   'publicidad': 'Publicidad', 'insumos': 'Bolsas e insumos', 'impuestos': 'Impuestos', 'otros': 'Otros',

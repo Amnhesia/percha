@@ -4,7 +4,8 @@ import { texto } from "../base.ts";
 import { credencial } from "./credenciales.ts";
 import { firmar } from "./firma.ts";
 import { consultarTicket, desdeB64, enviarComprobante, enviarLote } from "./soap.ts";
-import { bajaUbl, comprobanteUbl, resumenUbl } from "./ubl.ts";
+import { consultarGuia, enviarGuia, ErrorGre, type OpcionesGre } from "./guia.ts";
+import { bajaUbl, comprobanteUbl, guiaUbl, resumenUbl } from "./ubl.ts";
 
 type J = Record<string, unknown>;
 export type Resultado = { estado: string; codigo?: string | null; mensaje?: string | null };
@@ -89,4 +90,50 @@ export async function consultarBaja(admin: Base, lote: string): Promise<Resultad
   const cdr = r.cdr_base64 ? await guardar(admin, `${p.tienda_id}/${cred.entorno}/baja-${lote}-CDR.zip`, desdeB64(r.cdr_base64), "application/zip") : null;
   await rpc(admin, "sunat_lote_resultado", { p_lote: lote, r: { estado: r.estado, codigo: r.sunat_codigo, descripcion: r.sunat_descripcion, cdr_path: cdr } });
   return { estado: r.estado, codigo: r.sunat_codigo, mensaje: r.sunat_descripcion };
+}
+
+const espera = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Firma y envía una guía, y pregunta por su respuesta. En pruebas solo la firma: SUNAT no tiene dónde probarlas. */
+export async function moverGuia(admin: Base, id: string, veces = 4, o: OpcionesGre = {}): Promise<Resultado> {
+  const p = await rpc(admin, "guia_datos", { p_id: id }) as J | null;
+  if (!p) return { estado: "error", mensaje: "La guía no existe" };
+  let estado = String(p.estado);
+  if (estado === "aceptado" || estado === "rechazado") return { estado };
+  if (!await rpc(admin, "guia_reclamar", { p_id: id })) return { estado, mensaje: "La guía ya se está enviando. Mira su estado en un momento." };
+  const anotar = (r: J) => rpc(admin, "guia_anotar", { p_id: id, r });
+  try {
+    const emisor = { ...(p.emisor as J) }, tienda = String(p.tienda_id), cred = await credencial(admin, tienda, p.entorno, emisor);
+    let ticket = p.ticket as string | null;
+    if (estado !== "enviado") {
+      const doc = guiaUbl(p.guia as J, emisor, p.comprobante as J | null), firmado = await firmar(doc.xml, doc.ns, { pem: cred.pem });
+      const xml = await guardar(admin, `${tienda}/${cred.entorno}/${doc.nombre}.xml`, new TextEncoder().encode(firmado.xml), "application/xml");
+      if (cred.entorno === "beta") {
+        const descripcion = "Guía de práctica, sin valor. SUNAT no tiene servidor de pruebas para guías, así que no se envió.";
+        await anotar({ estado: "prueba", hash: firmado.hash, xml_path: xml, descripcion });
+        return { estado: "prueba", mensaje: descripcion };
+      }
+      if (!cred.gre) throw new ErrorGre("Falta la credencial de guías de SUNAT. Cárgala en Ajustes, Facturación SUNAT.", true);
+      ticket = await enviarGuia(cred.sol, cred.gre, doc.nombre, firmado.xml, o);
+      estado = "enviado";
+      // Se anota ya: si algo falla después, no se manda otra vez.
+      await anotar({ estado, ticket, hash: firmado.hash, xml_path: xml });
+      await espera(1500);
+    }
+    if (!cred.gre || !ticket) throw new ErrorGre("Falta la credencial de guías de SUNAT. Cárgala en Ajustes, Facturación SUNAT.", true);
+    for (let i = 0; i < veces; i++) {
+      const r = await consultarGuia(cred.sol, cred.gre, ticket, o);
+      if (r.estado !== "en_proceso") {
+        const cdr = r.cdr ? await guardar(admin, `${tienda}/${cred.entorno}/guia-${id}-CDR.zip`, r.cdr, "application/zip") : null;
+        await anotar({ estado: r.estado, codigo: r.codigo, descripcion: r.descripcion, cdr_path: cdr, enlace: r.enlace });
+        return { estado: r.estado, codigo: r.codigo, mensaje: r.descripcion };
+      }
+      if (i < veces - 1) await espera(2500);
+    }
+    await anotar({ estado: "enviado", descripcion: "SUNAT la está revisando" });
+    return { estado: "enviado", mensaje: "SUNAT la recibió y la está revisando. La respuesta llega en unos minutos." };
+  } catch (e) {
+    await anotar({ estado, error: texto(e) }).catch(() => {});
+    return { estado, mensaje: texto(e) };
+  }
 }

@@ -15,12 +15,15 @@ import 'comunes.dart';
 const consultaRucSunat = 'https://e-consultaruc.sunat.gob.pe/cl-ti-itmrconsruc/FrameCriterioBusquedaWeb.jsp';
 
 class CamposCliente extends StatefulWidget {
-  const CamposCliente({super.key, required this.inicial, required this.alCambiar, this.soloRuc = false, this.opcional = true, this.conContacto = false, this.buscarAlAbrir = false});
+  const CamposCliente({super.key, required this.inicial, required this.alCambiar, this.soloRuc = false, this.opcional = true, this.conContacto = false, this.buscarAlAbrir = false, this.empresa = false});
   final Mapa inicial;
   final ValueChanged<Mapa> alCambiar;
 
   /// Factura: solo RUC.
   final bool soloRuc, opcional, conContacto;
+
+  /// Es la empresa de transporte de una guía, no un cliente: su dirección no hace falta.
+  final bool empresa;
 
   /// El documento ya viene escrito (un pedido de la web): se completan los datos sin tener que tocarlo.
   final bool buscarAlAbrir;
@@ -128,7 +131,7 @@ class _CamposClienteState extends State<CamposCliente> {
       ],
       Expanded(child: TextField(controller: num, keyboardType: tipo == '1' || tipo == '6' ? TextInputType.number : TextInputType.text, onChanged: _documento,
         inputFormatters: [if (tipo == '1' || tipo == '6') FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(tipo == '1' || tipo == '6' ? 11 : 12)],
-        decoration: InputDecoration(labelText: widget.soloRuc ? 'RUC del cliente' : (widget.opcional ? 'Número (opcional)' : 'Número'), suffixIcon: buscando ? const Esperando() : null))),
+        decoration: InputDecoration(labelText: widget.empresa ? 'RUC de la empresa' : widget.soloRuc ? 'RUC del cliente' : (widget.opcional ? 'Número (opcional)' : 'Número'), suffixIcon: buscando ? const Esperando() : null))),
     ]),
     if (nota.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(4, 6, 4, 0), child: Semantics(liveRegion: true, child: Text(nota, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500, color: avisoMalo ? Tinte.mal : Tinte.tenue)))),
     if (reintentar || verSunat || (tipo == '6' && rucPorCompletar(num.text) != null)) Wrap(children: [
@@ -139,7 +142,7 @@ class _CamposClienteState extends State<CamposCliente> {
     if (num.text.isNotEmpty || !widget.opcional) ...[
       const SizedBox(height: 10),
       CampoTexto(tipo == '6' ? 'Razón social o nombre' : 'Nombre completo', nom, max: 200, alCambiar: (_) => _emitir()),
-      if (tipo == '6' || widget.conContacto) ...[const SizedBox(height: 10), CampoTexto('Dirección', dir, max: 200, alCambiar: (_) => _emitir())],
+      if (!widget.empresa && (tipo == '6' || widget.conContacto)) ...[const SizedBox(height: 10), CampoTexto('Dirección', dir, max: 200, alCambiar: (_) => _emitir())],
       if (widget.conContacto) ...[const SizedBox(height: 10), Campos([CampoTexto('Celular', tel, teclado: TextInputType.phone, max: 20, alCambiar: (_) => _emitir()), CampoTexto('Correo', cor, teclado: TextInputType.emailAddress, max: 120, alCambiar: (_) => _emitir())], minimo: 180)],
     ],
   ]);

@@ -19,6 +19,7 @@ import 'areas/vender.dart';
 import 'areas/ventas.dart';
 import 'areas/avisos.dart';
 import 'areas/creditos.dart';
+import 'areas/guias.dart';
 import 'areas/gastos.dart';
 import 'areas/locales.dart';
 import 'areas/medidas.dart';
@@ -89,6 +90,7 @@ GoRouter crearRutas(Sesion s, {String? inicial}) {
         r('/ventas/separaciones', (_) => const PantallaSeparaciones()),
         r('/ventas/caja', (_) => const PantallaCaja()),
         r('/ventas/cobrar', (_) => const PantallaPorCobrar()),
+        r('/ventas/guias', (_) => const PantallaGuias()),
         r('/ventas/pagos', (_) => const PantallaPagos()),
         r('/ventas/gastos', (_) => const PantallaGastos()),
         r('/ventas/clientes', (_) => const PantallaClientes()),

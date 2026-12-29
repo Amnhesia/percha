@@ -33,6 +33,7 @@ Gestión, facturación electrónica SUNAT y página web para tiendas de ropa. So
 - **Contraseña por correo** (función `percha-acceso`). Necesita dos secretos en *Edge Functions → Secrets*: `PERCHA_CORREO_LLAVE` (de Brevo o Resend) y `PERCHA_CORREO_REMITENTE` (`Percha <correo@verificado>`). No toca el correo de ROM Systems.
 - **Avísame cuando llegue.** El cliente deja su celular en una talla agotada; al llegar, la gestión lo recuerda con el mensaje listo.
 - **Guía de medidas** por categoría o por prenda, y **visitas de la web**: de dónde llegan, qué miran y cuántos compran, sin guardar quién entra.
+- **Guías de remisión** electrónicas para llevar una venta al cliente o mover prendas entre locales, con auto, camioneta o empresa de transporte.
 - **Registro de cambios.** Quién cambió un precio, ajustó stock, anuló una venta o dio permisos. Se guarda un año y no se puede editar.
 
 ### Publicar una versión nueva de Percha Cobros
@@ -120,7 +121,15 @@ Para emitir de verdad, el dueño entra a *Ajustes → Facturación SUNAT* y:
 
 Cada venta se envía al momento. Si SUNAT o internet fallan, el servidor lo reintenta solo.
 
-**No incluye** ventas al crédito ni guías de remisión.
+### Guías de remisión
+
+Se hacen desde una boleta o factura (para llevarla al cliente) o desde un traslado entre locales. SUNAT las recibe por otra puerta y con otra credencial:
+
+1. En SUNAT Operaciones en Línea, con el usuario principal, crea una credencial en *Credenciales de API SUNAT* y marca *Guías de Remisión Electrónica*.
+2. Cárgala en *Ajustes → Facturación SUNAT → Guías de remisión*. Se prueba con SUNAT antes de guardarla y queda cifrada.
+3. Para trasladar entre locales, cada local necesita su dirección, su distrito y su código de establecimiento, iguales a los de la ficha RUC.
+
+SUNAT **no tiene servidor de pruebas** para guías: en el entorno de pruebas se arman y se firman, pero no se envían.
 
 ## Completar datos por RUC y DNI
 

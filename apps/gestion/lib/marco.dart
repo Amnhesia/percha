@@ -16,7 +16,7 @@ const _areas = [
 ];
 const _secciones = {
   '/prendas': [('/prendas', 'Catálogo', false), ('/prendas/ingreso', 'Ingresar mercadería', true), ('/prendas/traslados', 'Traslados', true), ('/prendas/promociones', 'Promociones', true), ('/prendas/medidas', 'Medidas', true), ('/prendas/avisos', 'Esperan su talla', false)],
-  '/ventas': [('/ventas', 'Comprobantes', false), ('/ventas/pedidos', 'Pedidos de la web', false), ('/ventas/separaciones', 'Separaciones', false), ('/ventas/caja', 'Caja', false), ('/ventas/cobrar', 'Por cobrar', false), ('/ventas/pagos', 'Yape y Plin', true), ('/ventas/gastos', 'Gastos', true), ('/ventas/clientes', 'Clientes', false), ('/ventas/reportes', 'Reportes', true)],
+  '/ventas': [('/ventas', 'Comprobantes', false), ('/ventas/pedidos', 'Pedidos de la web', false), ('/ventas/separaciones', 'Separaciones', false), ('/ventas/caja', 'Caja', false), ('/ventas/cobrar', 'Por cobrar', false), ('/ventas/guias', 'Guías', false), ('/ventas/pagos', 'Yape y Plin', true), ('/ventas/gastos', 'Gastos', true), ('/ventas/clientes', 'Clientes', false), ('/ventas/reportes', 'Reportes', true)],
   '/web': [('/web', 'Publicación', true), ('/web/whatsapp', 'WhatsApp', true), ('/web/entregas', 'Entregas y pagos', true), ('/web/datos', 'Datos y redes', true), ('/web/cupones', 'Cupones', true), ('/web/visitas', 'Visitas', true), ('/web/reclamos', 'Reclamos', true)],
 };
 
@@ -33,7 +33,7 @@ class Marco extends StatelessWidget {
     final areas = [for (final a in _areas) if (a.$1 != '/web' || s.esAdmin) a];
     final actual = areas.indexWhere((a) => ruta == a.$1 || ruta.startsWith('${a.$1}/'));
     final todas = actual < 0 ? null : _secciones[areas[actual].$1];
-    final secciones = [for (final x in todas ?? const <(String, String, bool)>[]) if ((!x.$3 || s.esAdmin) && (x.$1 != '/prendas/traslados' || s.variosLocales)) x];
+    final secciones = [for (final x in todas ?? const <(String, String, bool)>[]) if ((!x.$3 || s.esAdmin) && (x.$1 != '/prendas/traslados' || s.variosLocales) && (x.$1 != '/ventas/guias' || !s.personal)) x];
     final avisos = <Widget>[
       if (s.sinConexion || s.porEnviar.isNotEmpty) AvisoSinConexion(s),
       if (!s.activa) const Aviso('La tienda está suspendida: puedes consultar y descargar, pero no vender ni editar. Comunícate con quien te dio el servicio.', clase: 'mal'),
