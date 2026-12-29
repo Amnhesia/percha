@@ -128,6 +128,8 @@ class DatosTienda {
   /// Vende una persona sin RUC: no hay boletas ni facturas que ofrecer.
   bool get personal => tienda['personal'] == true;
   Map<String, String> get mensajes => {for (final e in (web['mensajes'] as Map? ?? {}).entries) '${e.key}': '${e.value}'};
+  /// Envío por Shalom a la agencia que elija el comprador. Sin [costo], el envío se le paga a Shalom al recoger.
+  ({double? costo, String plazo})? get shalom => web['shalom'] is Map ? (costo: web['shalom']['costo'] == null ? null : decimal(web['shalom']['costo']), plazo: '${web['shalom']['plazo'] ?? ''}') : null;
   List<ZonaEnvio> get zonas => [for (final z in listaDe(web['zonas_envio'])) ZonaEnvio.de(z)];
   String get direccionCompleta =>
       [tienda['direccion'], tienda['distrito'], tienda['provincia']].whereType<String>().where((s) => s.isNotEmpty).toSet().map(enTitulo).join(', ');

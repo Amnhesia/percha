@@ -13,7 +13,7 @@ fs.rmSync(destino, { recursive: true, force: true }); fs.mkdirSync(destino, { re
 
 // 1. Programas. La edición da nombre a la base de cada navegador: mientras no cambie, se conserva lo que alguien probó y solo
 // se le suman las migraciones nuevas. Cámbiala si cambia la tienda de muestra o una migración ya publicada.
-const EDICION = '2', partes = esquema();
+const EDICION = '3', partes = esquema();
 const comun = { bundle: true, format: 'esm', platform: 'browser', target: 'es2022', minify: true, logLevel: 'error', plugins: [deno], external: ['node:*'] };
 await Promise.all([['pagina', 'demo'], ['trabajador', 'trabajador'], ['funciones', 'funciones']].map(([de, a]) => build({ ...comun, entryPoints: [en('demo', `${de}.mjs`)], outfile: path.join(destino, `${a}.js`) })));
 fs.writeFileSync(path.join(destino, 'demo.js'), fs.readFileSync(path.join(destino, 'demo.js'), 'utf8').replace('__VERSION__', EDICION));
@@ -31,6 +31,8 @@ globalThis.fetch = async (a, b) => { const r = a instanceof Request && !b ? a : 
 Object.assign(process.env, { SUPABASE_URL: base, SUPABASE_ANON_KEY: 'demo', SUPABASE_SERVICE_ROLE_KEY: 'demo-servicio', ADMIN_CORREO: 'plataforma@percha.demo', ADMIN_CLAVE: 'percha-demo', DUENO_CORREO: 'retama@percha.demo', DUENO_CLAVE: 'percha-demo' });
 process.argv.push('--muestra');
 await import('./preparar.mjs');
+// Unas agencias de Shalom para elegir: su web no deja leer la lista desde otro navegador.
+await pg.query('insert into percha.agencias select * from jsonb_populate_recordset(null::percha.agencias, $1::jsonb)', [fs.readFileSync(en('demo/agencias.json'), 'utf8')]);
 // Un pedido esperando, para que haya algo que atender desde el primer minuto.
 const publico = async (f, datos) => { const r = await fetch(`${base}/rest/v1/rpc/${f}`, { method: 'POST', headers: { apikey: 'demo', 'Content-Profile': 'percha' }, body: JSON.stringify(datos) }), j = await r.json(); if (!r.ok) throw new Error(`${f}: ${j.message}`); return j; };
 const web = await publico('tienda_publica', { p_clave: 'retama' }), prenda = web.prendas.find((p) => p.variantes.some((v) => v.stock > 1));

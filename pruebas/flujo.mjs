@@ -245,6 +245,41 @@ try {
     let i = 0; for (; i < 12; i++) { w = await web('ruc', '20131312955'); if (/a mano/.test(w.mensaje ?? '') && !caido(w)) break; } ok('quien insiste por la web llega al tope', i < 12, w);
   }
 
+  console.log('\n9c. Envío por Shalom');
+  {
+    const lista = async () => debe(await anon.rpc('agencias_envio')), tel = () => '9' + String(Math.floor(Math.random() * 1e8)).padStart(8, '0');
+    const sh = (x = {}, n = 1) => pedir({ zona: null, direccion: null, distrito: null, tipo_doc: '0', num_doc: '', courier: 'shalom', recibe_nombre: 'Juan Pérez Prueba', recibe_doc: '45678912', telefono: tel(), ...x }, [{ variante_id: pima.id, cantidad: n }]);
+    const suyo = async (token) => debe(await vend.from('pedidos').select('*').eq('token', token).single()), ver = async (token) => debe(await anon.rpc('pedido_publico', { p_token: token }));
+    await falla('si la tienda no lo activó, no se ofrece', sh(), /no envía por Shalom/); ok('ni sale en la web', debe(await anon.rpc('tienda_publica', { p_clave: slug })).web.shalom === null);
+    debe(await dueno.from('tienda_web').update({ shalom: true, shalom_plazo: '2 a 4 días', contraentrega: true }).eq('tienda_id', T).select());
+    let s = debe(await anon.rpc('tienda_publica', { p_clave: slug })).web.shalom; ok('la web lo ofrece: el envío se paga al recoger', s.costo === null && s.plazo === '2 a 4 días', s);
+    await falla('las agencias no se cambian desde fuera', dueno.rpc('agencias_guardar', { p_version: 'x', p_lista: [] }), /permission/); await falla('ni se lee la tabla', anon.from('agencias').select('id'), /permission/);
+    if (!(await lista()).length) {
+      await falla('sin la lista, se escribe la agencia', sh(), /Elige la agencia/); const p = debe(await sh({ agencia: 'Av. Tahuantinsuyo, Trujillo' })); ok('y el pedido entra', (await ver(p.token)).agencia.nombre === 'Av. Tahuantinsuyo, Trujillo');
+      debe(await srv.rpc('agencias_guardar', { p_version: 'prueba', p_lista: Array.from({ length: 120 }, (_, i) => ({ id: 9000000 + i, nombre: `Agencia ${i}`, direccion: `Av. Prueba ${i}`, departamento: 'La Libertad', provincia: 'Trujillo', distrito: 'La Esperanza', ubigeo: '130105', lat: -8.08, lng: -79.04, horario: 'Lunes a sábados de 8:00 a 20:00' })) }));
+    }
+    const l = await lista(), a = l[0]; ok('lista de agencias', l.length >= 100 && a.length === 9 && !!a[1] && !!a[5], a);
+    await falla('una lista incompleta no borra la que hay', srv.rpc('agencias_guardar', { p_version: 'x', p_lista: [{ id: 1, nombre: 'x', direccion: 'x', departamento: 'x', provincia: 'x', distrito: 'x' }] }), /incompleta/); ok('siguen todas', (await lista()).length === l.length);
+    debe(await srv.rpc('agencias_turno')); ok('la lista se lee una vez al día', debe(await srv.rpc('agencias_turno')).turno === false);
+    const con = { agencia_id: a[0] };
+    await falla('agencia inventada', sh({ agencia_id: 12345678, agencia: 'Cualquiera de Lima' }), /Elige la agencia/); await falla('sin el documento de quien recoge', sh({ ...con, recibe_doc: '123' }), /documento de quien recoge/); await falla('sin apellidos', sh({ ...con, recibe_nombre: 'Juancito' }), /apellidos/);
+    await falla('no se paga al recibir', sh({ ...con, metodo_pago: 'contraentrega' }), /se pagan antes/);
+    const p1 = debe(await sh(con)); let q = await ver(p1.token), f = await suyo(p1.token);
+    ok('el envío no se suma: se paga al recoger', Number(p1.total) === 39.9 && q.flete_destino === true && q.courier === 'shalom' && q.agencia.nombre === a[1] && q.envio === null, q); ok('quien mira el enlace no ve el documento completo', q.recibe.documento === '•••••912' && q.recibe.nombre === 'Juan' && !JSON.stringify(q).includes('45678912'), q.recibe);
+    ok('la tienda sí ve quién recoge y dónde', f.recibe_doc === '45678912' && f.recibe_nombre === 'Juan Pérez Prueba' && f.direccion.includes(a[2].slice(0, 20)) && f.distrito.startsWith(a[3]), f);
+    const anota = (quien, d = {}) => quien.rpc('registrar_envio', { p_id: f.id, p_orden: '12345678', p_codigo: 'c7p9', p_clave: '4821', ...d });
+    await falla('un visitante no anota envíos', anota(anon), /permission/); await falla('número de orden corto', anota(vend, { p_orden: '12' }), /número de orden/); await falla('la clave tiene 4 dígitos', anota(vend, { p_clave: '48' }), /4 dígitos/); await falla('primero sale y después llega', vend.rpc('envio_llego', { p_id: f.id }), /Primero anota/);
+    await falla('ni se anota en un pedido que no va por Shalom', vend.rpc('registrar_envio', { p_id: pid, p_orden: '12345678', p_codigo: 'C7P9' }), /no va por Shalom/);
+    debe(await anota(vend)); q = await ver(p1.token); ok('sale por Shalom, y sin pagar completo no se ve la clave', q.estado === 'enviado' && q.envio.orden === '12345678' && q.envio.codigo === 'C7P9' && q.envio.con_clave && q.envio.clave === null && !JSON.stringify(q).includes('4821'), q.envio);
+    debe(await vend.rpc('envio_llego', { p_id: f.id })); ok('llegó a la agencia', !!(await ver(p1.token)).envio.llego_at);
+    debe(await vend.rpc('cobrar_pedido', { p_id: f.id, p_datos: { tipo: 'NV' }, p_pagos: [{ medio: 'yape', monto: 39.9 }] })); q = await ver(p1.token); ok('con el pago completo aparece la clave y sigue enviado', q.envio.clave === '4821' && q.estado === 'enviado', q);
+    debe(await anota(vend, { p_clave: '4822' })); ok('se puede corregir', (await ver(p1.token)).envio.clave === '4822'); debe(await vend.rpc('mover_pedido', { p_id: f.id, p_estado: 'entregado' })); await falla('entregado ya no se corrige', anota(vend), /ya está entregado/);
+    debe(await dueno.from('tienda_web').update({ shalom_costo: 15, envio_gratis_desde: 100 }).eq('tienda_id', T).select()); const p2 = debe(await sh({ ...con, recibe_doc: 'ce1234567' })); f = await suyo(p2.token); ok('si la tienda cobra el envío, se suma', Number(p2.total) === 54.9 && !f.flete_destino && f.recibe_doc === 'CE1234567', f);
+    const c2 = debe(await vend.rpc('cobrar_pedido', { p_id: f.id, p_datos: { tipo: 'NV' }, p_pagos: [{ medio: 'yape', monto: 54.9 }] })); ok('y sale en el comprobante', debe(await vend.from('comprobante_items').select('descripcion, total').eq('comprobante_id', c2.id)).some((i) => i.descripcion === 'Envío por Shalom' && Number(i.total) === 15));
+    ok('gratis desde el monto de la tienda', Number(debe(await sh(con, 3)).total) === 119.7); const n = debe(await anon.rpc('crear_pedido', { p_clave: slug, p_datos: { ...base, telefono: tel() }, p_items: [{ variante_id: pima.id, cantidad: 1 }] })); ok('el envío por zona sigue igual', Number(n.total) === 49.9 && (await ver(n.token)).courier === null, n);
+    debe(await dueno.from('tienda_web').update({ shalom: false, shalom_costo: null, envio_gratis_desde: null, contraentrega: false }).eq('tienda_id', T).select());
+  }
+
   console.log('\n10. Libro de reclamaciones, reportes y suspensión');
   const rec = { tipo: 'reclamo', nombre: 'Rosa Quispe', tipo_doc: '1', num_doc: '45678912', direccion: 'Av. Brasil 100', telefono: '987111222', correo: 'rosa@example.com', bien: 'producto', bien_detalle: 'Polo pima', monto: '39.90', detalle: 'Llegó con una mancha', pedido: 'Cambio de prenda' };
   await falla('reclamo incompleto', anon.rpc('registrar_reclamo', { p_clave: slug, p_datos: { ...rec, detalle: '' } }), /obligatorios/);
@@ -482,6 +517,7 @@ try {
 finally {
   for (const t of tiendas.filter(Boolean)) await srv.from('tiendas').delete().eq('id', t);
   for (const u of usuarios.filter(Boolean)) await srv.auth.admin.deleteUser(u);
+  await srv.from('agencias').delete().gte('id', 9000000);
 }
 console.log(`\n${bien} correctas, ${mal.length} con problemas`); mal.forEach((x) => console.log(' - ' + x));
 process.exit(mal.length ? 1 : 0);

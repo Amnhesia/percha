@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../control.dart';
 import '../culqi_nulo.dart' if (dart.library.js_interop) '../culqi_web.dart';
 import '../marco_web.dart';
+import 'shalom.dart';
 
 /// Seguimiento del pedido: cuánto se pagó, con qué código, el comprobante y dónde va. Se actualiza solo.
 class PaginaPedido extends StatefulWidget {
@@ -71,10 +72,12 @@ class _PaginaPedidoState extends State<PaginaPedido> {
     if (d == null) return MarcoWeb(titulo: 'Tu pedido', hijo: const SizedBox());
     final x = p;
     if (x == null) return MarcoWeb(titulo: 'Tu pedido', hijo: Text(cargando ? 'Buscando tu pedido' : error ?? 'No encontramos este pedido. Revisa que el enlace esté completo.', style: s.cuerpo(t: 18)));
-    final estado = '${x['estado']}', cancelado = estado == 'cancelado', pagado = x['pagado'] == true, metodo = '${x['metodo_pago']}', empresa = x['tipo_doc'] == '6', envio = x['entrega'] == 'envio';
+    final estado = '${x['estado']}', cancelado = estado == 'cancelado', pagado = x['pagado'] == true, metodo = '${x['metodo_pago']}', empresa = x['tipo_doc'] == '6', envio = x['entrega'] == 'envio', shalom = x['courier'] == 'shalom', envioShalom = x['envio'] as Map?;
     final total = decimal(x['total']), abonado = decimal(x['abonado']), falta = x['falta'] == null ? total : decimal(x['falta']), ahora = x['parte'] == null ? falta : decimal(x['parte']), enlace = c.enlace('pedido/${widget.token}');
     String aviso() => redactar('pago', {'tienda': d.nombre, 'cliente': '${x['nombre']}', 'total': soles(ahora), 'pedido': '${x['numero']}', 'enlace': enlace}, propios: d.mensajes);
-    final resumen = cancelado ? 'Motivo: ${x['motivo_cancelacion']}' : !pagado ? (abonado > 0 ? 'Recibimos ${soles(abonado)}. Te faltan ${soles(falta)}.' : metodo == 'contraentrega' ? 'Pagas ${soles(total)} al recibirlo.' : 'Falta tu pago para confirmarlo.')
+    final llego = estado == 'enviado' && envioShalom?['llego_at'] != null;
+    final resumen = cancelado ? 'Motivo: ${x['motivo_cancelacion']}' : !pagado ? (abonado > 0 ? 'Recibimos ${soles(abonado)}. Te faltan ${soles(falta)}.' : shalom && estado == 'enviado' ? 'Tu pedido ya ${llego ? 'está en la agencia' : 'salió por Shalom'}. Falta tu pago.' : metodo == 'contraentrega' ? 'Pagas ${soles(total)} al recibirlo.' : 'Falta tu pago para confirmarlo.')
+        : llego ? 'Tu pedido ya está en la agencia. Recógelo con ${envioShalom!['clave'] == null ? 'el documento de quien recoge' : 'el documento de quien recoge y tu clave'}.'
         : switch (estado) { 'listo' => 'Tu pago está completo y tu pedido te espera en la tienda.', 'enviado' => 'Tu pago está completo y tu pedido va en camino.', 'entregado' => 'Tu pedido fue entregado. Gracias por tu compra.', _ => 'Tu pago está completo. Estamos preparando tu pedido.' };
     return MarcoWeb(titulo: 'Pedido ${x['numero']}', mensaje: aviso, hijo: Align(alignment: Alignment.topLeft, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 720), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Semantics(header: true, child: Text(cancelado ? 'Tu pedido fue cancelado' : '${empresa ? 'Gracias' : 'Gracias, ${x['nombre']}'}. Pedido N.° ${x['numero']}', style: s.titulo('L', disponible: 700))), const SizedBox(height: 10),
@@ -83,16 +86,19 @@ class _PaginaPedidoState extends State<PaginaPedido> {
       if (!cancelado && !pagado && x['reservado'] != null) Padding(padding: const EdgeInsets.only(top: 18), child: _Nota(x['reservado'] == true ? 'Tus prendas están guardadas${estado == 'nuevo' && x['reserva_hasta'] != null ? ' hasta el ${momento(x['reserva_hasta'])}' : ''}.' : 'El tiempo para guardar tus prendas terminó. Escríbenos antes de pagar para confirmar que siguen disponibles.', x['reservado'] == true ? Icons.bookmark_added_outlined : Icons.info_outline)),
       if (empresa && x['ruc_existe'] == false && x['comprobante'] == null && !cancelado) Padding(padding: const EdgeInsets.only(top: 14), child: _Nota('El RUC ${x['documento']} no figura en SUNAT. Escríbenos el correcto para darte tu factura.', Icons.error_outline)),
       if (x['pago'] != null && metodo != 'contraentrega') _CuadroPago(token: widget.token, x: x, ahora: ahora, falta: falta, aviso: aviso, alCambiar: leer),
+      if (envioShalom != null && !cancelado && estado != 'entregado') _EnvioShalom(x: x, envio: envioShalom, falta: pagado ? 0 : falta),
       _Enlace(enlace: enlace, numero: '${x['numero']}'),
       const SizedBox(height: 34), Semantics(header: true, child: Text('Estado de tu compra', style: s.titulo('S'))), const SizedBox(height: 16),
       _Pasos(x: x, d: d, cancelado: cancelado),
       const SizedBox(height: 30), Semantics(header: true, child: Text('Lo que pediste', style: s.titulo('S'))), const SizedBox(height: 10),
       for (final i in listaDe(x['items'])) _Prenda(i, d),
-      if (envio) _Fila('Envío, ${x['zona']}', decimal(x['costo_envio']) > 0 ? soles(decimal(x['costo_envio'])) : 'Gratis'),
+      if (shalom) _Fila('Envío por Shalom', x['flete_destino'] == true ? 'Lo pagas al recoger' : decimal(x['costo_envio']) > 0 ? soles(decimal(x['costo_envio'])) : 'Gratis')
+      else if (envio) _Fila('Envío, ${x['zona']}', decimal(x['costo_envio']) > 0 ? soles(decimal(x['costo_envio'])) : 'Gratis'),
       if (decimal(x['descuento']) > 0) _Fila('Descuento ya incluido${[x['promocion'], if (x['cupon'] != null) 'cupón ${x['cupon']}'].nonNulls.map((n) => ', $n').join()}', '−${soles(decimal(x['descuento']))}'),
       const Divider(height: 22), Row(children: [Expanded(child: Text('Total', style: s.cuerpo(t: 18, peso: 700))), Text(soles(total), style: s.cuerpo(t: 20, peso: 700))]),
       const SizedBox(height: 18),
-      Text(envio ? 'Lo enviamos a ${x['direccion']}, ${x['distrito']}.' : 'Lo recoges en ${d.direccionCompleta}. ${d.web['horario'] ?? ''}', style: s.cuerpo(color: s.tenue)),
+      if (shalom) ...[Text('Lo recoge ${x['recibe']?['nombre'] ?? 'la persona que indicaste'}, con documento ${x['recibe']?['documento'] ?? ''}, en:', style: s.cuerpo(color: s.tenue)), const SizedBox(height: 8), FichaAgencia.pedido(x['agencia'] as Map)]
+      else Text(envio ? 'Lo enviamos a ${x['direccion']}, ${x['distrito']}.' : 'Lo recoges en ${d.direccionCompleta}. ${d.web['horario'] ?? ''}', style: s.cuerpo(color: s.tenue)),
     ]))));
   }
 }
@@ -151,6 +157,30 @@ class _Enlace extends StatelessWidget {
   }
 }
 
+/// Los datos del ticket de Shalom: con el número y el código se rastrea; con la clave se recoge.
+class _EnvioShalom extends StatelessWidget {
+  const _EnvioShalom({required this.x, required this.envio, required this.falta});
+  final Mapa x;
+  final Map envio;
+  final double falta;
+  @override
+  Widget build(BuildContext context) {
+    final c = Alcance.de(context), s = c.estilo, clave = envio['clave'];
+    Widget dato(String n, String v, {bool grande = false}) => Padding(padding: const EdgeInsets.only(right: 28, top: 12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(n, style: s.cuerpo(t: 14, color: s.tenue)),
+      Row(mainAxisSize: MainAxisSize.min, children: [Text(v, style: s.cuerpo(t: grande ? 30 : 22, peso: 700)), IconButton(tooltip: 'Copiar $n', onPressed: () { Clipboard.setData(ClipboardData(text: v)); avisar(context, 'Copiado'); }, icon: const Icon(Icons.copy, size: 18))]),
+    ]));
+    return Container(margin: const EdgeInsets.only(top: 28), padding: const EdgeInsets.all(22), width: double.infinity, decoration: BoxDecoration(color: s.suave, borderRadius: s.radio), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text('Tu envío por Shalom', style: s.titulo('S')),
+      Wrap(children: [dato('N.° de orden', '${envio['orden']}'), dato('Código de orden', '${envio['codigo']}')]),
+      const SizedBox(height: 10), OutlinedButton.icon(onPressed: () => c.abrir(Uri.parse(rastreoShalom)), icon: const Icon(Icons.open_in_new, size: 18), label: const Text('Rastrear en la web de Shalom')),
+      if (clave != null) ...[dato('Clave de recojo', '$clave', grande: true), Text('Dásela solo a quien va a recoger, y únicamente en la agencia.', style: s.cuerpo(t: 15))]
+      else if (envio['con_clave'] == true) Padding(padding: const EdgeInsets.only(top: 14), child: _Nota('Te faltan ${soles(falta)}. Cuando completes el pago verás aquí tu clave de recojo: sin ella Shalom no entrega el paquete.', Icons.lock_outline)),
+      if (x['flete_destino'] == true) Padding(padding: const EdgeInsets.only(top: 10), child: Text('El envío se lo pagas a Shalom al recoger.', style: s.cuerpo(t: 15))),
+    ]));
+  }
+}
+
 /// Cada paso con su hora: recibido, pagos con su código, comprobante, preparación y entrega.
 class _Pasos extends StatelessWidget {
   const _Pasos({required this.x, required this.d, required this.cancelado});
@@ -192,7 +222,10 @@ class _Pasos extends StatelessWidget {
       if (!alRecibir) ...pago,
       if (!cancelado) ...[
         _Paso('En preparación', hecho: actual >= 1, cuando: pasos['preparando'], texto: actual == 1 ? 'Estamos separando tus prendas.' : null),
-        envio ? _Paso('En camino', hecho: actual >= 2, cuando: pasos['enviado'], texto: actual == 2 ? 'Va a ${x['direccion']}, ${x['distrito']}.' : null)
+        if (x['courier'] == 'shalom') ...[
+          _Paso('Enviado por Shalom', hecho: actual >= 2, cuando: pasos['enviado'], texto: actual == 2 && x['envio']?['llego_at'] == null ? 'Va a la agencia ${x['agencia']?['nombre']}. Te avisaremos cuando llegue.' : null),
+          _Paso('En la agencia', hecho: actual >= 3 || x['envio']?['llego_at'] != null, cuando: x['envio']?['llego_at'], texto: actual == 2 && x['envio']?['llego_at'] != null ? 'Recógelo dentro de 48 horas: después Shalom cobra por guardarlo.' : null),
+        ] else envio ? _Paso('En camino', hecho: actual >= 2, cuando: pasos['enviado'], texto: actual == 2 ? 'Va a ${x['direccion']}, ${x['distrito']}.' : null)
             : _Paso('Listo para recoger', hecho: actual >= 2, cuando: pasos['listo'], texto: actual == 2 ? 'En ${d.direccionCompleta}. ${d.web['horario'] ?? ''}'.trim() : null),
         if (alRecibir) ...pago,
         _Paso('Entregado', hecho: actual >= 3, cuando: pasos['entregado']),

@@ -2,6 +2,7 @@
 library;
 
 import 'package:comun/comun.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../piezas/cliente.dart';
@@ -89,6 +90,54 @@ class _Pedido extends StatelessWidget {
   Map<String, String?> _datos(Sesion s) => {'cliente': _saludo, 'pedido': '${p['numero']}', 'total': soles(decimal(p['total'])), 'pagado': soles(_abonado), 'saldo': soles(_falta), 'enlace': s.enlaceWeb('pedido/${p['token']}'), 'direccion': s.datosWeb().direccionCompleta, 'horario': s.web['horario'] as String?};
   Future<void> _wa(BuildContext c, String clave, String titulo) { final s = Alcance.leer(c); return mandarWhatsapp(c, titulo: titulo, celular: '${p['telefono']}', mensaje: s.redactarWa(clave, _datos(s))); }
 
+  // ---------- Shalom ----------
+  bool get _shalom => p['courier'] == 'shalom';
+  Mapa get _agencia => Mapa.from(p['agencia'] as Map? ?? const {});
+  String get _lugar => {for (final k in ['distrito', 'provincia', 'departamento']) if ('${_agencia[k] ?? ''}'.isNotEmpty) '${_agencia[k]}'}.join(', ');
+  bool get _pagado => p['comprobante_id'] != null || p['pago_at'] != null;
+
+  /// Lo que pide el formulario de Shalom, listo para pegar.
+  String get _paraShalom => [
+    'Agencia: ${_agencia['nombre']}${_lugar.isEmpty ? '' : ' ($_lugar)'}', if ('${_agencia['direccion'] ?? ''}'.isNotEmpty) 'Dirección: ${_agencia['direccion']}', 'Recoge: ${p['recibe_nombre']}', 'Documento: ${p['recibe_doc']}', 'Celular: ${p['telefono']}',
+    'Paga el envío: ${p['flete_destino'] == true ? 'quien recoge' : 'la tienda'}', 'Contenido: ropa, ${listaDe(p['pedido_items']).fold(0, (a, i) => a + entero(i['cantidad']))} prendas',
+  ].join('\n');
+
+  Future<void> _waShalom(BuildContext c, Mapa e, {required bool llego}) {
+    final s = Alcance.leer(c);
+    return mandarWhatsapp(c, titulo: llego ? 'Avisar que ya llegó' : 'Avisar a $_saludo', celular: '${p['telefono']}', mensaje: s.redactarWa(llego ? 'shalom_llego' : 'shalom_enviado', {..._datos(s), 'agencia': '${_agencia['nombre']}${_lugar.isEmpty ? '' : ', $_lugar'}', 'direccion': _agencia['direccion'] as String?,
+      'orden': '${e['envio_orden']}', 'codigo': '${e['envio_codigo']}', 'clave': _pagado ? e['envio_clave'] as String? : null, 'saldo': _pagado ? null : soles(_falta)}));
+  }
+
+  /// Se anota lo que dice el ticket de Shalom. También sirve para corregirlo.
+  Future<void> _enviarShalom(BuildContext c) async {
+    final s = Alcance.leer(c), primera = p['envio_at'] == null, orden = TextEditingController(text: '${p['envio_orden'] ?? ''}'), codigo = TextEditingController(text: '${p['envio_codigo'] ?? ''}'), clave = TextEditingController(text: '${p['envio_clave'] ?? ''}');
+    final hecho = await abrirPanel<bool>(c, titulo: 'Envío por Shalom del pedido ${p['numero']}', ancho: 480, cuerpo: (_) => Builder(builder: (c) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const Text('Registra el paquete en Shalom y escribe aquí lo que sale en tu ticket.', style: TextStyle(color: Tinte.tenue)), const SizedBox(height: 12),
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        OutlinedButton.icon(onPressed: () { Clipboard.setData(ClipboardData(text: _paraShalom)); avisar(c, 'Datos copiados'); }, icon: const Icon(Icons.copy, size: 18), label: const Text('Copiar datos')),
+        OutlinedButton.icon(onPressed: () => s.abrir(Uri.parse('https://pro.shalom.pe/')), icon: const Icon(Icons.open_in_new, size: 18), label: const Text('Abrir Shalom Pro')),
+      ]), const SizedBox(height: 16),
+      CampoTexto('N.° de orden', orden, teclado: TextInputType.number, max: 12, formatos: soloDigitos, foco: true), const SizedBox(height: 14),
+      CampoTexto('Código de orden', codigo, max: 8, pista: 'C7P9'), const SizedBox(height: 14),
+      CampoTexto('Clave de recojo', clave, teclado: TextInputType.number, max: 4, formatos: soloDigitos, ayuda: 'Los 4 dígitos que creaste en Shalom. ${_pagado ? 'El cliente la verá en su pedido.' : 'El cliente la verá cuando complete su pago.'}'), const SizedBox(height: 18),
+      BotonEspera(primera ? 'Marcar como enviado' : 'Guardar', alTocar: () async {
+        if (clave.text.isEmpty && primera && !await confirmar(c, titulo: '¿Seguir sin la clave de recojo?', texto: 'Sin ella tu cliente no puede recoger. Tendrás que dársela tú.', si: 'Seguir sin clave')) return;
+        if (!c.mounted) return;
+        if (await intentar(c, () => s.s.rpc('registrar_envio', {'p_id': p['id'], 'p_orden': orden.text, 'p_codigo': codigo.text, 'p_clave': clave.text})) && c.mounted) Navigator.pop(c, true);
+      }),
+    ])));
+    if (hecho != true || !c.mounted) return;
+    s.contarPedidos().ignore();
+    if (primera) { await _waShalom(c, {'envio_orden': orden.text, 'envio_codigo': codigo.text.toUpperCase()}, llego: false); } else { avisar(c, 'Envío corregido'); }
+    otra();
+  }
+
+  Future<void> _llego(BuildContext c) async {
+    if (!await intentar(c, () => Alcance.leer(c).s.rpc('envio_llego', {'p_id': p['id']})) || !c.mounted) return;
+    await _waShalom(c, p, llego: true);
+    otra();
+  }
+
   Future<void> _mover(BuildContext c, String estado, {String? motivo}) async {
     final s = Alcance.leer(c);
     if (!await intentar(c, () => s.s.rpc('mover_pedido', {'p_id': p['id'], 'p_estado': estado, 'p_motivo': motivo}))) return;
@@ -160,6 +209,18 @@ class _Pedido extends StatelessWidget {
     otra();
   }
 
+  Widget _ficha(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    Row(crossAxisAlignment: CrossAxisAlignment.start, children: [const Icon(Icons.local_shipping_outlined, size: 20, color: Tinte.tenue), const SizedBox(width: 8), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text('Shalom, agencia ${_agencia['nombre']}', style: const TextStyle(fontWeight: FontWeight.w600)), if (_lugar.isNotEmpty) Text(_lugar), if ('${_agencia['direccion'] ?? ''}'.isNotEmpty) Text('${_agencia['direccion']}', style: const TextStyle(color: Tinte.tenue, fontSize: 14)), const SizedBox(height: 4),
+      Text('Recoge ${p['recibe_nombre']}, ${p['recibe_doc']}'),
+      if (p['envio_at'] != null) Padding(padding: const EdgeInsets.only(top: 4), child: Text('Orden ${p['envio_orden']}, código ${p['envio_codigo']}${p['envio_clave'] == null ? '' : ', clave ${p['envio_clave']}'}${p['envio_llego_at'] == null ? '' : '. En la agencia desde el ${momento(p['envio_llego_at'])}'}', style: const TextStyle(fontWeight: FontWeight.w600))),
+      if (!const ['entregado', 'cancelado'].contains(p['estado'])) Wrap(children: [
+        if (p['envio_at'] == null) TextButton(onPressed: () { Clipboard.setData(ClipboardData(text: _paraShalom)); avisar(context, 'Datos copiados'); }, child: const Text('Copiar datos para Shalom'))
+        else ...[TextButton(onPressed: () => _enviarShalom(context), child: const Text('Corregir envío')), TextButton(onPressed: () => Alcance.leer(context).abrir(Uri.parse('https://shalom.com.pe/rastrea')), child: const Text('Rastrear'))],
+      ]),
+    ]))]),
+  ]);
+
   @override
   Widget build(BuildContext context) {
     final s = Alcance.leer(context), estado = '${p['estado']}', pagado = p['comprobante_id'] != null, envio = p['entrega'] == 'envio', cerrado = estado == 'entregado' || estado == 'cancelado';
@@ -168,9 +229,9 @@ class _Pedido extends StatelessWidget {
       Row(children: [Expanded(child: Text('Pedido ${p['numero']}', style: titular(20))), Estado(nombresPedido[estado]!, estado)]), const SizedBox(height: 2),
       Text(momento(p['created_at']), style: const TextStyle(color: Tinte.tenue, fontSize: 14)), const SizedBox(height: 12),
       Dos('${p['razon_social'] ?? p['nombre']}', '${p['telefono']}${p['num_doc'] == '-' ? '' : ', ${nombresDocumento[p['tipo_doc']]} ${p['num_doc']}'}'), const SizedBox(height: 10),
-      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Icon(envio ? Icons.local_shipping_outlined : Icons.storefront_outlined, size: 20, color: Tinte.tenue), const SizedBox(width: 8), Expanded(child: Text(envio ? '${p['zona']}: $direccion${'${p['referencia'] ?? ''}'.isEmpty ? '' : ' (${p['referencia']})'}' : 'Recoge en la tienda'))]), const Divider(height: 24),
+      if (_shalom) _ficha(context) else Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Icon(envio ? Icons.local_shipping_outlined : Icons.storefront_outlined, size: 20, color: Tinte.tenue), const SizedBox(width: 8), Expanded(child: Text(envio ? '${p['zona']}: $direccion${'${p['referencia'] ?? ''}'.isEmpty ? '' : ' (${p['referencia']})'}' : 'Recoge en la tienda'))]), const Divider(height: 24),
       for (final i in listaDe(p['pedido_items'])) Renglon('${i['cantidad']} × ${i['descripcion']}, talla ${i['talla']} ${'${i['color']}'.toLowerCase()}', soles(decimal(i['total']))),
-      if (envio) Renglon('Envío', decimal(p['costo_envio']) == 0 ? 'Gratis' : soles(decimal(p['costo_envio']))), if (decimal(p['descuento']) > 0) Renglon([if (p['promocion'] != null) '${p['promocion']}', if (p['cupon'] != null) 'Cupón ${p['cupon']}'].join(' y '), 'Incluye −${soles(decimal(p['descuento']))}'), Renglon('Total', soles(decimal(p['total'])), fuerte: true),
+      if (envio) Renglon(_shalom ? 'Envío por Shalom' : 'Envío', p['flete_destino'] == true ? 'Lo paga al recoger' : decimal(p['costo_envio']) == 0 ? 'Gratis' : soles(decimal(p['costo_envio']))), if (decimal(p['descuento']) > 0) Renglon([if (p['promocion'] != null) '${p['promocion']}', if (p['cupon'] != null) 'Cupón ${p['cupon']}'].join(' y '), 'Incluye −${soles(decimal(p['descuento']))}'), Renglon('Total', soles(decimal(p['total'])), fuerte: true),
       if (!pagado && !cerrado) _Reserva(p),
       _Pagos(p, abonado: _abonado, falta: _falta, alQuitar: s.activa && s.esAdmin && !pagado && !cerrado ? (g) => _quitar(context, g) : null),
       if ('${p['nota'] ?? ''}'.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text('Nota: ${p['nota']}', style: const TextStyle(color: Tinte.tenue))), const SizedBox(height: 10),
@@ -183,11 +244,14 @@ class _Pedido extends StatelessWidget {
           if (!pagado) FilledButton(onPressed: () => _cobrar(context), child: Text(p['pago_at'] != null ? 'Emitir comprobante' : _abonado > 0 ? 'Cobrar ${soles(_falta)}' : 'Confirmar pago')),
           if (!pagado && p['pago_at'] == null) OutlinedButton(onPressed: () => _parte(context), child: const Text('Anotar una parte')),
           if (estado == 'nuevo' && !pagado) OutlinedButton(onPressed: () => _mover(context, 'preparando'), child: const Text('Preparar')),
-          if (const ['nuevo', 'preparando'].contains(estado)) OutlinedButton(onPressed: () => _mover(context, envio ? 'enviado' : 'listo'), child: Text(envio ? 'Ya salió' : 'Está listo')),
+          if (_shalom) ...[
+            if (const ['nuevo', 'preparando'].contains(estado)) OutlinedButton.icon(onPressed: () => _enviarShalom(context), icon: const Icon(Icons.local_shipping_outlined, size: 19), label: const Text('Enviar por Shalom')),
+            if (estado == 'enviado' && p['envio_at'] != null && p['envio_llego_at'] == null) OutlinedButton(onPressed: () => _llego(context), child: const Text('Llegó a la agencia')),
+          ] else if (const ['nuevo', 'preparando'].contains(estado)) OutlinedButton(onPressed: () => _mover(context, envio ? 'enviado' : 'listo'), child: Text(envio ? 'Ya salió' : 'Está listo')),
           if (pagado) FilledButton(onPressed: () => _mover(context, 'entregado'), child: const Text('Entregado')),
         ],
-        OutlinedButton.icon(onPressed: () => !pagado && !cerrado ? _wa(context, p['pago_at'] != null ? 'pedido_confirmado' : _abonado > 0 ? 'pedido_parte' : 'pedido_pendiente', 'Escribir al cliente') : _wa(context, const {'listo': 'pedido_listo', 'enviado': 'pedido_enviado', 'entregado': 'pedido_entregado'}[estado] ?? 'pedido_confirmado', 'Escribir al cliente'), icon: const IconoWhatsapp(t: 19, color: Color(0xFF1B7F4B)), label: const Text('WhatsApp')),
-        if (envio && !cerrado) OutlinedButton(onPressed: () => s.abrir(Uri.parse('https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent('$direccion, Perú')}')), child: const Text('Mapa')),
+        OutlinedButton.icon(onPressed: () => _shalom && estado == 'enviado' && p['envio_at'] != null ? _waShalom(context, p, llego: p['envio_llego_at'] != null) : !pagado && !cerrado ? _wa(context, p['pago_at'] != null ? 'pedido_confirmado' : _abonado > 0 ? 'pedido_parte' : 'pedido_pendiente', 'Escribir al cliente') : _wa(context, const {'listo': 'pedido_listo', 'enviado': 'pedido_enviado', 'entregado': 'pedido_entregado'}[estado] ?? 'pedido_confirmado', 'Escribir al cliente'), icon: const IconoWhatsapp(t: 19, color: Color(0xFF1B7F4B)), label: const Text('WhatsApp')),
+        if (envio && !_shalom && !cerrado) OutlinedButton(onPressed: () => s.abrir(Uri.parse('https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent('$direccion, Perú')}')), child: const Text('Mapa')),
         if (s.activa && !pagado && !cerrado) TextButton(style: TextButton.styleFrom(foregroundColor: Tinte.mal), onPressed: () async { final m = await pedirTexto(context, titulo: '¿Cancelar el pedido ${p['numero']}?', etiqueta: 'Motivo', si: 'Cancelar pedido', ayuda: 'El cliente lo verá en el seguimiento.${_abonado > 0 ? ' Ya pagó ${soles(_abonado)}: tendrás que devolverlos.' : ''}', peligro: true); if (m != null && context.mounted) await _mover(context, 'cancelado', motivo: m); }, child: const Text('Cancelar')),
       ]),
     ]));

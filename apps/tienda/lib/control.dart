@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'config.dart';
+import 'paginas/shalom.dart' show Agencia;
 
 class ErrorServidor implements Exception {
   ErrorServidor(this.mensaje, [this.campo]);
@@ -181,6 +182,10 @@ class Control extends ChangeNotifier {
     if (accion == 'ofertas') return '$base/catalogo?ofertas=si';
     return '$base/$accion';
   }
+
+  /// Agencias de Shalom. Se piden una vez, cuando el comprador elige ese envío.
+  Future<List<Agencia>>? _agencias;
+  Future<List<Agencia>> agencias() => _agencias ??= rpc('agencias_envio', const {}).then((r) => [for (final x in r as List? ?? const []) Agencia.de(x as List)]).onError((Object e, _) { _agencias = null; throw e; });
 
   /// Dirección completa para compartir.
   String enlace(String accion) {

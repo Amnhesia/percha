@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tienda/control.dart';
 import 'package:tienda/main.dart';
+import 'package:tienda/paginas/shalom.dart';
 
 /// Respuestas reales del servidor, guardadas de una tienda de prueba.
 Mapa dato(String n) => Mapa.from(jsonDecode(File('test/datos/$n.json').readAsStringSync()) as Map);
@@ -314,6 +315,134 @@ void main() {
       await tocar(t, find.text('Hacer pedido'));
       final d = x.de('crear_pedido')!['p_datos'] as Map;
       expect((d['tipo_doc'], d['num_doc'], d['nombre']), ('6', '20131312955', 'EMPRESA DE PRUEBA S.A.C.'));
+      expect(t.takeException(), isNull);
+    });
+  }
+
+  // ---------- Shalom ----------
+  final agencias = [
+    [7, 'Av Tahuantinsuyo', 'Av. Tahuantinsuyo N° 739', 'La Esperanza', 'Trujillo', 'La Libertad', -8.08, -79.04, 'Lunes a sábados de 8:00 a 20:00'],
+    [9, 'Morropon', 'Jr. Adrianzén N° 099', 'Morropon', 'Morropon', 'Piura', -5.18, -79.97, 'Lunes a sábados de 8:00 a 18:00'],
+    [11, 'Fiori', 'Av. Miguel Angel N° 235, cerca de Av. Trujillo', 'San Martin de Porres', 'Lima', 'Lima', null, null, null],
+  ];
+  Tienda conShalom({Object? costo, List<List<Object?>>? lista}) {
+    final d = dato('tienda');
+    return Tienda()..respuestas['tienda_publica'] = {...d, 'web': {...d['web'] as Map, 'shalom': {'costo': costo, 'plazo': '2 a 4 días'}, 'pagos': ['yape', 'contraentrega']}}..respuestas['agencias_envio'] = lista ?? agencias..respuestas[consulta] = {'fuente': 'dni', 'nombre': 'JUAN PEREZ PRUEBA'};
+  }
+
+  test('las agencias se buscan por ciudad, distrito o calle, sin tildes', () {
+    final l = [for (final x in agencias) Agencia.de(x)];
+    List<int> ids(String q) => [for (final a in buscarAgencias(l, q)) a.id];
+    expect(ids(''), [7, 9, 11]);
+    expect(ids('trujillo'), [7, 11], reason: 'primero las que están en Trujillo, luego las de una calle con ese nombre');
+    expect(ids('adrianzen 099'), [9]);
+    expect(ids('Tahuantinsuyo LA LIBERTAD'), [7]);
+    expect(ids('zzz'), isEmpty);
+    expect(l[1].lugar, 'Morropon, Piura', reason: 'no repite el distrito que se llama como la provincia');
+    expect(l[0].km((lat: -8.11, lng: -79.03)), closeTo(3.5, .3));
+  });
+
+  for (final (cual, tam) in const [('computadora', Size(1366, 900)), ('celular', Size(360, 740))]) {
+    testWidgets('envío por Shalom: se elige la agencia y el DNI es de quien recoge ($cual)', (t) async {
+      final x = conShalom();
+      await abrir(t, '/retama/bolsa', tamano: tam, tienda: x, bolsa: {varianteConStock['id'] as String: 1});
+      expect(x.de('agencias_envio'), isNull, reason: 'la lista se pide solo si elige Shalom');
+      expect(find.text('Pago al recibir').evaluate().isNotEmpty || find.textContaining('al recibir').evaluate().isNotEmpty || find.textContaining('Al recibir').evaluate().isNotEmpty, isTrue);
+      await tocar(t, find.text('Agencia Shalom, a todo el Perú'));
+      expect(find.textContaining('El envío se lo pagas a Shalom al recoger'), findsOneWidget);
+      expect(find.text('Al recoger'), findsOneWidget, reason: 'en el resumen no se suma');
+      expect(find.widgetWithText(TextField, 'DNI (opcional)'), findsNothing);
+      await tocar(t, find.text('Hacer pedido'));
+      expect(find.text('Elige la agencia de Shalom donde recogerás'), findsWidgets);
+      expect(x.de('crear_pedido'), isNull);
+
+      await tocar(t, find.text('Elegir agencia'));
+      expect(find.text('3 agencias'), findsOneWidget);
+      await t.enterText(find.widgetWithText(TextField, 'Ciudad, distrito o calle'), 'esperanza');
+      await asentar(t);
+      expect(find.text('1 agencia'), findsOneWidget);
+      expect(t.takeException(), isNull);
+      await t.tap(find.text('Av Tahuantinsuyo'));
+      await asentar(t);
+      expect(find.text('Agencia Av Tahuantinsuyo'), findsOneWidget);
+      expect(find.text('Lunes a sábados de 8:00 a 20:00'), findsOneWidget);
+
+      await escribe(t, 'DNI', '00000001');
+      expect(campo(t, 'Nombre y apellidos').controller!.text, 'Juan Perez Prueba');
+      await t.enterText(find.widgetWithText(TextField, 'Celular con WhatsApp'), '987123456');
+      await tocar(t, find.text('Yape'));
+      await tocar(t, find.textContaining('Acepto que'));
+      await tocar(t, find.text('Hacer pedido'));
+      final d = x.de('crear_pedido')!['p_datos'] as Map;
+      expect({for (final k in ['entrega', 'courier', 'agencia_id', 'recibe_doc', 'recibe_nombre', 'num_doc', 'metodo_pago']) k: d[k]},
+        {'entrega': 'envio', 'courier': 'shalom', 'agencia_id': 7, 'recibe_doc': '00000001', 'recibe_nombre': 'Juan Perez Prueba', 'num_doc': '00000001', 'metodo_pago': 'yape'});
+      expect(d.containsKey('zona'), isFalse);
+      expect(t.takeException(), isNull);
+    });
+  }
+
+  testWidgets('puede recoger otra persona, y si la tienda cobra el envío se suma', (t) async {
+    final x = conShalom(costo: 15);
+    await abrir(t, '/retama/bolsa', tienda: x, bolsa: {varianteConStock['id'] as String: 1});
+    await tocar(t, find.text('Agencia Shalom, a todo el Perú'));
+    expect(find.text('S/ 15.00'), findsNWidgets(2), reason: 'en la opción y en el resumen');
+    await tocar(t, find.text('Elegir agencia'));
+    await t.tap(find.text('Morropon'));
+    await asentar(t);
+    await t.enterText(find.widgetWithText(TextField, 'Nombre y apellidos'), 'Lucía Prueba');
+    await t.enterText(find.widgetWithText(TextField, 'Celular con WhatsApp'), '987123456');
+    await tocar(t, find.text('Recoge otra persona'));
+    expect(find.widgetWithText(TextField, 'DNI (opcional)'), findsOneWidget, reason: 'quien compra ya no lo necesita');
+    await tocar(t, find.text('Yape'));
+    await tocar(t, find.textContaining('Acepto que'));
+    await tocar(t, find.text('Hacer pedido'));
+    expect(find.text('Escribe el DNI de quien recoge'), findsWidgets);
+    await escribe(t, 'DNI o carné de quien recoge', '00000002');
+    expect(campo(t, 'Nombre y apellidos de quien recoge').controller!.text, 'Juan Perez Prueba');
+    expect(campo(t, 'Nombre y apellidos').controller!.text, 'Lucía Prueba');
+    await tocar(t, find.text('Hacer pedido'));
+    final d = x.de('crear_pedido')!['p_datos'] as Map;
+    expect((d['nombre'], d['recibe_nombre'], d['recibe_doc'], d['agencia_id']), ('Lucía Prueba', 'Juan Perez Prueba', '00000002', 9));
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('sin la lista de Shalom, la agencia se escribe; sin pago adelantado, Shalom no se ofrece', (t) async {
+    final x = conShalom(lista: []);
+    await abrir(t, '/retama/bolsa', tienda: x, bolsa: {varianteConStock['id'] as String: 1});
+    await tocar(t, find.text('Agencia Shalom, a todo el Perú'));
+    await t.enterText(find.widgetWithText(TextField, 'Agencia de Shalom y ciudad'), 'Cutervo, Cajamarca');
+    await escribe(t, 'DNI', '00000001');
+    await t.enterText(find.widgetWithText(TextField, 'Celular con WhatsApp'), '987123456');
+    await tocar(t, find.text('Yape'));
+    await tocar(t, find.textContaining('Acepto que'));
+    await tocar(t, find.text('Hacer pedido'));
+    expect((x.de('crear_pedido')!['p_datos'] as Map)['agencia'], 'Cutervo, Cajamarca');
+
+    final y = conShalom();
+    ((y.respuestas['tienda_publica'] as Map)['web'] as Map)['pagos'] = ['contraentrega'];
+    await t.pumpWidget(const SizedBox());
+    await abrir(t, '/retama/bolsa', tienda: y, bolsa: {varianteConStock['id'] as String: 1});
+    expect(find.text('Agencia Shalom, a todo el Perú'), findsNothing);
+    expect(t.takeException(), isNull);
+  });
+
+  for (final (cual, tam) in const [('computadora', Size(1366, 1000)), ('celular', Size(360, 740))]) {
+    testWidgets('el estado de un envío por Shalom: orden, llegada y clave solo con el pago completo ($cual)', (t) async {
+      final x = Tienda(), base = {...dato('pedido'), 'estado': 'enviado', 'courier': 'shalom', 'flete_destino': true, 'costo_envio': 0, 'total': 100, 'pagado': false, 'metodo_pago': 'yape', 'abonado': 60, 'falta': 40, 'comprobante_token': null, 'abonos': <Object>[], 'pasos': {'enviado': '2026-12-29T15:00:00Z'},
+        'recibe': {'nombre': 'Juan', 'documento': '•••••912'}, 'agencia': {'nombre': 'Av Tahuantinsuyo', 'direccion': 'Av. Tahuantinsuyo N° 739', 'distrito': 'La Esperanza', 'provincia': 'Trujillo', 'departamento': 'La Libertad', 'horario': 'Lunes a sábados de 8:00 a 20:00', 'lat': -8.08, 'lng': -79.04},
+        'pago': {'destino': '987654321', 'titular': 'Rosa', 'qr': null}, 'envio': {'orden': '12345678', 'codigo': 'C7P9', 'llego_at': null, 'con_clave': true, 'clave': null}};
+      x.respuestas['pedido_publico'] = base;
+      await abrir(t, '/retama/pedido/abc', tamano: tam, tienda: x);
+      for (final n in ['Tu envío por Shalom', '12345678', 'C7P9', 'Rastrear en la web de Shalom', 'Enviado por Shalom', 'En la agencia', 'Agencia Av Tahuantinsuyo', 'Lo pagas al recoger']) { expect(find.text(n), findsOneWidget, reason: n); }
+      expect(find.textContaining('Te faltan S/ 40.00. Cuando completes el pago verás aquí tu clave'), findsOneWidget);
+      expect(find.text('Clave de recojo'), findsNothing);
+      expect(t.takeException(), isNull);
+      x.respuestas['pedido_publico'] = {...base, 'pagado': true, 'pago': null, 'abonado': 100, 'falta': 0, 'envio': {'orden': '12345678', 'codigo': 'C7P9', 'llego_at': '2026-12-30T15:00:00Z', 'con_clave': true, 'clave': '4821'}};
+      await t.pump(const Duration(seconds: 20));
+      await asentar(t);
+      expect(find.text('4821'), findsOneWidget);
+      expect(find.textContaining('Tu pedido ya está en la agencia'), findsOneWidget);
+      expect(find.textContaining('dentro de 48 horas'), findsOneWidget);
       expect(t.takeException(), isNull);
     });
   }

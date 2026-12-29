@@ -25,6 +25,7 @@ List<Mapa> _ventajas(DatosTienda d) {
   final gratis = d.web['envio_gratis_desde'];
   return [
     if (d.zonas.isNotEmpty || d.prendas.isEmpty) {'icono': 'envio', 'titulo': gratis == null ? 'Envíos a domicilio' : 'Envío gratis desde ${soles(decimal(gratis))}', 'texto': 'Elige tu zona al comprar.'},
+    if (d.shalom != null) {'icono': 'envio', 'titulo': 'A todo el Perú por Shalom', 'texto': 'Recoges en la agencia que elijas.'},
     if (d.web['recojo'] != false) {'icono': 'tienda', 'titulo': 'Recoge en tienda', 'texto': d.direccionCompleta.isEmpty ? 'Te avisamos cuando esté listo.' : d.direccionCompleta},
     {'icono': 'cambio', 'titulo': 'Cambios de talla', 'texto': 'Con tu comprobante y la etiqueta puesta.'},
     {'icono': 'whatsapp', 'titulo': 'Te ayudamos a elegir', 'texto': 'Escríbenos con tus medidas.'},

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../control.dart';
 import '../marco_web.dart';
 import 'prenda.dart' show Contador;
+import 'shalom.dart';
 
 /// Bolsa y datos del pedido en una sola página.
 class PaginaBolsa extends StatefulWidget {
@@ -14,12 +15,39 @@ class PaginaBolsa extends StatefulWidget {
 }
 
 class _PaginaBolsaState extends State<PaginaBolsa> {
-  final t = {for (final k in ['nombre', 'telefono', 'correo', 'num_doc', 'direccion', 'distrito', 'referencia', 'nota', 'paga', 'cupon']) k: TextEditingController()};
-  final claves = <String, GlobalKey>{for (final k in ['nombre', 'telefono', 'correo', 'num_doc', 'direccion', 'distrito', 'zona', 'metodo_pago', 'acepta', 'cupon']) k: GlobalKey()};
+  final t = {for (final k in ['nombre', 'telefono', 'correo', 'num_doc', 'direccion', 'distrito', 'referencia', 'nota', 'paga', 'cupon', 'agencia', 'recibe_doc', 'recibe_nombre']) k: TextEditingController()};
+  final claves = <String, GlobalKey>{for (final k in ['nombre', 'telefono', 'correo', 'num_doc', 'direccion', 'distrito', 'zona', 'metodo_pago', 'acepta', 'cupon', 'recibe_doc', 'recibe_nombre']) k: GlobalKey()};
   String? entrega, zona, pago;
   String tipoDoc = '1';
   bool acepta = false, enviando = false;
   Map<String, String> errores = {};
+
+  // ---------- Envío por Shalom ----------
+  Agencia? agencia;
+  List<Agencia>? agencias;          // null: todavía no se piden. Vacía: el comprador escribe la suya.
+  bool otro = false;                // recoge una persona distinta de quien compra
+  Future<void> _pedirAgencias(Control c) async {
+    List<Agencia> l;
+    try { l = await c.agencias(); } catch (_) { l = const []; }
+    if (mounted) setState(() => agencias = l);
+  }
+  Future<void> _elegirAgencia() async {
+    final a = await elegirAgencia(context, agencias!);
+    if (a != null && mounted) setState(() { agencia = a; errores = {...errores}..remove('zona'); });
+  }
+
+  /// Quien recoge también se busca por su DNI.
+  int _nr = 0;
+  Future<void> _quienRecoge(Control c, String v) async {
+    final yo = ++_nr;
+    if (!RegExp(r'^\d{8}$').hasMatch(v) || t['recibe_nombre']!.text.trim().isNotEmpty) return;
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+    if (!mounted || yo != _nr) return;
+    try {
+      final r = Mapa.from(await c.funcion('percha-consulta-documento', {'web': c.clave, 'tipo': 'dni', 'numero': v}).timeout(const Duration(seconds: 12)) as Map), n = '${r['nombre'] ?? ''}'.trim();
+      if (mounted && yo == _nr && n.isNotEmpty && t['recibe_nombre']!.text.trim().isEmpty) setState(() { t['recibe_nombre']!.text = enTitulo(n); errores = {...errores}..remove('recibe_nombre'); });
+    } catch (_) {/* se escribe a mano */}
+  }
 
   // ---------- DNI o RUC: llena lo demás ----------
   String nota = '';
@@ -99,6 +127,7 @@ class _PaginaBolsaState extends State<PaginaBolsa> {
 
   Future<void> _pedir(Control c, String ent, String? met) async {
     String v(String k) => t[k]!.text.trim();
+    final shalom = ent == 'shalom', aparte = shalom && (otro || tipoDoc == '6'), rDoc = aparte ? 'recibe_doc' : 'num_doc', rNombre = aparte ? 'recibe_nombre' : 'nombre';
     final e = <String, String>{
       if (tipoDoc == '6' && v('num_doc').isEmpty) 'num_doc': 'Escribe el RUC para tu factura',
       if (v('num_doc').isNotEmpty && !documentoValido(tipoDoc, v('num_doc'))) 'num_doc': tipoDoc == '1' ? 'El DNI tiene 8 dígitos' : 'Revisa el número de RUC',
@@ -108,24 +137,29 @@ class _PaginaBolsaState extends State<PaginaBolsa> {
       if (ent == 'envio' && zona == null) 'zona': 'Elige la zona de envío',
       if (ent == 'envio' && v('direccion').isEmpty) 'direccion': 'Escribe la dirección',
       if (ent == 'envio' && v('distrito').isEmpty) 'distrito': 'Escribe el distrito',
+      if (shalom && agencia == null && ((agencias ?? const []).isNotEmpty || v('agencia').length < 5)) 'zona': (agencias ?? const []).isEmpty ? 'Escribe la agencia de Shalom donde recogerás' : 'Elige la agencia de Shalom donde recogerás',
+      if (shalom && !(aparte ? RegExp(r'^(\d{8}|[A-Za-z0-9]{9,12})$') : RegExp(r'^\d{8}$')).hasMatch(v(rDoc))) rDoc: aparte ? 'Escribe el DNI de quien recoge' : 'Escribe tu DNI: Shalom lo pide para entregarte',
+      if (shalom && !v(rNombre).contains(' ')) rNombre: aparte ? 'Escribe el nombre y los apellidos de quien recoge' : 'Escribe tu nombre y apellidos, como en tu DNI',
       if (met == 'en_linea' && v('correo').isEmpty) 'correo': 'Escríbelo: ahí te llega la constancia del pago',
       if (met == null) 'metodo_pago': 'Elige cómo vas a pagar',
       if (!acepta) 'acepta': 'Marca esta casilla para continuar',
     };
     setState(() => errores = e);
-    if (e.isNotEmpty) return _error(e.keys.first, e.values.first);
+    // Se lleva a la persona al primero que falta, en el orden de la página.
+    if (e.isNotEmpty) { final k = claves.keys.where((k) => k == 'zona').followedBy(['direccion', 'distrito', 'num_doc', 'nombre', 'telefono', 'correo', 'recibe_doc', 'recibe_nombre', 'metodo_pago', 'acepta']).firstWhere(e.containsKey); return _error(k, e[k]!); }
     setState(() => enviando = true);
     try {
       final r = Mapa.from(await c.rpc('crear_pedido', {'p_clave': c.clave, 'p_datos': {
-        for (final k in ['nombre', 'telefono', 'correo', 'direccion', 'distrito', 'referencia', 'nota', 'paga']) k: v(k),
-        'tipo_doc': v('num_doc').isEmpty ? '0' : tipoDoc, 'num_doc': v('num_doc'), 'entrega': ent, 'zona': zona, 'metodo_pago': met, 'acepta': acepta, 'cupon': c.cupon?['codigo'],
+        for (final k in ['nombre', 'telefono', 'correo', if (!shalom) ...['direccion', 'distrito', 'referencia'], 'nota', 'paga']) k: v(k),
+        'tipo_doc': v('num_doc').isEmpty ? '0' : tipoDoc, 'num_doc': v('num_doc'), 'entrega': shalom ? 'envio' : ent, if (!shalom) 'zona': zona, if (shalom) ...{'courier': 'shalom', if (agencia != null) 'agencia_id': agencia!.id else 'agencia': v('agencia'), 'recibe_doc': v(rDoc), 'recibe_nombre': v(rNombre)}, 'metodo_pago': met, 'acepta': acepta, 'cupon': c.cupon?['codigo'],
       }, 'p_items': [for (final l in c.lineas) {'variante_id': l.variante.id, 'cantidad': l.cantidad}]}) as Map);
       await c.vaciar();
       if (mounted) irA(context, c, 'pedido/${r['token']}');
     } on ErrorServidor catch (x) {
       if (!mounted) return;
       setState(() => enviando = false);
-      claves.containsKey(x.campo) ? _error(x.campo!, x.mensaje) : avisar(context, x.mensaje);
+      final campo = aparte ? x.campo : const {'recibe_doc': 'num_doc', 'recibe_nombre': 'nombre'}[x.campo] ?? x.campo;
+      claves.containsKey(campo) ? _error(campo!, x.mensaje) : avisar(context, x.mensaje);
     }
   }
 
@@ -138,10 +172,11 @@ class _PaginaBolsaState extends State<PaginaBolsa> {
       return MarcoWeb(titulo: 'Mi bolsa', hijo: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('Tu bolsa está vacía', style: s.titulo('L', disponible: 700)), const SizedBox(height: 10), Text('Agrega las prendas que te gusten y vuelve aquí para pedirlas.', style: s.cuerpo(t: 17)), const SizedBox(height: 22), FilledButton(onPressed: () => irA(context, c, 'catalogo'), child: const Text('Ver catálogo'))]));
     }
-    final zonas = d.zonas, recojo = d.web['recojo'] != false, ent = entrega ?? (recojo ? 'recojo' : 'envio');
-    final pagos = [for (final x in (d.web['pagos'] as List? ?? const [])) '$x'], met = pago ?? (pagos.length == 1 ? pagos.first : null);
+    final zonas = d.zonas, recojo = d.web['recojo'] != false, porShalom = d.shalom != null && (d.web['pagos'] as List? ?? const []).any((x) => x != 'contraentrega') ? d.shalom : null,
+        formas = [if (recojo) 'recojo', if (zonas.isNotEmpty) 'envio', if (porShalom != null) 'shalom'], ent = entrega ?? formas.firstOrNull ?? 'envio', shalom = ent == 'shalom' && porShalom != null;
+    final pagos = [for (final x in (d.web['pagos'] as List? ?? const [])) if (!shalom || x != 'contraentrega') '$x'], met = pagos.contains(pago) ? pago : pagos.length == 1 ? pagos.first : null;
     final z = zonas.where((x) => x.nombre == zona).firstOrNull, gratis = d.web['envio_gratis_desde'] == null ? null : decimal(d.web['envio_gratis_desde']);
-    final promos = c.promociones, neto = redondear(c.subtotal - c.descuentoPromo - c.descuento), libre = gratis != null && neto >= gratis, envio = ent == 'envio' && z != null ? (libre ? 0.0 : z.costo) : 0.0, total = redondear(neto + envio);
+    final promos = c.promociones, neto = redondear(c.subtotal - c.descuentoPromo - c.descuento), libre = gratis != null && neto >= gratis, envio = shalom ? (libre ? 0.0 : porShalom.costo ?? 0.0) : ent == 'envio' && z != null ? (libre ? 0.0 : z.costo) : 0.0, total = redondear(neto + envio);
     String detalle() => [for (final x in l) '- ${x.cantidad} × ${x.prenda.nombre}, talla ${x.variante.talla}, ${x.variante.color.toLowerCase()}: ${soles(x.total)}'].join('\n');
     String mensaje() => redactar('bolsa', {'tienda': d.nombre, 'detalle': detalle(), 'total': soles(neto)}, propios: d.mensajes);
 
@@ -162,8 +197,18 @@ class _PaginaBolsaState extends State<PaginaBolsa> {
       ])),
       if (d.conPrecios) ...[
         seccion('Entrega'), error('zona'),
-        if (recojo && zonas.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: SegmentedButton<String>(segments: const [ButtonSegment(value: 'recojo', label: Text('Recojo en tienda')), ButtonSegment(value: 'envio', label: Text('Envío'))], selected: {ent}, showSelectedIcon: false, onSelectionChanged: (v) => setState(() { entrega = v.first; _direccion(v.first); }))),
-        if (ent == 'recojo') Padding(padding: const EdgeInsets.only(top: 12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        if (porShalom != null) RadioGroup<String>(groupValue: ent, onChanged: (v) { setState(() { entrega = v; errores = {...errores}..remove('zona'); _direccion(v ?? ''); }); if (v == 'shalom' && agencias == null) _pedirAgencias(c); }, child: Column(children: [
+          for (final (k, n, x, precio) in [
+            ('recojo', 'Recojo en tienda', d.direccionCompleta, 'Gratis'), ('envio', 'Envío a domicilio', 'Según tu zona', ''),
+            ('shalom', 'Agencia Shalom, a todo el Perú', [if (porShalom.costo == null) 'El envío se lo pagas a Shalom al recoger', if (porShalom.plazo.isNotEmpty) 'Demora ${porShalom.plazo}'].join('. '), porShalom.costo == null ? '' : libre || porShalom.costo == 0 ? 'Gratis' : soles(porShalom.costo!)),
+          ]) if (formas.contains(k)) RadioListTile<String>(value: k, contentPadding: EdgeInsets.zero, title: Text(n, style: s.cuerpo(peso: 600)), subtitle: x.isEmpty ? null : Text(x), secondary: precio.isEmpty ? null : Text(precio, style: s.cuerpo(peso: 600))),
+        ]))
+        else if (recojo && zonas.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: SegmentedButton<String>(segments: const [ButtonSegment(value: 'recojo', label: Text('Recojo en tienda')), ButtonSegment(value: 'envio', label: Text('Envío'))], selected: {ent}, showSelectedIcon: false, onSelectionChanged: (v) => setState(() { entrega = v.first; _direccion(v.first); }))),
+        if (shalom) Padding(padding: const EdgeInsets.only(top: 10), child: agencias == null ? const Padding(padding: EdgeInsets.all(12), child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4)))
+            : agencias!.isEmpty ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [campo('agencia', 'Agencia de Shalom y ciudad'), TextButton.icon(onPressed: () => c.abrir(Uri.parse('https://shalom.com.pe/agencias')), icon: const Icon(Icons.open_in_new, size: 18), label: const Text('Ver las agencias en la web de Shalom'))])
+            : agencia == null ? OutlinedButton.icon(onPressed: _elegirAgencia, icon: const Icon(Icons.search, size: 20), label: const Text('Elegir agencia'))
+            : FichaAgencia.de(agencia!, alCambiar: _elegirAgencia))
+        else if (ent == 'recojo') Padding(padding: const EdgeInsets.only(top: 12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('${d.direccionCompleta}\n${d.web['horario'] ?? ''}'.trim(), style: s.cuerpo()),
           if (d.permiteMapa) TextButton.icon(onPressed: () => c.abrir(Uri.parse(enlaceMapa(d))), icon: const Icon(Icons.place_outlined, size: 19), label: const Text('Cómo llegar')),
         ]))
@@ -175,9 +220,18 @@ class _PaginaBolsaState extends State<PaginaBolsa> {
         if (!d.personal) Padding(padding: const EdgeInsets.only(top: 14), child: SegmentedButton<String>(segments: const [ButtonSegment(value: '1', label: Text('Boleta')), ButtonSegment(value: '6', label: Text('Factura'))], selected: {tipoDoc}, showSelectedIcon: false, onSelectionChanged: (v) => _tipo(v.first))),
         Padding(key: claves['num_doc'], padding: const EdgeInsets.only(top: 14), child: TextField(controller: t['num_doc'], keyboardType: TextInputType.number, inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(d.personal ? 8 : 11)],
           onChanged: (v) { errores = {...errores}..remove('num_doc'); _documento(c, v, ent); },
-          decoration: InputDecoration(labelText: tipoDoc == '1' ? 'DNI (opcional)' : 'RUC', errorText: errores['num_doc'], suffixIcon: buscando ? const Padding(padding: EdgeInsets.all(14), child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))) : null,
-            helper: Semantics(liveRegion: true, child: Text(nota.isNotEmpty ? nota : tipoDoc == '6' ? 'Al escribirlo se llenan los datos de tu empresa.' : 'Al escribirlo se llena tu nombre.${d.personal ? '' : ' Es obligatorio si tu compra pasa de S/ 700.'}'))))),
+          decoration: InputDecoration(labelText: tipoDoc == '6' ? 'RUC' : shalom && !otro ? 'DNI' : 'DNI (opcional)', errorText: errores['num_doc'], suffixIcon: buscando ? const Padding(padding: EdgeInsets.all(14), child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))) : null,
+            helper: Semantics(liveRegion: true, child: Text(nota.isNotEmpty ? nota : tipoDoc == '6' ? 'Al escribirlo se llenan los datos de tu empresa.' : shalom && !otro ? 'Shalom te lo pedirá para entregarte el paquete. Al escribirlo se llena tu nombre.' : 'Al escribirlo se llena tu nombre.${d.personal ? '' : ' Es obligatorio si tu compra pasa de S/ 700.'}'))))),
         campo('nombre', tipoDoc == '6' ? 'Razón social' : 'Nombre y apellidos', auto: tipoDoc == '6' ? AutofillHints.organizationName : AutofillHints.name), campo('telefono', 'Celular con WhatsApp', tipo: TextInputType.phone, auto: AutofillHints.telephoneNumber), campo('correo', 'Correo (opcional)', tipo: TextInputType.emailAddress, auto: AutofillHints.email),
+        if (shalom) ...[
+          if (tipoDoc == '1') CheckboxListTile(value: otro, onChanged: (v) => setState(() { otro = v ?? false; errores = {...errores}..remove('num_doc')..remove('nombre'); }), controlAffinity: ListTileControlAffinity.leading, contentPadding: const EdgeInsets.only(top: 6), title: Text('Recoge otra persona', style: s.cuerpo()))
+          else Padding(padding: const EdgeInsets.only(top: 20), child: Text('¿Quién recoge en la agencia?', style: s.cuerpo(peso: 700))),
+          if (otro || tipoDoc == '6') ...[
+            Padding(key: claves['recibe_doc'], padding: const EdgeInsets.only(top: 14), child: TextField(controller: t['recibe_doc'], inputFormatters: [FilteringTextInputFormatter.allow(RegExp('[0-9A-Za-z]')), LengthLimitingTextInputFormatter(12)], onChanged: (v) { if (errores.containsKey('recibe_doc')) setState(() => errores = {...errores}..remove('recibe_doc')); _quienRecoge(c, v); },
+              decoration: InputDecoration(labelText: 'DNI o carné de quien recoge', errorText: errores['recibe_doc'], helperText: 'Debe llevarlo a la agencia.'))),
+            campo('recibe_nombre', 'Nombre y apellidos de quien recoge'),
+          ],
+        ],
         seccion('Pago'), error('metodo_pago'),
         RadioGroup<String>(groupValue: met, onChanged: (v) => setState(() { pago = v; errores = {...errores}..remove('metodo_pago'); }), child: Column(children: [for (final x in pagos) RadioListTile<String>(value: x, contentPadding: EdgeInsets.zero, title: Text(x == 'contraentrega' ? 'Pago al recibir' : nombresMedio[x] ?? x, style: s.cuerpo(peso: 600)), subtitle: x == 'contraentrega' ? null : const Text('Verás los datos para pagar en el siguiente paso'))])),
         if (const ['yape', 'plin'].contains(met)) campo('paga', 'Si va a pagar otra persona, su nombre (opcional)'),
@@ -196,8 +250,9 @@ class _PaginaBolsaState extends State<PaginaBolsa> {
         for (final k in {for (final x in promos) ?x.$2}) fila(k, '-${soles(redondear(promos.where((x) => x.$2 == k).fold(0.0, (a, x) => a + x.$1)))}'),
         if (c.cupon != null && c.descuento == 0 && c.descuentoPromo > 0) Text('El cupón no se suma a las promociones.', style: s.cuerpo(t: 14, color: s.tenue)),
         if (c.descuento > 0) fila('Cupón ${c.cupon!['codigo']}', '-${soles(c.descuento)}'),
+        if (shalom) fila('Envío por Shalom', porShalom.costo == null ? 'Al recoger' : envio == 0 ? 'Gratis' : soles(envio)),
         if (ent == 'envio') fila('Envío', z == null ? 'Elige tu zona' : (envio == 0 ? 'Gratis' : soles(envio))),
-        if (gratis != null && !libre && ent == 'envio') Text('Te faltan ${soles(redondear(gratis - neto))} para el envío gratis', style: s.cuerpo(t: 14, peso: 600)),
+        if (gratis != null && !libre && (ent == 'envio' || shalom && (porShalom.costo ?? 0) > 0)) Text('Te faltan ${soles(redondear(gratis - neto))} para el envío gratis', style: s.cuerpo(t: 14, peso: 600)),
         const Divider(height: 24), fila('Total', soles(total), fuerte: true), const SizedBox(height: 12),
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: TextField(key: claves['cupon'], controller: t['cupon'], textCapitalization: TextCapitalization.characters, onSubmitted: (_) => _cupon(c), decoration: InputDecoration(labelText: 'Cupón', isDense: true, errorText: errores['cupon'], errorMaxLines: 3))), const SizedBox(width: 8), TextButton(onPressed: () => _cupon(c), child: const Text('Aplicar'))]),
         const SizedBox(height: 16),

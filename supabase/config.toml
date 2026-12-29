@@ -426,3 +426,5 @@ verify_jwt = false
 verify_jwt = false
 [functions.percha-consulta-documento]
 verify_jwt = false
+[functions.percha-agencias]
+verify_jwt = false

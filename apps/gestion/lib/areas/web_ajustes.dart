@@ -94,15 +94,18 @@ class _WebEntregasState extends State<WebEntregas> {
   late final gratis = TextEditingController(text: s.web['envio_gratis_desde'] == null ? '' : numero2(decimal(s.web['envio_gratis_desde'])));
   late int horas = entero(s.web['horas_reserva'] ?? 24);
   late String? localWeb = s.web['local_id'] as String? ?? s.locales.where((l) => l['principal'] == true).firstOrNull?['id'] as String?;
-  late bool recojo = s.web['recojo'] != false, contraentrega = s.web['contraentrega'] == true;
+  late bool recojo = s.web['recojo'] != false, contraentrega = s.web['contraentrega'] == true, shalom = s.web['shalom'] == true, shalomCobra = s.web['shalom_costo'] != null;
+  late final shalomCosto = TextEditingController(text: s.web['shalom_costo'] == null ? '' : numero2(decimal(s.web['shalom_costo']))), shalomPlazo = _c(s, 'shalom_plazo');
   late final zonas = [for (final z in listaDe(s.web['zonas_envio'])) (TextEditingController(text: '${z['nombre']}'), TextEditingController(text: numero2(decimal(z['costo']))), TextEditingController(text: '${z['plazo'] ?? ''}'))];
 
   Future<void> _guardar() async {
     if (_celularMal(yape) || _celularMal(plin)) { avisar(context, 'Yape y Plin van con un celular de 9 dígitos.', mal: true); setState(() {}); return; }
     final z = [for (final (n, c, p) in zonas) if (n.text.trim().isNotEmpty) {'nombre': n.text.trim(), 'costo': leerMonto(c.text) ?? 0, 'plazo': p.text.trim()}];
     if (z.map((x) => '${x['nombre']}'.toLowerCase()).toSet().length != z.length) return avisar(context, 'Hay dos zonas con el mismo nombre.', mal: true);
-    if (!recojo && z.isEmpty) return avisar(context, 'Deja al menos una forma de entrega: recojo o una zona de envío.', mal: true);
-    await s.guardarWeb({'yape': _n(yape), 'plin': _n(plin), 'titular_pago': _n(titular_), 'cuenta_bancaria': _n(cuenta), 'recojo': recojo, 'contraentrega': contraentrega, 'horas_reserva': horas, 'local_id': localWeb, 'zonas_envio': z, 'envio_gratis_desde': (leerMonto(gratis.text) ?? 0) > 0 ? leerMonto(gratis.text) : null});
+    if (!recojo && z.isEmpty && !shalom) return avisar(context, 'Deja al menos una forma de entrega: recojo, una zona de envío o Shalom.', mal: true);
+    if (shalom && shalomCobra && leerMonto(shalomCosto.text) == null) return avisar(context, 'Escribe cuánto cobras por el envío de Shalom. Si es gratis, pon 0.', mal: true);
+    await s.guardarWeb({'yape': _n(yape), 'plin': _n(plin), 'titular_pago': _n(titular_), 'cuenta_bancaria': _n(cuenta), 'recojo': recojo, 'contraentrega': contraentrega, 'horas_reserva': horas, 'local_id': localWeb, 'zonas_envio': z, 'shalom': shalom, 'shalom_costo': shalom && shalomCobra ? leerMonto(shalomCosto.text) : null, 'shalom_plazo': _n(shalomPlazo), 'envio_gratis_desde': (leerMonto(gratis.text) ?? 0) > 0 ? leerMonto(gratis.text) : null});
+    if (shalom) s.s.funcion('agencias', const {}).ignore();          // trae la lista de agencias si todavía no está
     if (mounted) avisar(context, 'Entregas y pagos guardados');
   }
 
@@ -115,7 +118,16 @@ class _WebEntregasState extends State<WebEntregas> {
         const Text('Zonas de envío', style: TextStyle(fontWeight: FontWeight.w600)), const SizedBox(height: 10),
         for (final (i, z) in zonas.indexed) Padding(key: ObjectKey(z), padding: const EdgeInsets.only(bottom: 14), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: Campos([CampoTexto('Zona', z.$1, max: 60, pista: 'Lima Metropolitana'), CampoMonto('Costo', z.$2), CampoTexto('Demora', z.$3, max: 60, pista: '24 a 48 horas')], minimo: 170)), IconButton(tooltip: 'Quitar la zona', onPressed: () => setState(() => zonas.removeAt(i)), icon: const Icon(Icons.close))])),
         Align(alignment: Alignment.centerLeft, child: OutlinedButton.icon(onPressed: () => setState(() => zonas.add((TextEditingController(), TextEditingController(), TextEditingController()))), icon: const Icon(Icons.add, size: 19), label: const Text('Agregar zona'))),
-        if (zonas.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 16), child: Align(alignment: Alignment.centerLeft, child: SizedBox(width: 280, child: CampoMonto('Envío gratis desde', gratis, ayuda: 'Vacío = siempre se cobra')))),
+        const Divider(height: 34),
+        Interruptor('Envío por Shalom a todo el Perú', shalom, (v) => setState(() => shalom = v), nota: 'El cliente busca su agencia y recoge con su documento'),
+        if (shalom) ...[
+          const SizedBox(height: 14), const Text('Quién paga el envío', style: TextStyle(fontWeight: FontWeight.w600)), const SizedBox(height: 8),
+          Opciones(shalomCobra ? 'tienda' : 'destino', const {'destino': 'El cliente a Shalom, al recoger', 'tienda': 'Lo cobro en el pedido'}, (v) => setState(() => shalomCobra = v == 'tienda')), const SizedBox(height: 14),
+          Campos([if (shalomCobra) CampoMonto('Costo del envío', shalomCosto, ayuda: 'El mismo para todo el país. 0 = gratis'), CampoTexto('Demora por Shalom', shalomPlazo, max: 60, pista: '2 a 4 días')], minimo: 200), const SizedBox(height: 8),
+          const Text('Tú registras el paquete en Shalom y anotas aquí el número de orden y la clave. El cliente ve la clave solo cuando su pago está completo.', style: TextStyle(fontSize: 14, color: Tinte.tenue)),
+          if (_n(yape) == null && _n(plin) == null && _n(cuenta) == null) const Padding(padding: EdgeInsets.only(top: 12), child: Aviso('Estos pedidos se pagan antes de salir. Tu web ofrecerá Shalom cuando tengas Yape, Plin, una cuenta bancaria o Culqi.')),
+        ],
+        if (zonas.isNotEmpty || shalom && shalomCobra) Padding(padding: const EdgeInsets.only(top: 16), child: Align(alignment: Alignment.centerLeft, child: SizedBox(width: 280, child: CampoMonto('Envío gratis desde', gratis, ayuda: 'Vacío = siempre se cobra')))),
       ])),
       const SizedBox(height: 18),
       Hoja(titulo: 'Reserva de prendas', nota: 'Cuando entra un pedido, sus prendas se guardan y nadie más las puede comprar.', hijo: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
