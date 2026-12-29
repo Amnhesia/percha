@@ -70,11 +70,13 @@ jobs:
       - working-directory: apps/${{ matrix.app }}
         run: |
           if jq -e '(.SUPABASE_URL | length > 0) and (.SUPABASE_ANON_KEY | length > 0)' ../../publico.json > /dev/null; then
-            SERVIDOR=(--dart-define-from-file=../../publico.json --dart-define=TIENDA_WEB="https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${{ github.event.repository.name }}/tienda/" --dart-define=COMPARTIR=true)
+            SERVIDOR=(--dart-define-from-file=../../publico.json --dart-define=TIENDA_WEB="https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${{ github.event.repository.name }}/tienda/" --dart-define=COMPARTIR=true --build-number=${{ github.run_number }} --dart-define=COMPILACION=${{ github.run_number }})
           else
             SERVIDOR=(--dart-define=DEMO=true)
           fi
           flutter build web --release --no-web-resources-cdn --base-href "/${{ github.event.repository.name }}/${{ matrix.app }}/" "${SERVIDOR[@]}"
+          # El número distingue cada publicación: el navegador no reutiliza la anterior y una pestaña abierta avisa que salió otra (apps/gestion/lib/version.dart)
+          if [ ${#SERVIDOR[@]} -gt 1 ]; then node ../../herramientas/numerar.mjs build/web ${{ github.run_number }}; fi
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.app }}

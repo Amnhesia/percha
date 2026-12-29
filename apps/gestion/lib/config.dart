@@ -9,6 +9,9 @@ class Config {
   static const _tiendaWeb = String.fromEnvironment('TIENDA_WEB', defaultValue: 'http://127.0.0.1:8080/tienda/');
   static final tiendaWeb = demo ? '${Uri.base.resolve('../tienda/')}' : _tiendaWeb;
 
+  /// Número de la publicación. Cada una es mayor que la anterior; 0 si se compiló a mano.
+  static const compilacion = int.fromEnvironment('COMPILACION');
+
   /// Igual que en la web de las tiendas: direcciones sin "#".
   static const rutasLimpias = bool.fromEnvironment('RUTAS_LIMPIAS');
 }

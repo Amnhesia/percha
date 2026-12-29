@@ -9,6 +9,7 @@ import 'areas/pendientes.dart';
 import 'piezas/comunes.dart';
 import 'sesion.dart';
 import 'tema.dart';
+import 'version.dart';
 
 const _areas = [
   ('/hoy', 'Hoy', Icons.wb_sunny_outlined), ('/vender', 'Vender', Icons.sell_outlined), ('/prendas', 'Prendas', Icons.dry_cleaning_outlined),
@@ -43,6 +44,7 @@ class Marco extends StatelessWidget {
       body: SafeArea(bottom: false, child: Column(children: [
         _Barra(areas: areas, actual: actual, angosto: angosto, apretado: ancho < 1180),
         if (secciones.length > 1) _Secciones(secciones, ruta),
+        if (!s.sinConexion) const AvisoVersion(),
         for (final a in avisos) Padding(padding: const EdgeInsets.fromLTRB(16, 10, 16, 0), child: a),
         Expanded(child: hijo),
       ])),

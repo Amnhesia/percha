@@ -14,3 +14,4 @@ Future<void> borrarLocal(String clave) async => _memoria.remove(clave);
 bool hayRed() => true;
 void Function() alCambiarRed(void Function(bool hay) f) => () {};
 Future<void> prepararSinConexion() async {}
+Future<void> recargarTodo() async {}

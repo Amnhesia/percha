@@ -13,6 +13,7 @@ import '../piezas/emision.dart' show mandarWhatsapp;
 import '../servidor.dart';
 import '../sesion.dart';
 import '../tema.dart';
+import '../version.dart';
 
 /// Contraseña fácil de dictar: palabra-palabra-número.
 String claveSugerida() {
@@ -57,6 +58,7 @@ class _PantallaPlataformaState extends State<PantallaPlataforma> {
         TextButton(style: TextButton.styleFrom(foregroundColor: Colors.white), onPressed: () => cambiarMiClave(context), child: Text(angosto ? 'Clave' : 'Cambiar mi contraseña')),
         TextButton(style: TextButton.styleFrom(foregroundColor: Colors.white), onPressed: s.salir, child: const Text('Salir')),
       ])),
+      const AvisoVersion(),
       Expanded(child: Pantalla(titulo: 'Tiendas', nota: 'Crea la tienda cuando el cliente acepte el contrato y entrégale su correo y contraseña.', acciones: [
         FilledButton.icon(onPressed: () async { if (await crearTienda(context)) _otra(); }, icon: const Icon(Icons.add, size: 20), label: const Text('Crear tienda')),
       ], hijos: [

@@ -9,6 +9,7 @@ import 'rutas.dart';
 import 'servidor.dart';
 import 'sesion.dart';
 import 'tema.dart';
+import 'version.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -18,6 +19,7 @@ Future<void> main() async {
   final s = Sesion(ServidorSupabase(Supabase.instance.client));
   runApp(GestionApp(s));
   if (!Config.demo) prepararSinConexion().ignore();
+  Version.vigilar();
   await s.iniciar();
 }
 

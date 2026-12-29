@@ -90,3 +90,6 @@ Future<void> prepararSinConexion() async {
     listo.active?.postMessage(l.jsify());
   } catch (_) {/* ventana privada o navegador viejo: se trabaja solo con internet */}
 }
+
+/// Recarga con lo último publicado (herramientas/numerar.mjs hace que no se use lo que ya estaba guardado).
+Future<void> recargarTodo() async => web.window.location.reload();
