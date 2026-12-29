@@ -21,18 +21,20 @@ class _PaginaPedidoState extends State<PaginaPedido> {
   bool cargando = true;
   String? error;
   Timer? reloj;
-  final op = TextEditingController();
+  final op = TextEditingController(), paga = TextEditingController();
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (reloj != null) return;
-    reloj = Timer.periodic(const Duration(seconds: 20), (_) => leer());
+    // Cada 5 segundos mientras el pago se confirma solo; si no, cada 20.
+    var n = 0;
+    reloj = Timer.periodic(const Duration(seconds: 5), (_) { if ((p?['automatico'] == true && p?['pagado'] != true) || ++n % 4 == 0) leer(); });
     leer();
   }
 
   @override
-  void dispose() { reloj?.cancel(); op.dispose(); super.dispose(); }
+  void dispose() { reloj?.cancel(); op.dispose(); paga.dispose(); super.dispose(); }
 
   Future<void> leer() async {
     try {
@@ -64,11 +66,21 @@ class _PaginaPedidoState extends State<PaginaPedido> {
         Text('Paga ${soles(decimal(x['total']))} con ${nombresMedio[metodo]}', style: s.titulo('S')), const SizedBox(height: 8),
         Row(children: [Flexible(child: Text('${pago['destino']}', style: s.cuerpo(t: 22, peso: 700))), IconButton(tooltip: 'Copiar', onPressed: () { Clipboard.setData(ClipboardData(text: '${pago['destino']}')); avisar(context, 'Copiado'); }, icon: const Icon(Icons.copy, size: 20))]),
         if (pago['titular'] != null) Text('A nombre de ${pago['titular']}', style: s.cuerpo()),
+        if (pago['qr'] != null) Padding(padding: const EdgeInsets.only(top: 16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Container(width: 250, height: 250, padding: const EdgeInsets.all(10), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10)), child: Image.network(Archivos.url('${pago['qr']}'), fit: BoxFit.contain, semanticLabel: 'QR para pagar con ${nombresMedio[metodo]}', errorBuilder: (_, _, _) => const Center(child: Text('El QR no cargó. Paga con el número de arriba.', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFF333333)))))), const SizedBox(height: 8),
+          Text('En el mismo celular: guarda el QR, abre tu app, toca escanear y elige la imagen de tu galería.', style: s.cuerpo(t: 15, color: s.tenue)),
+          TextButton.icon(onPressed: () => c.abrir(Uri.parse(Archivos.url('${pago['qr']}'))), icon: const Icon(Icons.download_outlined, size: 20), label: const Text('Abrir el QR para guardarlo')),
+        ])),
         const SizedBox(height: 16),
-        if ('${x['operacion'] ?? ''}'.isNotEmpty) Text('Recibimos tu número de operación ${x['operacion']}. Estamos confirmando el pago.', style: s.cuerpo(peso: 600))
-        else Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: TextField(controller: op, decoration: const InputDecoration(labelText: 'Número de operación', isDense: true))), const SizedBox(width: 10), FilledButton(onPressed: () async {
-          try { await c.rpc('informar_pago_pedido', {'p_token': widget.token, 'p_operacion': op.text}); await leer(); } on ErrorServidor catch (e) { if (context.mounted) avisar(context, e.mensaje); }
-        }, child: const Text('Ya pagué'))]),
+        if (x['automatico'] == true) Padding(padding: const EdgeInsets.only(bottom: 14), child: Row(children: [SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.4, color: s.primario)), const SizedBox(width: 12), Expanded(child: Text('Paga el monto exacto y se confirma solo en unos segundos. Puedes pagar tú u otra persona.', style: s.cuerpo(peso: 600)))])),
+        if ('${x['operacion'] ?? ''}'.isNotEmpty) Text('Recibimos tu número ${x['operacion']}. Estamos confirmando el pago.', style: s.cuerpo(peso: 600))
+        else ...[
+          Text(x['automatico'] == true ? '¿Ya pagaste y no se confirma? Escribe el código de seguridad que te salió al pagar.' : 'Cuando pagues, escribe el número de operación o el código de seguridad.', style: s.cuerpo(t: 15)), const SizedBox(height: 10),
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: TextField(controller: op, decoration: const InputDecoration(labelText: 'Código o número de operación', isDense: true))), const SizedBox(width: 10), FilledButton(onPressed: () async {
+            try { await c.rpc('informar_pago_pedido', {'p_token': widget.token, 'p_operacion': op.text, 'p_paga': paga.text.trim()}); await leer(); } on ErrorServidor catch (e) { if (context.mounted) avisar(context, e.mensaje); }
+          }, child: const Text('Ya pagué'))]), const SizedBox(height: 10),
+          TextField(controller: paga, decoration: const InputDecoration(labelText: 'Nombre de quien pagó, si fue otra persona', isDense: true)),
+        ],
         if (d.whatsapp != null) Padding(padding: const EdgeInsets.only(top: 12), child: OutlinedButton.icon(onPressed: () => c.escribir(aviso()), icon: IconoWhatsapp(t: 20, color: s.texto), label: const Text('Enviar la captura por WhatsApp'))),
       ])),
       if (pagado) Padding(padding: const EdgeInsets.only(top: 24), child: Row(children: [Icon(Icons.verified_outlined, color: s.primario), const SizedBox(width: 10), Expanded(child: Text('Pago confirmado', style: s.cuerpo(peso: 700))), if (x['comprobante_token'] != null) OutlinedButton(onPressed: () => context.go('/cpe/${x['comprobante_token']}'), child: const Text('Ver comprobante'))])),

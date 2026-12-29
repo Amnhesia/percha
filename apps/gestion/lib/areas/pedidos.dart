@@ -76,7 +76,7 @@ class _Pedido extends StatelessWidget {
     var tipo = s.personal ? 'NV' : '${p['tipo_doc']}' == '6' ? '01' : '03';
     var cliente = <String, dynamic>{'tipo_doc': '${p['tipo_doc']}', 'num_doc': p['num_doc'] == '-' ? '' : p['num_doc'], 'nombre': p['nombre'], 'telefono': p['telefono'], 'correo': p['correo']};
     final sigue = await abrirPanel<bool>(c, titulo: 'Comprobante del pedido ${p['numero']}', ancho: 480, cuerpo: (_) => StatefulBuilder(builder: (c, pintar) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      if ('${p['operacion'] ?? ''}'.isNotEmpty) Aviso('El cliente informó la operación ${p['operacion']} por ${nombresMedio[p['metodo_pago']]}. Revisa que el dinero haya llegado.', clase: 'info') else if (p['metodo_pago'] != 'contraentrega') Aviso('El cliente eligió ${nombresMedio[p['metodo_pago']]} y todavía no informa su operación.'), const SizedBox(height: 14),
+      if (p['pago_at'] != null) Aviso('El pago ya llegó${p['pago_de'] == null ? '' : ', de ${p['pago_de']}'}.', clase: 'bien') else if ('${p['operacion'] ?? ''}'.isNotEmpty) Aviso('El cliente informó la operación ${p['operacion']} por ${nombresMedio[p['metodo_pago']]}. Revisa que el dinero haya llegado.', clase: 'info') else if (p['metodo_pago'] != 'contraentrega') Aviso('El cliente eligió ${nombresMedio[p['metodo_pago']]} y todavía no informa su operación.'), const SizedBox(height: 14),
       if (s.personal) const Text('Nota de venta', style: TextStyle(fontWeight: FontWeight.w600)) else Opciones(tipo, const {'03': 'Boleta', '01': 'Factura', 'NV': 'Nota de venta'}, (t) => pintar(() => tipo = t)), const SizedBox(height: 14),
       CamposCliente(inicial: cliente, buscarAlAbrir: true, soloRuc: tipo == '01', alCambiar: (x) => cliente = {...x, 'telefono': p['telefono'], 'correo': '${x['correo'] ?? ''}'.isEmpty ? p['correo'] : x['correo'], if ('${x['tipo_doc']}' == '0') 'nombre': p['nombre']}), const SizedBox(height: 18),
       FilledButton(onPressed: () => Navigator.pop(c, true), child: Text('Continuar, ${soles(decimal(p['total']))}')),
@@ -104,14 +104,15 @@ class _Pedido extends StatelessWidget {
       for (final i in listaDe(p['pedido_items'])) Renglon('${i['cantidad']} × ${i['descripcion']}, talla ${i['talla']} ${'${i['color']}'.toLowerCase()}', soles(decimal(i['total']))),
       if (envio) Renglon('Envío', decimal(p['costo_envio']) == 0 ? 'Gratis' : soles(decimal(p['costo_envio']))), if (decimal(p['descuento']) > 0) Renglon([if (p['promocion'] != null) '${p['promocion']}', if (p['cupon'] != null) 'Cupón ${p['cupon']}'].join(' y '), 'Incluye −${soles(decimal(p['descuento']))}'), Renglon('Total', soles(decimal(p['total'])), fuerte: true),
       if (!pagado && !cerrado) _Reserva(p),
+      if (p['pago_at'] != null) Padding(padding: const EdgeInsets.only(top: 8), child: Aviso('Pago recibido el ${momento(p['pago_at'])}${p['pago_de'] == null ? '' : ', de ${p['pago_de']}'}.${pagado || p['pago_aviso'] == null ? '' : ' ${p['pago_aviso']}.'}', clase: pagado ? 'bien' : 'alerta')),
       if ('${p['nota'] ?? ''}'.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text('Nota: ${p['nota']}', style: const TextStyle(color: Tinte.tenue))), const SizedBox(height: 10),
       if (pagado) Aviso('Pagado con comprobante emitido.', clase: 'bien', accion: TextButton(onPressed: () => verComprobante(context, p['comprobante_id'] as String), child: const Text('Ver')))
       else if (estado == 'cancelado') Aviso('Cancelado: ${p['motivo_cancelacion'] ?? ''}', clase: 'mal')
-      else Aviso('${p['metodo_pago'] == 'contraentrega' ? 'Paga al recibir' : 'Paga con ${nombresMedio[p['metodo_pago']]}'}. ${'${p['operacion'] ?? ''}'.isEmpty ? (p['metodo_pago'] == 'contraentrega' ? '' : 'Aún no informa su pago.') : 'Informó la operación ${p['operacion']}.'}', clase: '${p['operacion'] ?? ''}'.isEmpty ? 'alerta' : 'info'),
+      else if (p['pago_at'] == null) Aviso('${p['metodo_pago'] == 'contraentrega' ? 'Paga al recibir' : 'Paga con ${nombresMedio[p['metodo_pago']]}'}. ${'${p['operacion'] ?? ''}'.isEmpty ? (p['metodo_pago'] == 'contraentrega' ? '' : 'Aún no informa su pago.') : 'Informó la operación ${p['operacion']}.'}', clase: '${p['operacion'] ?? ''}'.isEmpty ? 'alerta' : 'info'),
       const SizedBox(height: 14),
       Wrap(spacing: 8, runSpacing: 8, children: [
         if (s.activa && !cerrado) ...[
-          if (!pagado) FilledButton(onPressed: () => _cobrar(context), child: const Text('Confirmar pago')),
+          if (!pagado) FilledButton(onPressed: () => _cobrar(context), child: Text(p['pago_at'] == null ? 'Confirmar pago' : 'Emitir comprobante')),
           if (estado == 'nuevo' && !pagado) OutlinedButton(onPressed: () => _mover(context, 'preparando'), child: const Text('Preparar')),
           if (const ['nuevo', 'preparando'].contains(estado)) OutlinedButton(onPressed: () => _mover(context, envio ? 'enviado' : 'listo'), child: Text(envio ? 'Ya salió' : 'Está listo')),
           if (pagado) FilledButton(onPressed: () => _mover(context, 'entregado'), child: const Text('Entregado')),

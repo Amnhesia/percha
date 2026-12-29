@@ -22,6 +22,7 @@ import 'areas/creditos.dart';
 import 'areas/gastos.dart';
 import 'areas/locales.dart';
 import 'areas/medidas.dart';
+import 'areas/pagos.dart';
 import 'areas/promociones.dart';
 import 'areas/separaciones.dart';
 import 'areas/visitas.dart';
@@ -31,7 +32,7 @@ import 'areas/web_reclamos.dart';
 import 'marco.dart';
 import 'sesion.dart';
 
-const _soloAdmin = ['/web', '/ajustes', '/ventas/reportes', '/ventas/gastos', '/prendas/nueva', '/prendas/ingreso', '/prendas/traslados', '/prendas/promociones', '/prendas/medidas'];
+const _soloAdmin = ['/web', '/ajustes', '/ventas/reportes', '/ventas/gastos', '/ventas/pagos', '/prendas/nueva', '/prendas/ingreso', '/prendas/traslados', '/prendas/promociones', '/prendas/medidas'];
 
 GoRouter crearRutas(Sesion s, {String? inicial}) {
   Page<void> p(GoRouterState st, Widget w) => NoTransitionPage(key: st.pageKey, child: w);
@@ -75,6 +76,7 @@ GoRouter crearRutas(Sesion s, {String? inicial}) {
         r('/ventas/separaciones', (_) => const PantallaSeparaciones()),
         r('/ventas/caja', (_) => const PantallaCaja()),
         r('/ventas/cobrar', (_) => const PantallaPorCobrar()),
+        r('/ventas/pagos', (_) => const PantallaPagos()),
         r('/ventas/gastos', (_) => const PantallaGastos()),
         r('/ventas/clientes', (_) => const PantallaClientes()),
         r('/ventas/reportes', (_) => const PantallaReportes()),

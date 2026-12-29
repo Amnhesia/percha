@@ -2,9 +2,11 @@
 library;
 
 import 'package:comun/comun.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../piezas/comunes.dart';
+import '../piezas/imagenes.dart';
 import '../piezas/ubicar.dart';
 import '../sesion.dart';
 import '../tema.dart';
@@ -127,8 +129,28 @@ class _WebEntregasState extends State<WebEntregas> {
           CampoTexto('Yape', yape, teclado: TextInputType.phone, max: 9, formatos: soloDigitos, error: _celularMal(yape) ? 'Son 9 dígitos' : null), CampoTexto('Plin', plin, teclado: TextInputType.phone, max: 9, formatos: soloDigitos, error: _celularMal(plin) ? 'Son 9 dígitos' : null),
           CampoTexto('A nombre de', titular_, max: 120, ayuda: 'Para que el cliente confirme antes de pagar'), Ancho(CampoTexto('Cuenta bancaria', cuenta, max: 200, pista: 'BCP soles 191-…, CCI 002-…')),
         ]), const SizedBox(height: 8),
+        Wrap(spacing: 18, runSpacing: 14, children: [for (final m in const ['yape', 'plin']) _Qr(m)]), const SizedBox(height: 12),
+        if (s.web['yape_qr'] != null || s.web['plin_qr'] != null || s.web['yape'] != null) Align(alignment: Alignment.centerLeft, child: TextButton.icon(onPressed: () => context.go('/ventas/pagos'), icon: const Icon(Icons.phonelink_ring_outlined, size: 20), label: const Text('Hacer que los pagos se confirmen solos'))),
         Interruptor('Pago al recibir', contraentrega, (v) => setState(() => contraentrega = v), nota: 'El cliente paga cuando recibe o recoge'),
       ])),
+    ]);
+  }
+}
+
+/// El QR que descargas de tu Yape o de tu banco.
+class _Qr extends StatelessWidget {
+  const _Qr(this.medio);
+  final String medio;
+  @override
+  Widget build(BuildContext context) {
+    final s = Alcance.de(context), ruta = s.web['${medio}_qr'] as String?, n = nombresMedio[medio]!;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text('QR de $n', style: const TextStyle(fontWeight: FontWeight.w600)), const SizedBox(height: 8),
+      Container(width: 168, height: 168, padding: const EdgeInsets.all(8), alignment: Alignment.center, decoration: BoxDecoration(color: Colors.white, border: Border.all(color: Tinte.linea), borderRadius: BorderRadius.circular(10)), child: ruta == null ? const Icon(Icons.qr_code_2, size: 60, color: Tinte.linea) : Image.network(Archivos.url(ruta), fit: BoxFit.contain, semanticLabel: 'Tu QR de $n', errorBuilder: (_, _, _) => const Text('No cargó', style: TextStyle(color: Tinte.tenue)))), const SizedBox(height: 6),
+      Row(mainAxisSize: MainAxisSize.min, children: [
+        OutlinedButton(onPressed: () => intentar(context, () async { final r = await subirImagenes(s, carpeta: 'web', lado: 900, varias: false, transparente: true); if (r.isNotEmpty) await s.guardarWeb({'${medio}_qr': r.first}); }), child: Text(ruta == null ? 'Subir QR' : 'Cambiar')),
+        if (ruta != null) TextButton(onPressed: () => intentar(context, () => s.guardarWeb({'${medio}_qr': null})), child: const Text('Quitar')),
+      ]),
     ]);
   }
 }

@@ -15,6 +15,7 @@ import '../sesion.dart';
 import '../tema.dart';
 import '../venta.dart';
 import 'caja.dart' show abrirCaja;
+import 'pagos.dart' show cobrarConQr;
 import 'separaciones.dart' show mostrarSeparada, separarVenta;
 
 class PantallaVender extends StatefulWidget {
@@ -316,6 +317,18 @@ class _CobroState extends State<_Cobro> {
     }
   }
 
+  /// Muestra el QR. Si el celular de la tienda ve el pago, la venta se cobra sola.
+  Future<void> _qr(_Pago p) async {
+    final r = await cobrarConQr(context, p.medio, _de(p));
+    if (r == null || !mounted) return;
+    setState(() {
+      if (r['app'] != null) p.medio = '${r['app']}';
+      final t = [if ('${r['nombre'] ?? ''}'.isNotEmpty) '${r['nombre']}', if (r['codigo'] != null) 'cód. ${r['codigo']}'].join(', ');
+      if (t.isNotEmpty) p.ref.text = t.length > 60 ? t.substring(0, 60) : t;
+    });
+    if (falta == 0) await _cobrar();
+  }
+
   Widget _credito(_Pago p) => Padding(padding: const EdgeInsets.only(top: 14), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
     const Text('¿En cuántas partes paga?', style: TextStyle(fontWeight: FontWeight.w600)), const SizedBox(height: 8),
     Opciones(p.partes, {for (final n in const [1, 2, 3, 4, 6, 12]) n: '$n'}, (n) => setState(() => p.partes = n)), const SizedBox(height: 12),
@@ -337,6 +350,7 @@ class _CobroState extends State<_Cobro> {
           if (p.medio != 'efectivo' && p.medio != 'credito') ...[if (pagos.length > 1 || p.medio == 'vale') const SizedBox(width: 10), Expanded(child: CampoTexto(p.medio == 'vale' ? 'Código del vale' : 'N.° de operación (opcional)', p.ref, max: 60, alEnviar: p.medio == 'vale' ? (_) => _vale(p) : null, sufijo: p.medio == 'vale' ? IconButton(tooltip: 'Consultar el saldo', onPressed: () => _vale(p), icon: const Icon(Icons.search)) : null))],
         ]),
       ],
+      for (final p in pagos) if (const ['yape', 'plin'].contains(p.medio) && _de(p) > 0) Padding(padding: const EdgeInsets.only(top: 12), child: OutlinedButton.icon(onPressed: () => _qr(p), icon: const Icon(Icons.qr_code_2, size: 21), label: Text('Mostrar QR de ${soles(_de(p))}'))),
       for (final p in pagos) if (p.medio == 'credito') _credito(p),
       if (efectivo > 0) ...[
         const SizedBox(height: 14),

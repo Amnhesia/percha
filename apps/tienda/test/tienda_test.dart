@@ -145,6 +145,23 @@ void main() {
     expect([Control.origenDe('https://l.instagram.com/?u=x', u), Control.origenDe('', Uri.parse('https://t.pe/#/retama?utm_source=facebook')), Control.origenDe('https://t.pe/otra', u), Control.origenDe('https://www.google.com.pe/', u), Control.origenDe('https://blog.pe/', u)], ['instagram', 'facebook', 'directo', 'google', 'otro']);
   });
 
+  testWidgets('pagar con QR: se confirma solo, y se puede decir que pagó otra persona', (t) async {
+    final x = Tienda(), d = Mapa.from(dato('pedido'));
+    x.respuestas['pedido_publico'] = {...d, 'estado': 'nuevo', 'pagado': false, 'automatico': true, 'metodo_pago': 'yape', 'operacion': null, 'comprobante_token': null, 'reservado': true, 'pago': {'destino': '987654321', 'titular': 'Rosa', 'qr': 't1/web/qr.png'}};
+    await abrir(t, '/retama/pedido/abc', tienda: x);
+    expect(find.byWidgetPredicate((w) => w is Image && w.semanticLabel == 'QR para pagar con Yape'), findsOneWidget);
+    expect(find.textContaining('se confirma solo en unos segundos'), findsOneWidget);
+    await t.enterText(find.widgetWithText(TextField, 'Código o número de operación'), '446');
+    await t.enterText(find.widgetWithText(TextField, 'Nombre de quien pagó, si fue otra persona'), 'Juan Perez');
+    await tocar(t, find.text('Ya pagué'));
+    expect(x.de('informar_pago_pedido'), {'p_token': 'abc', 'p_operacion': '446', 'p_paga': 'Juan Perez'});
+    x.respuestas['pedido_publico'] = {...d, 'estado': 'preparando', 'pagado': true, 'pago': null};
+    await t.pump(const Duration(seconds: 5));
+    await asentar(t);
+    expect(find.text('Pago confirmado'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
   testWidgets('una tienda personal no ofrece boleta, factura ni buscar comprobantes', (t) async {
     final x = Tienda(), d = Mapa.from(dato('tienda'));
     x.respuestas['tienda_publica'] = {...d, 'tienda': {...Mapa.from(d['tienda'] as Map), 'ruc': null, 'personal': true}};

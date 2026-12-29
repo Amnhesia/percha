@@ -82,6 +82,9 @@ class _Resumen extends StatelessWidget {
     final pendientes = <(String, String, String, String)>[
       if (entero(d['pedidos_nuevos']) > 0) ('${d['pedidos_nuevos']}', entero(d['pedidos_nuevos']) == 1 ? 'pedido nuevo de la web' : 'pedidos nuevos de la web', '/ventas/pedidos', 'alerta'),
       if (entero(d['pedidos_curso']) > 0) ('${d['pedidos_curso']}', 'por entregar o enviar', '/ventas/pedidos', 'info'),
+      if (entero(d['pagos_por_asignar'] ?? 0) > 0) ('${d['pagos_por_asignar']}', entero(d['pagos_por_asignar']) == 1 ? 'pago recibido: di de quién es' : 'pagos recibidos: di de quién son', '/ventas/pagos', 'alerta'),
+      if (entero(d['facturas_por_emitir'] ?? 0) > 0) ('${d['facturas_por_emitir']}', entero(d['facturas_por_emitir']) == 1 ? 'pedido pagado sin comprobante' : 'pedidos pagados sin comprobante', '/ventas/pedidos', 'alerta'),
+      if (entero(d['telefonos_caidos'] ?? 0) > 0) ('!', 'El celular que confirma los pagos dejó de avisar', '/ventas/pagos', 'mal'),
       if (entero(d['avisos_listos'] ?? 0) > 0) ('${d['avisos_listos']}', entero(d['avisos_listos']) == 1 ? 'cliente espera una talla que ya llegó' : 'clientes esperan tallas que ya llegaron', '/prendas/avisos', 'info'),
       if (entero(d['cuotas_vencidas'] ?? 0) > 0) ('${d['cuotas_vencidas']}', entero(d['cuotas_vencidas']) == 1 ? 'cliente con una cuota vencida' : 'clientes con cuotas vencidas', '/ventas/cobrar', 'mal'),
       if (entero(d['separaciones_vencen'] ?? 0) > 0) ('${d['separaciones_vencen']}', entero(d['separaciones_vencen']) == 1 ? 'separación vence pronto o ya venció' : 'separaciones vencen pronto o ya vencieron', '/ventas/separaciones', 'alerta'),

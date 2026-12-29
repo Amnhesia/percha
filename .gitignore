@@ -14,3 +14,8 @@ sitio/
 *.pfx
 *.p12
 *.pem
+
+# App de cobros
+apps/cobros/.gradle/
+apps/cobros/**/build/
+apps/cobros/local.properties

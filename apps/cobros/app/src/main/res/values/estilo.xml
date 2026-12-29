@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="chilca">#1F3A34</color><color name="cochinilla">#A3154C</color><color name="fondo">#F4F6F5</color><color name="qolle">#F2B632</color>
+    <style name="Tema" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:colorPrimary">@color/chilca</item><item name="android:colorAccent">@color/cochinilla</item><item name="android:windowBackground">@color/fondo</item><item name="android:statusBarColor">@color/chilca</item><item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>

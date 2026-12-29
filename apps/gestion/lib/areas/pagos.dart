@@ -1,0 +1,185 @@
+/// Yape y Plin: el celular que confirma los pagos solo, los que faltan reconocer y el QR para cobrar.
+library;
+
+import 'dart:async';
+
+import 'package:comun/comun.dart';
+import 'package:comun/descarga.dart' show sonar;
+import 'package:material_ui/material_ui.dart';
+
+import '../config.dart';
+import '../piezas/comunes.dart';
+import '../sesion.dart';
+import '../tema.dart';
+
+const _columnasTelefono = 'id,nombre,modelo,activo,vinculado_at,visto_at,created_at';
+bool _vivo(Mapa f) => f['visto_at'] != null && DateTime.now().toUtc().difference(DateTime.parse('${f['visto_at']}').toUtc()).inMinutes < 45;
+String _app(Object? a) => nombresMedio[a] ?? '$a';
+
+class PantallaPagos extends StatefulWidget {
+  const PantallaPagos({super.key});
+  @override
+  State<PantallaPagos> createState() => _PantallaPagosState();
+}
+
+class _PantallaPagosState extends State<PantallaPagos> {
+  int vuelta = 0;
+  void _otra() { if (mounted) setState(() => vuelta++); }
+
+  Future<void> _vincular() async { await vincularCelular(context); _otra(); }
+
+  Future<void> _asignar(Mapa g) async {
+    final s = Alcance.leer(context);
+    final l = await s.s.leer('pedidos', iguales: {'tienda_id': s.id, 'comprobante_id': null, 'pago_at': null, 'total': g['monto']}, orden: 'created_at', desc: true, limite: 30);
+    if (!mounted) return;
+    final vivos = [for (final p in l) if (p['estado'] != 'cancelado') p]..sort((a, b) => (b['id'] == g['sugerido_id'] ? 1 : 0) - (a['id'] == g['sugerido_id'] ? 1 : 0));
+    final id = await abrirPanel<String>(context, titulo: '¿De quién es este pago?', ancho: 480, cuerpo: (c) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text('${soles(decimal(g['monto']))} de ${'${g['nombre']}'.isEmpty ? 'alguien sin nombre' : g['nombre']} por ${_app(g['app'])}. El nombre puede ser de otra persona.', style: const TextStyle(color: Tinte.tenue)), const SizedBox(height: 14),
+      if (vivos.isEmpty) const Text('No hay pedidos por pagar con ese monto exacto.'),
+      for (final p in vivos) Padding(padding: const EdgeInsets.only(bottom: 10), child: OutlinedButton(style: OutlinedButton.styleFrom(alignment: Alignment.centerLeft, padding: const EdgeInsets.all(14)), onPressed: () => Navigator.pop(c, p['id'] as String), child: Dos('Pedido ${p['numero']}, ${p['nombre']}', '${momento(p['created_at'])}${p['paga'] != null ? '. Paga ${p['paga']}' : ''}'))),
+    ]));
+    if (id == null || !mounted) return;
+    if (await intentar(context, () => s.s.rpc('asignar_pago', {'p_id': g['id'], 'p_pedido': id}), listo: 'Pago confirmado')) { s.contarPedidos().ignore(); s.refrescarPrendas().ignore(); _otra(); }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = Alcance.de(context), solo = s.web['aprueba_solo'] != false;
+    return Pantalla(titulo: 'Yape y Plin', nota: 'Tu celular avisa cuando llega un pago y el pedido se aprueba solo.', ancho: 980, hijos: [
+      Leer<(List<Mapa>, List<Mapa>)>(vuelta: vuelta, que: (s) async {
+        final r = await Future.wait([s.s.leer('telefonos_pago', campos: _columnasTelefono, iguales: {'tienda_id': s.id}, orden: 'created_at'), s.s.leer('pagos_recibidos', campos: '*,pedidos!pagos_recibidos_pedido_id_fkey(numero,nombre)', iguales: {'tienda_id': s.id}, orden: 'recibido_at', desc: true, limite: 60)]);
+        return (r[0], r[1]);
+      }, ver: (_, d, _) {
+        final telefonos = [for (final f in d.$1) if (f['vinculado_at'] != null) f], faltan = [for (final g in d.$2) if (g['estado'] == 'por_asignar') g], hechos = [for (final g in d.$2) if (g['estado'] != 'por_asignar') g];
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 18, children: [
+          Hoja(titulo: 'Celular que confirma los pagos', nota: 'Solo Android. Debe ser donde te llegan los avisos de Yape o Plin.', accion: s.activa ? Padding(padding: const EdgeInsets.only(right: 6), child: FilledButton.icon(onPressed: _vincular, icon: const Icon(Icons.phonelink_ring_outlined, size: 20), label: Text(telefonos.isEmpty ? 'Vincular celular' : 'Vincular otro'))) : null, hijo: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (telefonos.isEmpty) const Text('Todavía no hay ninguno. Mientras tanto, los pagos se confirman a mano como siempre.', style: TextStyle(color: Tinte.tenue)),
+            for (final f in telefonos) Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: Row(children: [
+              Expanded(child: Dos('${f['nombre']}', '${f['modelo'] ?? ''}. Último contacto: ${momento(f['visto_at'])}')), Estado(_vivo(f) ? 'Escuchando' : 'Sin señal', _vivo(f) ? 'bien' : 'mal'),
+              if (s.activa) IconButton(tooltip: 'Quitar ${f['nombre']}', icon: const Icon(Icons.delete_outline, size: 20), onPressed: () async { if (await confirmar(context, titulo: '¿Quitar ${f['nombre']}?', texto: 'Ese celular dejará de confirmar pagos.', si: 'Quitar', peligro: true) && context.mounted && await intentar(context, () => s.s.rpc('quitar_telefono', {'p_id': f['id']}), listo: 'Celular quitado')) _otra(); }),
+            ])),
+            if (telefonos.any((f) => !_vivo(f))) const Padding(padding: EdgeInsets.only(top: 8), child: Aviso('Un celular dejó de avisar. Revisa que esté encendido, con internet y con Percha Cobros sin ahorro de batería.')),
+            const Divider(height: 28),
+            Interruptor('Aprobar los pedidos solo', solo, (v) => intentar(context, () => s.guardarWeb({'aprueba_solo': v}), listo: v ? 'Los pedidos se aprueban solos' : 'Tú confirmas cada pago'), nota: solo ? 'Si el monto es exacto, el pedido se aprueba aunque yapee otra persona. Queda anotado quién pagó.' : 'Percha te dice de quién parece ser y tú lo confirmas con un toque'),
+          ])),
+          if (faltan.isNotEmpty) Hoja(titulo: 'Por reconocer', nota: 'Pagos que llegaron y no se sabe de quién son. Se borran solos en 7 días.', relleno: 0, hijo: Padding(padding: const EdgeInsets.only(top: 10), child: Column(children: [
+            for (final g in faltan) Fila(celdas: [Dos(soles(decimal(g['monto'])), '${'${g['nombre']}'.isEmpty ? 'Sin nombre' : g['nombre']}, ${_app(g['app'])}, ${momento(g['recibido_at'])}'), Text('${g['motivo'] ?? ''}', style: const TextStyle(color: Tinte.tenue)),
+              Wrap(spacing: 8, runSpacing: 4, children: [FilledButton(onPressed: s.activa ? () => _asignar(g) : null, child: Text(g['sugerido_id'] != null ? 'Confirmar' : 'Asignar')), TextButton(onPressed: () async { if (await intentar(context, () => s.s.rpc('descartar_pago', {'p_id': g['id']}))) _otra(); }, child: const Text('No es de la tienda'))])]),
+          ]))),
+          Hoja(titulo: 'Últimos pagos', relleno: 0, hijo: Padding(padding: const EdgeInsets.only(top: 10), child: hechos.isEmpty ? const Padding(padding: EdgeInsets.fromLTRB(20, 4, 20, 24), child: Align(alignment: Alignment.centerLeft, child: Text('Aquí verás cada pago y de qué pedido es.', style: TextStyle(color: Tinte.tenue)))) : Column(children: [
+            for (final g in hechos) () { final p = g['pedidos'] as Map?; return Fila(celdas: [Dos(soles(decimal(g['monto'])), '${_app(g['app'])}, ${momento(g['recibido_at'])}'), Dos('Pagó ${'${g['nombre']}'.isEmpty ? 'alguien sin nombre' : g['nombre']}', g['codigo'] == null ? null : 'Código ${g['codigo']}'), Text(p != null ? 'Pedido ${p['numero']} de ${p['nombre']}' : '${g['motivo'] ?? ''}')]); }(),
+          ]))),
+        ]);
+      }),
+    ]);
+  }
+}
+
+/// Da el código y espera a que el celular se vincule.
+Future<void> vincularCelular(BuildContext c) async {
+  final s = Alcance.leer(c), nombre = TextEditingController(text: 'Celular de caja');
+  Mapa? r;
+  final si = await abrirPanel<bool>(c, titulo: 'Vincular celular', ancho: 460, cuerpo: (_) => Builder(builder: (c) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    const Text('Para reconocerlo después.', style: TextStyle(color: Tinte.tenue)), const SizedBox(height: 12), CampoTexto('Nombre del celular', nombre, foco: true, max: 40), const SizedBox(height: 18),
+    BotonEspera('Continuar', alTocar: () async { r = Mapa.from(await s.s.rpc('vincular_telefono', {'p_tienda': s.id, 'p_nombre': nombre.text.trim()}) as Map); if (c.mounted) Navigator.pop(c, true); }),
+  ])));
+  if (si != true || r == null || !c.mounted) return;
+  final listo = await abrirPanel<bool>(c, titulo: 'Vincular celular', ancho: 500, cuerpo: (_) => _Codigo(r!));
+  if (listo == true && c.mounted) avisar(c, 'Celular vinculado');
+}
+
+class _Codigo extends StatefulWidget {
+  const _Codigo(this.r);
+  final Mapa r;
+  @override
+  State<_Codigo> createState() => _CodigoState();
+}
+
+class _CodigoState extends State<_Codigo> {
+  Timer? reloj;
+  @override
+  void initState() {
+    super.initState();
+    reloj = Timer.periodic(const Duration(seconds: 3), (_) async {
+      try {
+        final f = (await Alcance.leer(context).s.leer('telefonos_pago', campos: _columnasTelefono, iguales: {'id': widget.r['id']})).firstOrNull;
+        if (mounted && f?['vinculado_at'] != null) { reloj?.cancel(); Navigator.pop(context, true); }
+      } catch (_) {/* se vuelve a mirar en 3 segundos */}
+    });
+  }
+  @override
+  void dispose() { reloj?.cancel(); super.dispose(); }
+
+  @override
+  Widget build(BuildContext context) {
+    final k = '${widget.r['codigo']}', app = Config.tiendaWeb.replaceFirst(RegExp(r'tienda/$'), 'app/');
+    Widget paso(String n, Widget w) => Padding(padding: const EdgeInsets.only(top: 14), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Container(width: 28, height: 28, alignment: Alignment.center, decoration: BoxDecoration(color: Tinte.alertaSuave, borderRadius: BorderRadius.circular(8)), child: Text(n, style: const TextStyle(fontWeight: FontWeight.w700))), const SizedBox(width: 12), Expanded(child: w)]));
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      paso('1', Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('En el celular Android de la tienda, abre este enlace e instala Percha Cobros:'), const SizedBox(height: 4), SelectableText(app, style: const TextStyle(fontWeight: FontWeight.w600, color: Tinte.cochinilla))])),
+      paso('2', const Text('Ábrela y escribe este código. Vale 15 minutos y una sola vez.')), const SizedBox(height: 14),
+      Semantics(label: 'Código ${k.split('').join(' ')}', excludeSemantics: true, child: Container(padding: const EdgeInsets.symmetric(vertical: 18), alignment: Alignment.center, decoration: BoxDecoration(color: Tinte.fondo, borderRadius: BorderRadius.circular(10)), child: SelectableText('${k.substring(0, 4)} ${k.substring(4)}', style: titular(34).copyWith(letterSpacing: 3)))),
+      paso('3', const Text('Dale el permiso para ver notificaciones cuando lo pida.')), const SizedBox(height: 18),
+      const Row(mainAxisAlignment: MainAxisAlignment.center, children: [Esperando(), SizedBox(width: 10), Flexible(child: Text('Esperando al celular', style: TextStyle(color: Tinte.tenue)))]),
+    ]);
+  }
+}
+
+/// El QR para que el cliente pague en el mostrador. Devuelve quién pagó, o un mapa vacío si se confirmó a mano.
+Future<Mapa?> cobrarConQr(BuildContext c, String medio, double monto) => abrirPanel<Mapa>(c, titulo: 'Paga ${soles(monto)} con ${_app(medio)}', ancho: 420, cuerpo: (_) => _Qr(medio, monto));
+
+class _Qr extends StatefulWidget {
+  const _Qr(this.medio, this.monto);
+  final String medio;
+  final double monto;
+  @override
+  State<_Qr> createState() => _QrState();
+}
+
+class _QrState extends State<_Qr> {
+  late final Sesion s = Alcance.leer(context);
+  Timer? reloj;
+  String? espera;
+  bool escucha = false;
+
+  @override
+  void initState() { super.initState(); _empezar(); }
+
+  Future<void> _empezar() async {
+    try {
+      if (await s.s.rpc('hay_telefono', {'p_tienda': s.id}) != true) return;
+      espera = await s.s.rpc('esperar_pago', {'p_tienda': s.id, 'p_monto': widget.monto}) as String?;
+      if (!mounted) return _dejar();
+      setState(() => escucha = true);
+      reloj = Timer.periodic(const Duration(seconds: 2), (_) => _mirar());
+      await _mirar();
+    } catch (_) {/* sin celular se confirma a mano */}
+  }
+
+  Future<void> _mirar() async {
+    try {
+      final r = await s.s.rpc('ver_espera', {'p_id': espera});
+      if (!mounted || r is! Map || r['estado'] != 'pagado') return;
+      reloj?.cancel();
+      espera = null;
+      sonar();
+      Navigator.pop(context, Mapa.from(r));
+    } catch (_) {/* se vuelve a mirar en 2 segundos */}
+  }
+
+  void _dejar() { reloj?.cancel(); if (espera != null) s.s.rpc('cancelar_espera', {'p_id': espera}).ignore(); espera = null; }
+  @override
+  void dispose() { _dejar(); super.dispose(); }
+
+  @override
+  Widget build(BuildContext context) {
+    final qr = s.web['${widget.medio}_qr'] as String?, numero = '${s.web[widget.medio] ?? ''}';
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (qr != null) Center(child: Container(padding: const EdgeInsets.all(10), decoration: BoxDecoration(color: Colors.white, border: Border.all(color: Tinte.linea), borderRadius: BorderRadius.circular(12)), child: SizedBox(width: 270, height: 270, child: Image.network(Archivos.url(qr), fit: BoxFit.contain, semanticLabel: 'QR de ${_app(widget.medio)}', errorBuilder: (_, _, _) => const Center(child: Text('El QR no cargó. Pueden pagar con el número.', textAlign: TextAlign.center))))))
+      else Aviso('Sube tu QR en Mi web, Entregas y pagos.${numero.isEmpty ? '' : ' También pueden pagar al $numero.'}', clase: 'info'),
+      const SizedBox(height: 14), Text(soles(widget.monto), textAlign: TextAlign.center, style: titular(34)), if (numero.isNotEmpty && qr != null) Text(numero, textAlign: TextAlign.center, style: const TextStyle(color: Tinte.tenue)), const SizedBox(height: 14),
+      if (escucha) const Row(mainAxisAlignment: MainAxisAlignment.center, children: [Esperando(), SizedBox(width: 10), Flexible(child: Text('Esperando el pago. Se confirma solo.', style: TextStyle(fontWeight: FontWeight.w600)))])
+      else const Text('Cuando veas el pago en tu celular, confírmalo aquí.', textAlign: TextAlign.center, style: TextStyle(color: Tinte.tenue)),
+      const SizedBox(height: 16), escucha ? OutlinedButton(onPressed: () => Navigator.pop(context, <String, dynamic>{}), child: const Text('Ya lo vi en mi celular')) : FilledButton(onPressed: () => Navigator.pop(context, <String, dynamic>{}), child: const Text('Ya pagó')),
+    ]);
+  }
+}

@@ -55,7 +55,7 @@ class ServidorFalso implements Servidor {
     'movimientos_stock': [{'id': 9, 'variante_id': 'v1-0-0', 'tipo': 'venta', 'cantidad': -1, 'saldo': 3, 'detalle': 'B001-12', 'created_at': '2026-12-28T15:00:00Z'}],
     'series': [for (final (i, x) in const [('01', null, 'F001'), ('03', null, 'B001'), ('07', '01', 'FC01'), ('07', '03', 'BC01'), ('NV', null, 'NV01')].indexed) {'id': 's$i', 'entorno': 'beta', 'tipo': x.$1, 'afecta': x.$2, 'serie': x.$3, 'correlativo': i * 4}],
     'sunat_credenciales': [{'cert_titular': 'RETAMA S.A.C.', 'cert_ruc': '20131312955', 'cert_vence': '2027-01-15', 'sol_usuario': 'FACTURA1'}],
-    'locales': [{'id': 'l1', 'tienda_id': 't1', 'nombre': 'Principal', 'principal': true, 'activo': true, 'codigo_sunat': '0000', 'direccion': 'Jr. Gamarra 740'}], 'separaciones': [], 'traslados': [], 'creditos': [], 'gastos': [], 'cambios': [], 'promociones': [], 'guias_medidas': [], 'avisos': [],
+    'locales': [{'id': 'l1', 'tienda_id': 't1', 'nombre': 'Principal', 'principal': true, 'activo': true, 'codigo_sunat': '0000', 'direccion': 'Jr. Gamarra 740'}], 'separaciones': [], 'traslados': [], 'creditos': [], 'gastos': [], 'cambios': [], 'promociones': [], 'guias_medidas': [], 'avisos': [], 'telefonos_pago': [], 'pagos_recibidos': [],
     'sunat_lotes': [], 'vales': [{'codigo': 'VABC1234', 'saldo': 30, 'monto': 50}], 'ubigeos': [{'codigo': '150115', 'distrito': 'LA VICTORIA', 'provincia': 'LIMA', 'departamento': 'LIMA'}],
   };
 

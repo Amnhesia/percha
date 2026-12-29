@@ -26,9 +26,16 @@ Gestión, facturación electrónica SUNAT y página web para tiendas de ropa. So
 - **Ventas al crédito.** Hasta 12 cuotas por semana, quincena o mes. La factura va a SUNAT con sus cuotas; se cobra por partes y se recuerda por WhatsApp.
 - **Gastos y ganancia real.** Lo ganado en las prendas menos alquiler, sueldos y demás. Si el gasto salió de la caja, la caja lo descuenta.
 - **Promociones.** 2x1, 3x2 o un porcentaje al llevar varias, en todo, por categoría o en prendas escogidas. Se aplican solas en la tienda y en la web.
+- **Yape y Plin que se confirman solos.** El cliente paga con el QR de la tienda. La app **Percha Cobros** (`apps/cobros`, Android) lee el aviso en el celular de la tienda y el pedido se aprueba con su comprobante. El monto debe ser exacto; el nombre no, porque puede yapear otra persona: solo desempata entre pedidos iguales. También cobra en el mostrador.
 - **Avísame cuando llegue.** El cliente deja su celular en una talla agotada; al llegar, la gestión lo recuerda con el mensaje listo.
 - **Guía de medidas** por categoría o por prenda, y **visitas de la web**: de dónde llegan, qué miran y cuántos compran, sin guardar quién entra.
 - **Registro de cambios.** Quién cambió un precio, ajustó stock, anuló una venta o dio permisos. Se guarda un año y no se puede editar.
+
+### Publicar una versión nueva de Percha Cobros
+
+1. Sube `versionCode` en `apps/cobros/app/build.gradle.kts` y manda los cambios: GitHub la prueba en un celular virtual y deja el APK sin firmar en la rama `salida-cobros`.
+2. La llave de firma está en la bóveda de Supabase (`vault.decrypted_secrets`, nombre `percha_cobros_firma`: `p12` en base64 y `clave`). **Si se pierde, los celulares ya instalados no se podrán actualizar.**
+3. `FIRMA_CLAVE=… python3 herramientas/firmar-cobros.py firma.p12 app-release-unsigned.apk portada/app/percha-cobros.apk`
 
 ## Demostración
 

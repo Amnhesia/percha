@@ -13,7 +13,7 @@ class PaginaBolsa extends StatefulWidget {
 }
 
 class _PaginaBolsaState extends State<PaginaBolsa> {
-  final t = {for (final k in ['nombre', 'telefono', 'correo', 'num_doc', 'direccion', 'distrito', 'referencia', 'nota', 'cupon']) k: TextEditingController()};
+  final t = {for (final k in ['nombre', 'telefono', 'correo', 'num_doc', 'direccion', 'distrito', 'referencia', 'nota', 'paga', 'cupon']) k: TextEditingController()};
   final claves = <String, GlobalKey>{for (final k in ['nombre', 'telefono', 'correo', 'num_doc', 'direccion', 'distrito', 'zona', 'metodo_pago', 'acepta', 'cupon']) k: GlobalKey()};
   String? entrega, zona, pago;
   String tipoDoc = '1';
@@ -59,7 +59,7 @@ class _PaginaBolsaState extends State<PaginaBolsa> {
     setState(() => enviando = true);
     try {
       final r = Mapa.from(await c.rpc('crear_pedido', {'p_clave': c.clave, 'p_datos': {
-        for (final k in ['nombre', 'telefono', 'correo', 'direccion', 'distrito', 'referencia', 'nota']) k: v(k),
+        for (final k in ['nombre', 'telefono', 'correo', 'direccion', 'distrito', 'referencia', 'nota', 'paga']) k: v(k),
         'tipo_doc': v('num_doc').isEmpty ? '0' : tipoDoc, 'num_doc': v('num_doc'), 'entrega': ent, 'zona': zona, 'metodo_pago': met, 'acepta': acepta, 'cupon': c.cupon?['codigo'],
       }, 'p_items': [for (final l in c.lineas) {'variante_id': l.variante.id, 'cantidad': l.cantidad}]}) as Map);
       await c.vaciar();
@@ -120,6 +120,7 @@ class _PaginaBolsaState extends State<PaginaBolsa> {
         campo('num_doc', tipoDoc == '1' ? 'DNI (opcional)' : 'RUC', tipo: TextInputType.number, ayuda: tipoDoc == '1' && !d.personal ? 'Obligatorio si tu compra pasa de S/ 700' : null),
         seccion('Pago'), error('metodo_pago'),
         RadioGroup<String>(groupValue: met, onChanged: (v) => setState(() { pago = v; errores = {...errores}..remove('metodo_pago'); }), child: Column(children: [for (final x in pagos) RadioListTile<String>(value: x, contentPadding: EdgeInsets.zero, title: Text(x == 'contraentrega' ? 'Pago al recibir' : nombresMedio[x] ?? x, style: s.cuerpo(peso: 600)), subtitle: x == 'contraentrega' ? null : const Text('Verás los datos para pagar en el siguiente paso'))])),
+        if (const ['yape', 'plin'].contains(met)) campo('paga', 'Si va a pagar otra persona, su nombre (opcional)'),
         campo('nota', 'Nota para la tienda (opcional)', lineas: 2),
         const SizedBox(height: 14),
         CheckboxListTile(key: claves['acepta'], value: acepta, onChanged: (v) => setState(() { acepta = v ?? false; errores = {...errores}..remove('acepta'); }), controlAffinity: ListTileControlAffinity.leading, contentPadding: EdgeInsets.zero, isError: errores['acepta'] != null,
