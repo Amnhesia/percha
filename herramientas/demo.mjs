@@ -48,7 +48,7 @@ for (const app of ['gestion', 'tienda']) cambiar(path.join(sitio, app, 'index.ht
 // El trabajador de servicio de Flutter (ya en desuso) recargaría la página y le quitaría el sitio a sw.js.
 for (const app of ['gestion', 'tienda']) {
   const f = path.join(sitio, app, 'flutter_bootstrap.js'), t = fs.readFileSync(f, 'utf8'), n = t.replace(/_flutter\.loader\.load\(\{\s*serviceWorkerSettings:[\s\S]*?\}\s*\}\);/, '_flutter.loader.load();');
-  if (n === t && t.includes('serviceWorkerVersion:')) throw new Error('No se pudo quitar el trabajador de servicio de Flutter');
+  if (/_flutter\.loader\.load\(\{[^)]*serviceWorkerSettings/.test(n)) throw new Error('No se pudo quitar el trabajador de servicio de Flutter');
   fs.writeFileSync(f, n);
 }
 cambiar(path.join(sitio, 'index.html'), [['<!-- demostración -->', fs.readFileSync(en('demo/portada.html'), 'utf8').trim()]]);
