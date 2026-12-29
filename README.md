@@ -138,7 +138,7 @@ SUNAT **no tiene servidor de pruebas** para guías: en el entorno de pruebas se 
 
 ## Completar datos por RUC y DNI
 
-Al escribir el documento, el resto se llena solo: en la venta, en los pedidos de la web, en Clientes, en Ajustes y al crear una tienda (RUC del negocio o DNI del dueño). Si faltan dígitos lo avisa, y al RUC le completa el último.
+Al escribir el documento, el resto se llena solo: en la venta, en los pedidos de la web (también cuando los hace el comprador), en Clientes, en Ajustes y al crear una tienda (RUC del negocio o DNI del dueño). Si faltan dígitos lo avisa, y al RUC le completa el último.
 
 | | De dónde sale | Qué trae |
 |---|---|---|
@@ -146,7 +146,8 @@ Al escribir el documento, el resto se llena solo: en la venta, en los pedidos de
 | **DNI** | Clientes de la tienda, luego datos.org.pe y, si no responde, el padrón (personas con RUC 10) | Nombres y apellidos |
 
 - Si nada responde, se escribe a mano. Avisa cuando un RUC está de baja o no habido.
-- datos.org.pe es un servicio gratuito de terceros: no está acreditado que lo opere RENIEC ni que encuentre a todos. Se consulta solo desde el servidor, con sesión iniciada, a lo más 2 veces cada 10 segundos entre todas las tiendas, y solo en los turnos que ROM Systems deja libres. No se guarda ni se registra lo consultado, salvo que la tienda guarde al cliente.
+- datos.org.pe es un servicio gratuito de terceros: no está acreditado que lo opere RENIEC ni que encuentre a todos. Se consulta solo desde el servidor, a lo más 2 veces cada 10 segundos entre todas las tiendas, y solo en los turnos que ROM Systems deja libres. No se guarda ni se registra lo consultado, salvo que la tienda guarde al cliente.
+- En la web de la tienda, el comprador puede escribir su DNI o RUC sin tener cuenta. Tiene tope: 8 consultas cada 10 minutos y 40 al día por visitante, 90 por hora por tienda, y solo uno de los dos turnos de DNI. Nunca muestra los clientes guardados por la tienda.
 - Para apagarlo: `npx supabase secrets set PERCHA_DATOS_ORG_PE=false --project-ref …`.
 - En la demostración no se usa, porque ese servicio no admite consultas desde un navegador: ahí el DNI solo encuentra a personas con RUC.
 

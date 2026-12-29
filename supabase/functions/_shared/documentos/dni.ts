@@ -1,5 +1,5 @@
 // Nombre de una persona por su DNI, en datos.org.pe. Es el conector de ROM Systems:
-//  · solo desde el servidor y para quien ya entró a su tienda; una dirección fija, sin credenciales ni reintentos;
+//  · solo desde el servidor: para quien ya entró a su tienda o, con tope, para el comprador en la web; una dirección fija, sin credenciales ni reintentos;
 //  · solo se toman nombres y apellidos, y solo si el documento devuelto es el mismo;
 //  · nada se guarda aquí ni se anota en los registros: el nombre queda únicamente si la tienda guarda al cliente.
 // No está acreditado que lo opere RENIEC ni que cubra a todas las personas: por eso siempre se puede escribir a mano.
@@ -28,13 +28,14 @@ export function nombrePersona(v: unknown): string | null {
   return t.length > 0 && t.length <= 200 && /\p{L}/u.test(t) && !/[\p{Cc}<>&;]/u.test(t) ? t : null;
 }
 
-export function leerDni(dni: string, r: unknown): string | null {
+/** "APELLIDOS NOMBRES", como en los comprobantes; con `natural`, "NOMBRES APELLIDOS", como se presenta una persona. */
+export function leerDni(dni: string, r: unknown, natural = false): string | null {
   if (!r || typeof r !== "object" || Array.isArray(r)) return null;
   const d = r as Record<string, unknown>;
   if (d.dni !== dni || "error" in d || d.success === false) return null;
   const n = nombrePersona(d.nombres), ap = nombrePersona(d.apellido_paterno), am = nombrePersona(d.apellido_materno);
   // Hay personas con un solo apellido; sin nombre o sin ningún apellido no sirve.
-  return n && (ap || am) ? [ap, am, n].filter(Boolean).join(" ") : null;
+  return n && (ap || am) ? (natural ? [n, ap, am] : [ap, am, n]).filter(Boolean).join(" ") : null;
 }
 
 export interface Turnos {
@@ -45,7 +46,7 @@ export interface Turnos {
 const circuito = new Circuito();
 
 /** null = no se obtuvo (apagado, ocupado, caído o sin datos): sigue la siguiente fuente. */
-export async function buscarDni(dni: string, turnos: Turnos, op: { http?: typeof fetch; circuito?: Circuito; plazo?: number; encendido?: boolean } = {}): Promise<string | null> {
+export async function buscarDni(dni: string, turnos: Turnos, op: { http?: typeof fetch; circuito?: Circuito; plazo?: number; encendido?: boolean; natural?: boolean } = {}): Promise<string | null> {
   if (!(op.encendido ?? Deno.env.get("PERCHA_DATOS_ORG_PE") !== "false") || !/^\d{8}$/.test(dni)) return null;
   const terminar = (op.circuito ?? circuito).pedir();
   if (!terminar) return null;
@@ -67,7 +68,7 @@ export async function buscarDni(dni: string, turnos: Turnos, op: { http?: typeof
       }
       motivo = "respuesta no válida";
       if (r.status !== 200 || !/^application\/json\b/i.test(r.headers.get("content-type") ?? "")) return null;
-      const nombre = leerDni(dni, JSON.parse(await textoLimitado(r, 16_384, corte.signal)));
+      const nombre = leerDni(dni, JSON.parse(await textoLimitado(r, 16_384, corte.signal)), op.natural);
       bien = true; motivo = nombre ? "encontrado" : "sin datos";
       return nombre;
     } finally {

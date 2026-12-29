@@ -1,4 +1,5 @@
 import 'package:comun/comun.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../control.dart';
@@ -19,6 +20,61 @@ class _PaginaBolsaState extends State<PaginaBolsa> {
   String tipoDoc = '1';
   bool acepta = false, enviando = false;
   Map<String, String> errores = {};
+
+  // ---------- DNI o RUC: llena lo demás ----------
+  String nota = '';
+  bool buscando = false;
+  int _n = 0;
+
+  /// Lo que se llenó solo: (lo puesto, lo que había). Si cambia el documento y nadie lo corrigió, se retira: es de otra persona.
+  final _puesto = <String, (String, String)>{};
+  void _poner(String k, String v) { _puesto[k] = (v, t[k]!.text); t[k]!.text = v; errores = {...errores}..remove(k); }
+  void _retirar() { _puesto.forEach((k, v) { if (t[k]!.text == v.$1) t[k]!.text = v.$2; }); _puesto.clear(); }
+
+  void _tipo(String v) => setState(() { tipoDoc = v; _n++; _retirar(); t['num_doc']!.clear(); buscando = false; nota = ''; errores = {...errores}..remove('num_doc')..remove('nombre'); });
+
+  /// La dirección de SUNAT solo sirve si hay envío, y nunca reemplaza lo que ya se escribió.
+  Mapa? _ficha;
+  void _direccion(String ent) {
+    if (ent != 'envio' || _ficha?['calle'] == null || t['direccion']!.text.trim().isNotEmpty) return;
+    _poner('direccion', '${_ficha!['calle']}');
+    if (_ficha!['distrito'] != null && t['distrito']!.text.trim().isEmpty) _poner('distrito', '${_ficha!['distrito']}');
+    nota = '$nota Pusimos su dirección en el envío: cámbiala si va a otro lugar.';
+  }
+
+  Future<void> _documento(Control c, String v, String ent) async {
+    if (tipoDoc == '1' && v.length == 11 && rucValido(v)) tipoDoc = '6';          // un RUC escrito donde va el DNI
+    final yo = ++_n, ruc = tipoDoc == '6', largo = ruc ? 11 : 8;
+    setState(() { _retirar(); _ficha = null; buscando = false; nota = v.length > largo ? 'El DNI tiene 8 dígitos y el RUC, 11' : faltanDigitos(v, largo); });
+    if (v.length != largo) return;
+    if (ruc && !rucValido(v)) return setState(() => nota = 'Ese RUC no existe: revisa los números');
+    if (!ruc && t['nombre']!.text.trim().isNotEmpty) return;          // ya dijo cómo se llama
+    setState(() { buscando = true; nota = 'Buscando'; });
+    // Quien escribe un RUC en este campo pasa por 8 dígitos: se espera un momento para no buscar el DNI de otra persona.
+    if (!ruc) { await Future<void>.delayed(const Duration(milliseconds: 500)); if (!mounted || yo != _n) return; }
+    var r = <String, dynamic>{};
+    try {
+      Future<Mapa> pedir() async => Mapa.from(await c.funcion('percha-consulta-documento', {'web': c.clave, 'tipo': ruc ? 'ruc' : 'dni', 'numero': v}).timeout(const Duration(seconds: 12)) as Map);
+      r = await pedir();
+      if (r['ocupado'] == true) {          // otro comprador consultó hace un instante: se insiste una vez, salvo que ya esté escribiendo su nombre
+        await Future<void>.delayed(const Duration(seconds: 10));
+        if (mounted && yo == _n && t['nombre']!.text.trim().isEmpty) r = await pedir();
+      }
+    } catch (_) {/* se escribe a mano: una consulta caída no detiene la compra */}
+    if (!mounted || yo != _n) return;
+    if (!ruc && t['nombre']!.text.trim().isNotEmpty) return setState(() { buscando = false; nota = ''; });          // lo escribió mientras se buscaba
+    setState(() {
+      buscando = false;
+      final n = '${r['nombre'] ?? ''}'.trim();
+      if (n.isEmpty) { nota = ruc ? 'No encontramos ese RUC. Escribe la razón social.' : 'No encontramos ese DNI. Escribe tu nombre.'; return; }
+      _poner('nombre', ruc ? (n.length > 120 ? n.substring(0, 120).trim() : n) : enTitulo(n));
+      if (!ruc) { nota = 'Encontramos tu nombre. Revisa que esté bien.'; return; }
+      final activo = r['estado'] == null || r['estado'] == 'ACTIVO' && r['condicion'] == 'HABIDO';
+      nota = activo ? 'Encontrado en SUNAT.' : 'En SUNAT figura ${r['estado']} y ${r['condicion']}: consulta con la tienda si puede darte factura.';
+      _ficha = r;
+      _direccion(ent);
+    });
+  }
 
   @override
   void dispose() { for (final c in t.values) { c.dispose(); } super.dispose(); }
@@ -44,10 +100,11 @@ class _PaginaBolsaState extends State<PaginaBolsa> {
   Future<void> _pedir(Control c, String ent, String? met) async {
     String v(String k) => t[k]!.text.trim();
     final e = <String, String>{
-      if (v('nombre').length < 3) 'nombre': 'Escribe tu nombre completo',
+      if (tipoDoc == '6' && v('num_doc').isEmpty) 'num_doc': 'Escribe el RUC para tu factura',
+      if (v('num_doc').isNotEmpty && !documentoValido(tipoDoc, v('num_doc'))) 'num_doc': tipoDoc == '1' ? 'El DNI tiene 8 dígitos' : 'Revisa el número de RUC',
+      if (v('nombre').length < 3) 'nombre': tipoDoc == '6' ? 'Escribe la razón social' : 'Escribe tu nombre completo',
       if (!RegExp(r'^(51)?9\d{8}$').hasMatch(v('telefono').replaceAll(RegExp(r'\D'), ''))) 'telefono': 'Escribe un celular de 9 dígitos',
       if (v('correo').isNotEmpty && !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(v('correo'))) 'correo': 'Revisa tu correo',
-      if (v('num_doc').isNotEmpty && !documentoValido(tipoDoc, v('num_doc'))) 'num_doc': tipoDoc == '1' ? 'El DNI tiene 8 dígitos' : 'Revisa el número de RUC',
       if (ent == 'envio' && zona == null) 'zona': 'Elige la zona de envío',
       if (ent == 'envio' && v('direccion').isEmpty) 'direccion': 'Escribe la dirección',
       if (ent == 'envio' && v('distrito').isEmpty) 'distrito': 'Escribe el distrito',
@@ -88,8 +145,8 @@ class _PaginaBolsaState extends State<PaginaBolsa> {
     String detalle() => [for (final x in l) '- ${x.cantidad} × ${x.prenda.nombre}, talla ${x.variante.talla}, ${x.variante.color.toLowerCase()}: ${soles(x.total)}'].join('\n');
     String mensaje() => redactar('bolsa', {'tienda': d.nombre, 'detalle': detalle(), 'total': soles(neto)}, propios: d.mensajes);
 
-    Widget campo(String k, String n, {String? ayuda, TextInputType? tipo, int lineas = 1, String? auto}) => Padding(key: claves[k], padding: const EdgeInsets.only(top: 14), child: TextField(controller: t[k], keyboardType: tipo, maxLines: lineas, autofillHints: auto == null ? null : [auto],
-      onChanged: (_) { if (errores.containsKey(k)) setState(() => errores = {...errores}..remove(k)); }, decoration: InputDecoration(labelText: n, helperText: ayuda, errorText: errores[k])));
+    Widget campo(String k, String n, {TextInputType? tipo, int lineas = 1, String? auto}) => Padding(key: claves[k], padding: const EdgeInsets.only(top: 14), child: TextField(controller: t[k], keyboardType: tipo, maxLines: lineas, autofillHints: auto == null ? null : [auto],
+      onChanged: (_) { if (errores.containsKey(k)) setState(() => errores = {...errores}..remove(k)); }, decoration: InputDecoration(labelText: n, errorText: errores[k])));
     Widget error(String k) => SizedBox(key: claves[k], width: double.infinity, child: errores[k] == null ? null : Padding(padding: const EdgeInsets.only(top: 6), child: Text(errores[k]!, style: s.cuerpo(t: 14, color: Theme.of(context).colorScheme.error))));
     Widget seccion(String n) => Padding(padding: const EdgeInsets.only(top: 34, bottom: 4), child: Semantics(header: true, child: Text(n, style: s.titulo('S'))));
 
@@ -105,7 +162,7 @@ class _PaginaBolsaState extends State<PaginaBolsa> {
       ])),
       if (d.conPrecios) ...[
         seccion('Entrega'), error('zona'),
-        if (recojo && zonas.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: SegmentedButton<String>(segments: const [ButtonSegment(value: 'recojo', label: Text('Recojo en tienda')), ButtonSegment(value: 'envio', label: Text('Envío'))], selected: {ent}, showSelectedIcon: false, onSelectionChanged: (v) => setState(() => entrega = v.first))),
+        if (recojo && zonas.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: SegmentedButton<String>(segments: const [ButtonSegment(value: 'recojo', label: Text('Recojo en tienda')), ButtonSegment(value: 'envio', label: Text('Envío'))], selected: {ent}, showSelectedIcon: false, onSelectionChanged: (v) => setState(() { entrega = v.first; _direccion(v.first); }))),
         if (ent == 'recojo') Padding(padding: const EdgeInsets.only(top: 12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('${d.direccionCompleta}\n${d.web['horario'] ?? ''}'.trim(), style: s.cuerpo()),
           if (d.permiteMapa) TextButton.icon(onPressed: () => c.abrir(Uri.parse(enlaceMapa(d))), icon: const Icon(Icons.place_outlined, size: 19), label: const Text('Cómo llegar')),
@@ -115,10 +172,12 @@ class _PaginaBolsaState extends State<PaginaBolsa> {
           campo('direccion', 'Dirección y número', auto: AutofillHints.fullStreetAddress), campo('distrito', 'Distrito'), campo('referencia', 'Referencia (opcional)'),
         ],
         seccion('Tus datos'),
-        campo('nombre', 'Nombre y apellidos', auto: AutofillHints.name), campo('telefono', 'Celular con WhatsApp', tipo: TextInputType.phone, auto: AutofillHints.telephoneNumber), campo('correo', 'Correo (opcional)', tipo: TextInputType.emailAddress, auto: AutofillHints.email),
-        const SizedBox(height: 14),
-        if (!d.personal) SegmentedButton<String>(segments: const [ButtonSegment(value: '1', label: Text('Boleta')), ButtonSegment(value: '6', label: Text('Factura'))], selected: {tipoDoc}, showSelectedIcon: false, onSelectionChanged: (v) => setState(() => tipoDoc = v.first)),
-        campo('num_doc', tipoDoc == '1' ? 'DNI (opcional)' : 'RUC', tipo: TextInputType.number, ayuda: tipoDoc == '1' && !d.personal ? 'Obligatorio si tu compra pasa de S/ 700' : null),
+        if (!d.personal) Padding(padding: const EdgeInsets.only(top: 14), child: SegmentedButton<String>(segments: const [ButtonSegment(value: '1', label: Text('Boleta')), ButtonSegment(value: '6', label: Text('Factura'))], selected: {tipoDoc}, showSelectedIcon: false, onSelectionChanged: (v) => _tipo(v.first))),
+        Padding(key: claves['num_doc'], padding: const EdgeInsets.only(top: 14), child: TextField(controller: t['num_doc'], keyboardType: TextInputType.number, inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(d.personal ? 8 : 11)],
+          onChanged: (v) { errores = {...errores}..remove('num_doc'); _documento(c, v, ent); },
+          decoration: InputDecoration(labelText: tipoDoc == '1' ? 'DNI (opcional)' : 'RUC', errorText: errores['num_doc'], suffixIcon: buscando ? const Padding(padding: EdgeInsets.all(14), child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))) : null,
+            helper: Semantics(liveRegion: true, child: Text(nota.isNotEmpty ? nota : tipoDoc == '6' ? 'Al escribirlo se llenan los datos de tu empresa.' : 'Al escribirlo se llena tu nombre.${d.personal ? '' : ' Es obligatorio si tu compra pasa de S/ 700.'}'))))),
+        campo('nombre', tipoDoc == '6' ? 'Razón social' : 'Nombre y apellidos', auto: tipoDoc == '6' ? AutofillHints.organizationName : AutofillHints.name), campo('telefono', 'Celular con WhatsApp', tipo: TextInputType.phone, auto: AutofillHints.telephoneNumber), campo('correo', 'Correo (opcional)', tipo: TextInputType.emailAddress, auto: AutofillHints.email),
         seccion('Pago'), error('metodo_pago'),
         RadioGroup<String>(groupValue: met, onChanged: (v) => setState(() { pago = v; errores = {...errores}..remove('metodo_pago'); }), child: Column(children: [for (final x in pagos) RadioListTile<String>(value: x, contentPadding: EdgeInsets.zero, title: Text(x == 'contraentrega' ? 'Pago al recibir' : nombresMedio[x] ?? x, style: s.cuerpo(peso: 600)), subtitle: x == 'contraentrega' ? null : const Text('Verás los datos para pagar en el siguiente paso'))])),
         if (const ['yape', 'plin'].contains(met)) campo('paga', 'Si va a pagar otra persona, su nombre (opcional)'),

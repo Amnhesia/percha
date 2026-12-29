@@ -57,7 +57,9 @@ class _Pedido extends StatelessWidget {
   final Mapa p;
   final VoidCallback otra;
 
-  Map<String, String?> _datos(Sesion s) => {'cliente': '${p['nombre']}'.split(' ').first, 'pedido': '${p['numero']}', 'total': soles(decimal(p['total'])), 'enlace': s.enlaceWeb('pedido/${p['token']}'), 'direccion': s.datosWeb().direccionCompleta, 'horario': s.web['horario'] as String?};
+  /// A una persona se le saluda por su nombre; a una empresa, por el completo.
+  String get _saludo => p['tipo_doc'] == '6' ? '${p['nombre']}' : '${p['nombre']}'.split(' ').first;
+  Map<String, String?> _datos(Sesion s) => {'cliente': _saludo, 'pedido': '${p['numero']}', 'total': soles(decimal(p['total'])), 'enlace': s.enlaceWeb('pedido/${p['token']}'), 'direccion': s.datosWeb().direccionCompleta, 'horario': s.web['horario'] as String?};
   Future<void> _wa(BuildContext c, String clave, String titulo) { final s = Alcance.leer(c); return mandarWhatsapp(c, titulo: titulo, celular: '${p['telefono']}', mensaje: s.redactarWa(clave, _datos(s))); }
 
   Future<void> _mover(BuildContext c, String estado, {String? motivo}) async {
@@ -66,7 +68,7 @@ class _Pedido extends StatelessWidget {
     s.contarPedidos().ignore();
     if (!c.mounted) return;
     final clave = const {'listo': 'pedido_listo', 'enviado': 'pedido_enviado', 'entregado': 'pedido_entregado'}[estado];
-    if (clave != null) await _wa(c, clave, 'Avisar a ${'${p['nombre']}'.split(' ').first}');
+    if (clave != null) await _wa(c, clave, 'Avisar a $_saludo');
     otra();
   }
 

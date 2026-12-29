@@ -36,6 +36,7 @@ class PaginaPrivacidad extends StatelessWidget {
     return _Texto('Cómo cuidamos tus datos', [
       '$quien usa tu nombre, celular, correo, documento y dirección solo para atender tu pedido, emitir tu comprobante y responder tus consultas.',
       'No vendemos tus datos. Los comprobantes se envían a SUNAT porque la ley lo exige, y se conservan durante el plazo que esta fija.',
+      'Si escribes tu DNI o tu RUC en un pedido, lo consultamos en datos.org.pe o en el padrón de SUNAT para llenar tu nombre. No guardamos esa consulta. Si prefieres, deja el DNI vacío y escribe tus datos.',
       'El mapa lo muestra Google Maps, y WhatsApp se abre en su propia aplicación: cada uno aplica su política de privacidad.',
       'Contamos cuántas visitas tiene esta página, sin guardar quién entra, su ubicación ni su equipo. Si pides que te avisemos de una talla, borramos tu celular 30 días después de escribirte, o a los 6 meses si no llega.',
       'Puedes pedir ver, corregir o borrar tus datos ${correo.isNotEmpty ? 'escribiendo a $correo' : 'escribiéndonos por WhatsApp'}, según la Ley 29733 de Protección de Datos Personales.',

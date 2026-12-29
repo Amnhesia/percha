@@ -34,7 +34,7 @@ Future<(Control, Tienda)> abrir(WidgetTester t, String ruta, {Size tamano = cons
   t.view.physicalSize = tamano;
   t.view.devicePixelRatio = 1;
   addTearDown(t.view.reset);
-  final x = tienda ?? Tienda(), c = Control(rpc: x.rpc);
+  final x = tienda ?? Tienda(), c = Control(rpc: x.rpc, funcion: x.rpc);
   await t.pumpWidget(TiendaApp(c, inicial: ruta));
   await asentar(t);
   return (c, x);
@@ -193,7 +193,7 @@ void main() {
     final x = Tienda(), d = Mapa.from(dato('tienda'));
     x.respuestas['tienda_publica'] = {...d, 'tienda': {...Mapa.from(d['tienda'] as Map), 'ruc': null, 'personal': true}};
     await abrir(t, '/retama/bolsa', tienda: x, bolsa: {varianteConStock['id'] as String: 2});
-    for (final n in ['Boleta', 'Factura', 'Busca tu comprobante', 'Obligatorio si tu compra pasa de S/ 700']) { expect(find.text(n, skipOffstage: false), findsNothing, reason: n); }
+    for (final n in ['Boleta', 'Factura', 'Busca tu comprobante', 'S/ 700']) { expect(find.textContaining(n, skipOffstage: false), findsNothing, reason: n); }
     expect(find.text('DNI (opcional)', skipOffstage: false), findsWidgets);
     expect(t.takeException(), isNull);
   });
@@ -213,6 +213,84 @@ void main() {
     expect((d['p_datos'] as Map)['entrega'], 'recojo');
     expect(c.enBolsa, 0);
     expect(find.textContaining('Gracias'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
+  const consulta = 'percha-consulta-documento';
+  TextField campo(WidgetTester t, String n) => t.widget<TextField>(find.widgetWithText(TextField, n, skipOffstage: false));
+  Future<void> escribe(WidgetTester t, String n, String v) async { await t.enterText(find.widgetWithText(TextField, n), v); await t.pump(const Duration(milliseconds: 600)); await asentar(t); }
+
+  for (final (cual, tam) in const [('computadora', Size(1366, 900)), ('celular', Size(360, 740))]) {
+    testWidgets('con el DNI se llena el nombre; si se corrige el DNI, se retira ($cual)', (t) async {
+      final x = Tienda()..respuestas[consulta] = {'fuente': 'dni', 'nombre': 'ROSA QUISPE DE LA PRUEBA'};
+      await abrir(t, '/retama/bolsa', tamano: tam, tienda: x, bolsa: {varianteConStock['id'] as String: 1});
+      await escribe(t, 'DNI (opcional)', '00000001');
+      expect(x.de(consulta), {'web': 'retama', 'tipo': 'dni', 'numero': '00000001'});
+      expect(campo(t, 'Nombre y apellidos').controller!.text, 'Rosa Quispe de La Prueba');
+      expect(find.textContaining('Encontramos tu nombre'), findsOneWidget);
+      expect(t.takeException(), isNull);
+      await escribe(t, 'DNI (opcional)', '0000000');
+      expect(campo(t, 'Nombre y apellidos').controller!.text, '', reason: 'era de otra persona');
+      expect(find.text('Falta 1 dígito'), findsOneWidget);
+    });
+
+    testWidgets('con el RUC se llenan la razón social y la dirección del envío, y se pide factura ($cual)', (t) async {
+      final x = Tienda()..respuestas[consulta] = {'fuente': 'sunat', 'nombre': 'EMPRESA DE PRUEBA S.A.C.', 'calle': 'AV. PRUEBA 123', 'distrito': 'La Victoria', 'estado': 'ACTIVO', 'condicion': 'HABIDO'};
+      await abrir(t, '/retama/bolsa', tamano: tam, tienda: x, bolsa: {varianteConStock['id'] as String: 1});
+      await escribe(t, 'DNI (opcional)', '20131312955');
+      expect(x.de(consulta), {'web': 'retama', 'tipo': 'ruc', 'numero': '20131312955'}, reason: 'un RUC en el campo de DNI pasa solo a factura');
+      expect(campo(t, 'Razón social').controller!.text, 'EMPRESA DE PRUEBA S.A.C.');
+      await tocar(t, find.text('Envío').first);
+      expect(campo(t, 'Dirección y número').controller!.text, 'AV. PRUEBA 123');
+      expect(campo(t, 'Distrito').controller!.text, 'La Victoria');
+      await tocar(t, find.text('Recojo en tienda'));
+      await t.enterText(find.widgetWithText(TextField, 'Celular con WhatsApp'), '987123456');
+      await tocar(t, find.text('Yape'));
+      await tocar(t, find.textContaining('Acepto que'));
+      await tocar(t, find.text('Hacer pedido'));
+      final d = x.de('crear_pedido')!['p_datos'] as Map;
+      expect((d['tipo_doc'], d['num_doc'], d['nombre']), ('6', '20131312955', 'EMPRESA DE PRUEBA S.A.C.'));
+      expect(t.takeException(), isNull);
+    });
+  }
+
+  testWidgets('si otro comprador acaba de consultar, se insiste solo; y si ya escribe su nombre, no', (t) async {
+    final x = Tienda()..respuestas[consulta] = {'fuente': null, 'ocupado': true};
+    await abrir(t, '/retama/bolsa', tienda: x, bolsa: {varianteConStock['id'] as String: 1});
+    int veces() => x.llamadas.where((l) => l.$1 == consulta).length;
+    await escribe(t, 'DNI (opcional)', '00000001');
+    expect(find.text('Buscando'), findsOneWidget);
+    x.respuestas[consulta] = {'fuente': 'dni', 'nombre': 'ROSA QUISPE'};
+    await t.pump(const Duration(seconds: 10));
+    await asentar(t);
+    expect((veces(), campo(t, 'Nombre y apellidos').controller!.text), (2, 'Rosa Quispe'));
+    x.respuestas[consulta] = {'fuente': null, 'ocupado': true};
+    await escribe(t, 'DNI (opcional)', '00000002');
+    await t.enterText(find.widgetWithText(TextField, 'Nombre y apellidos'), 'Lucía');
+    await t.pump(const Duration(seconds: 10));
+    await asentar(t);
+    expect((veces(), campo(t, 'Nombre y apellidos').controller!.text), (3, 'Lucía'));
+    expect(find.text('Buscando'), findsNothing);
+  });
+
+  testWidgets('lo que la persona escribió no se toca, y una consulta caída no detiene la compra', (t) async {
+    final x = Tienda()..respuestas[consulta] = ErrorServidor('Algo falló');
+    await abrir(t, '/retama/bolsa', tienda: x, bolsa: {varianteConStock['id'] as String: 1});
+    await escribe(t, 'DNI (opcional)', '00000001');
+    expect(find.text('No encontramos ese DNI. Escribe tu nombre.'), findsOneWidget);
+    await escribe(t, 'Nombre y apellidos', 'Lucía Prueba');
+    final van = x.llamadas.where((l) => l.$1 == consulta).length;
+    await escribe(t, 'DNI (opcional)', '00000002');
+    expect(x.llamadas.where((l) => l.$1 == consulta).length, van, reason: 'ya dijo su nombre: no hace falta buscar');
+    expect(campo(t, 'Nombre y apellidos').controller!.text, 'Lucía Prueba');
+    // Al pedir factura no se arrastra el DNI, y sin RUC no se envía.
+    await tocar(t, find.text('Factura'));
+    expect(campo(t, 'RUC').controller!.text, '');
+    await tocar(t, find.text('Hacer pedido'));
+    expect(find.text('Escribe el RUC para tu factura'), findsOneWidget);
+    expect(x.de('crear_pedido'), isNull);
+    await escribe(t, 'RUC', '20131312954');
+    expect(find.text('Ese RUC no existe: revisa los números'), findsOneWidget);
     expect(t.takeException(), isNull);
   });
 

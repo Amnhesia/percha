@@ -226,6 +226,25 @@ try {
   const cpub = debe(await anon.rpc('comprobante_publico', { p_token: pp.comprobante_token })); ok('comprobante público sin costos', cpub.items.length === 2 && !('costo_unitario' in cpub.items[0]));
   ok('consulta con los datos impresos', debe(await anon.rpc('buscar_comprobante', { p_clave: slug, p_tipo: '03', p_serie: 'B001', p_numero: cp.numero, p_fecha: cp.fecha_emision, p_total: 81.82 })) === cp.token);
 
+  console.log('\n9b. El comprador escribe su DNI o RUC y se llenan sus datos');
+  {
+    const web = (tipo, numero, clave = slug) => fn(anon, 'consulta-documento', { web: clave, tipo, numero }), turno = async (quien, dni) => debe(await srv.rpc('consulta_web_turno', { p_clave: slug, p_quien: quien, p_dni: dni }));
+    let w = await web('ruc', '20131312955'); ok('RUC sin tener cuenta: razón social, dirección y distrito', caido(w) || (/SUPERINTENDENCIA/.test(w.nombre) && !!w.calle && !!w.distrito && w.estado === 'ACTIVO'), w);
+    w = await web('ruc', '20131312954'); ok('RUC mal escrito', /no es válido/.test(w.error ?? ''), w);
+    w = await web('ruc', '20131312955', `no-hay-${uid}`); ok('una tienda que no está en línea no consulta', /no está disponible/.test(w.error ?? ''), w);
+    w = await fn(anon, 'consulta-documento', { tienda_id: T, tipo: 'ruc', numero: '20131312955' }); ok('sin sesión no se entra por la gestión', !!w.error && !w.nombre, w);
+    await falla('el tope no se toca desde fuera', anon.rpc('consulta_web_turno', { p_clave: slug, p_quien: 'x', p_dni: true }), /permission/);
+    if (process.env.DNI_SIMULADO === 'si') {
+      await new Promise((r) => setTimeout(r, 10500));
+      w = await web('dni', '00000001'); ok('DNI: primero el nombre, y sin el celular que la tienda tiene guardado', w.fuente === 'dni' && w.nombre === 'UNO PRUEBA ÑAHUI' && !('telefono' in w) && !('correo' in w), w);
+      await new Promise((r) => setTimeout(r, 10500));
+    }
+    const a = `a-${uid}`, t = [await turno(a, true), await turno(a, true)]; ok('la web usa un solo turno de DNI cada 10 segundos', t[1] === 'padron', t);
+    for (let i = 0; i < 6; i++) await turno(a, false);
+    ok('a la novena vez en 10 minutos, espera', await turno(a, false) === 'espera'); ok('y a otro visitante no le afecta', await turno(`b-${uid}`, false) === 'si');
+    let i = 0; for (; i < 12; i++) { w = await web('ruc', '20131312955'); if (/a mano/.test(w.mensaje ?? '') && !caido(w)) break; } ok('quien insiste por la web llega al tope', i < 12, w);
+  }
+
   console.log('\n10. Libro de reclamaciones, reportes y suspensión');
   const rec = { tipo: 'reclamo', nombre: 'Rosa Quispe', tipo_doc: '1', num_doc: '45678912', direccion: 'Av. Brasil 100', telefono: '987111222', correo: 'rosa@example.com', bien: 'producto', bien_detalle: 'Polo pima', monto: '39.90', detalle: 'Llegó con una mancha', pedido: 'Cambio de prenda' };
   await falla('reclamo incompleto', anon.rpc('registrar_reclamo', { p_clave: slug, p_datos: { ...rec, detalle: '' } }), /obligatorios/);

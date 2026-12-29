@@ -13,6 +13,7 @@ Deno.test("arma apellidos y nombres, con Ñ y tildes", async () => {
   igual(await pide(responde(persona)), "QUISPE HAÑARI ROSA");
   igual(nombrePersona("&amp;Ntilde;AHUI &#193;NGEL"), "ÑAHUI ÁNGEL");
   igual(leerDni(DNI, { ...persona, apellido_materno: null }), "QUISPE ROSA");
+  igual(leerDni(DNI, { ...persona, apellido_materno: null }, true), "ROSA QUISPE");
 });
 Deno.test("no acepta el nombre de otro documento ni datos raros", () => {
   igual(leerDni(DNI, { ...persona, dni: "11111111" }), null);
