@@ -60,6 +60,7 @@ Deno.test("token vencido se renueva una vez; una caída se reintenta y una crede
   assert.equal(await enviarGuia(sol, s.gre, "x", "<x/>", s.o), "z");
   assert.equal((s.vistas[3].init.headers as Record<string, string>).Authorization, "Bearer t2");
   const falla = async (r: [number, unknown][], definitivo: boolean) => { const q = sunat(...r); await assert.rejects(enviarGuia(sol, q.gre, "x", "<x/>", q.o), (er) => er instanceof ErrorGre && er.definitivo === definitivo && !/secreta/.test(er.message)); };
-  await falla([[0, null]], false); await falla([[503, "<html>"]], false); await falla([[400, { error: "access_denied" }]], true); await falla([TOKEN, [500, "x"]], false); await falla([TOKEN, [422, { cod: "422", errors: [{ cod: "10", msg: "El archivo no es válido" }] }]], true);
+  await falla([[0, null]], false); await falla([[503, "<html>"]], false); await falla([[400, { error: "access_denied" }]], true); await falla([[200, { cod: "500", msg: "'client_secret' incorrecto" }]], true); await falla([TOKEN, [500, "x"]], false); await falla([TOKEN, [422, { cod: "422", errors: [{ cod: "10", msg: "El archivo no es válido" }] }]], true);
+  const m = sunat(TOKEN, [500, { cod: "500", msg: "Servicio en mantenimiento" }]); await assert.rejects(enviarGuia(sol, m.gre, "x", "<x/>", m.o), /mantenimiento.*de nuevo/);
   const q = sunat([200, { sin: "token" }]); await assert.rejects(tokenGre(sol, q.gre, q.o));
 });

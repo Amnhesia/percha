@@ -28,7 +28,8 @@ export async function tokenGre(sol: Sol, gre: Gre, o: OpcionesGre = {}): Promise
     tokens.set(llave, { valor: json.access_token, hasta: Date.now() + (Number(json.expires_in ?? 600) - 60) * 1000 });
     return json.access_token;
   }
-  if (estado >= 400 && estado < 500 && estado !== 408 && estado !== 429) {
+  // Lo normal es un 400 con «access_denied». Un 200 sin token pero con motivo también es un rechazo.
+  if ((estado >= 400 && estado < 500 && estado !== 408 && estado !== 429) || (estado === 200 && (json?.error || json?.msg))) {
     throw new ErrorGre("SUNAT no aceptó la credencial de guías. Revisa el id y la clave de la API, y que el usuario SOL sea del mismo RUC.", true, estado);
   }
   throw new ErrorGre("SUNAT no respondió al pedir el acceso. Se intentará de nuevo.");
@@ -43,7 +44,7 @@ async function llamar(sol: Sol, gre: Gre, o: OpcionesGre, ruta: string, init: Re
     if (estado === 401 || estado === 403) throw new ErrorGre("SUNAT no dio permiso para guías. En SOL, la credencial de la API debe incluir «Guías de Remisión Electrónica».", true, estado);
     const e = (json?.errors as { cod?: string; msg?: string }[] | undefined)?.map((x) => x.msg).filter(Boolean).join(". ") || json?.msg || json?.message;
     if (estado >= 400 && estado < 500 && estado !== 408 && estado !== 429) throw new ErrorGre(`SUNAT no recibió la guía: ${e ?? `respuesta ${estado}`}`, true, estado);
-    throw new ErrorGre("SUNAT no respondió. Se intentará de nuevo.", false, estado);
+    throw new ErrorGre(e ? `SUNAT tuvo un problema: ${String(e).slice(0, 200)}. Se intentará de nuevo.` : "SUNAT no respondió. Se intentará de nuevo.", false, estado);
   }
 }
 
@@ -54,7 +55,7 @@ export async function enviarGuia(sol: Sol, gre: Gre, nombre: string, xml: string
     method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ archivo: { nomArchivo: `${nombre}.zip`, arcGreZip: b64(archivo), hashZip: Array.from(hash, (x) => x.toString(16).padStart(2, "0")).join("") } }),
   });
-  if (typeof j.numTicket !== "string" || !j.numTicket) throw new ErrorGre("SUNAT recibió la guía, pero no dio su número de ticket.");
+  if (typeof j.numTicket !== "string" || !j.numTicket) throw new ErrorGre(j.msg ? `SUNAT no recibió la guía: ${String(j.msg).slice(0, 200)}` : "SUNAT recibió la guía, pero no dio su número de ticket.");
   return j.numTicket;
 }
 
