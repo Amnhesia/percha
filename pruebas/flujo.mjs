@@ -244,6 +244,52 @@ try {
   ok('suspendida sale de línea', debe(await anon.rpc('tienda_publica', { p_clave: slug })) === null);
   ok('suspendida sí consulta', debe(await dueno.from('prendas').select('id')).length === 2);
   r = await fn(vend, 'consulta-documento', { tienda_id: T, tipo: 'ruc', numero: '20131312955' }); ok('suspendida no consulta documentos', /suspendida/.test(r.error ?? ''), r);
+
+  console.log('\n11. Locales, reservas y separaciones');
+  {
+    const cL = correo('locales'), sL = `locales-${uid}`; r = await fn(plat, 'equipo', { accion: 'crear_tienda', nombre: 'Dos Locales', slug: sL, ruc: '20000000001', razon_social: 'DOS LOCALES S.A.C.', nombre_dueno: 'Dueña', correo: cL, clave: 'clave-larga-8' });
+    const L = r.tienda_id; tiendas.push(L); const du = await entrar(cL, 'clave-larga-8'); usuarios.push((await du.auth.getUser()).data.user.id);
+    const [centro] = debe(await du.from('locales').select('*').eq('tienda_id', L)); ok('cada tienda nace con su local principal', centro.principal && centro.nombre === 'Principal');
+    const gam = debe(await du.rpc('guardar_local', { p_tienda: L, p_datos: { nombre: 'Gamarra', direccion: 'Jr. Gamarra 1' } }));
+    await falla('no se repite el nombre', du.rpc('guardar_local', { p_tienda: L, p_datos: { nombre: 'Gamarra' } }), /Ya hay un local/); await falla('otra tienda no toca mis locales', dueno.rpc('guardar_local', { p_tienda: L, p_datos: { nombre: 'Intruso' } }), /acceso|permiso|administra/i);
+    const pr = debe(await du.rpc('guardar_prenda', { p_tienda: L, p_prenda: { nombre: 'Polo local', precio: 50, costo: 20, web_estado: 'publicada' }, p_variantes: [{ talla: 'M', color: 'Azul', stock: 5 }, { talla: 'L', color: 'Azul', stock: 1 }] }));
+    const vs = debe(await du.from('variantes').select('id, talla').eq('prenda_id', pr)), M = vs.find((v) => v.talla === 'M').id, Lg = vs.find((v) => v.talla === 'L').id;
+    const hay = async (v) => { const x = debe(await du.from('variantes').select('stock, reservado, existencias(local_id, stock, reservado)').eq('id', v).single()); return { total: x.stock, res: x.reservado, ...Object.fromEntries(x.existencias.map((e) => [e.local_id === gam ? 'gam' : 'centro', [e.stock, e.reservado]])) }; };
+    await falla('no se traslada más de lo que hay', du.rpc('trasladar', { p_tienda: L, p_desde: centro.id, p_hacia: gam, p_items: [{ variante_id: M, cantidad: 6 }] }), /solo hay 5/);
+    debe(await du.rpc('trasladar', { p_tienda: L, p_desde: centro.id, p_hacia: gam, p_items: [{ variante_id: M, cantidad: 2 }] })); let h = await hay(M); ok('el traslado mueve sin cambiar el total', h.total === 5 && h.centro[0] === 3 && h.gam[0] === 2, h);
+    debe(await du.rpc('ajustar_stock', { p_tienda: L, p_ajustes: [{ variante_id: M, stock: 3 }], p_motivo: 'conteo', p_local: gam })); h = await hay(M); ok('se ajusta un local sin tocar el otro', h.total === 6 && h.centro[0] === 3 && h.gam[0] === 3, h);
+    const ven = (quien, v, n, m, local) => quien.rpc('vender', { p_tienda: L, p_datos: { tipo: '03', clave: crypto.randomUUID(), local_id: local }, p_items: [{ variante_id: v, cantidad: n }], p_pagos: [{ medio: 'yape', monto: m }] });
+    await falla('cada local vende solo lo suyo', ven(du, M, 4, 200, gam), /quedan 3/); const b = debe(await ven(du, M, 1, 50, gam)); h = await hay(M); ok('la venta sale de su local', b.local_id === gam && h.gam[0] === 2 && h.centro[0] === 3, h);
+    // un vendedor fijo en Gamarra
+    const cv = correo('vende-gam'); const vu = (await fn(du, 'equipo', { accion: 'crear_miembro', tienda_id: L, nombre: 'Vende Gamarra', correo: cv, clave: 'clave-larga-9', rol: 'vendedor' })).user_id; usuarios.push(vu); debe(await du.rpc('asignar_local', { p_tienda: L, p_user: vu, p_local: gam })); const vg = await entrar(cv, 'clave-larga-9');
+    await falla('el vendedor no vende desde otro local', ven(vg, M, 1, 50, centro.id), /otro local/); ok('y sin decirlo usa el suyo', debe(await ven(vg, M, 1, 50)).local_id === gam);
+    await falla('un local con prendas no se cierra', du.rpc('guardar_local', { p_tienda: L, p_datos: { id: gam, nombre: 'Gamarra', activo: false } }), /trasládalas/);
+
+    // reserva de los pedidos de la web
+    debe(await du.from('tiendas').update({ direccion: 'Jr. 1', ubigeo: '150115', telefono: '987654321' }).eq('id', L).select()); debe(await du.from('tienda_web').update({ whatsapp: '987654321', yape: '987654321', titular_pago: 'X', recojo: true, horas_reserva: 2, borrador: { v: 1, plantilla: 'x', paginas: [] } }).eq('tienda_id', L).select()); debe(await du.rpc('publicar_web', { p_tienda: L }));
+    const pide = (v, n) => anon.rpc('crear_pedido', { p_clave: sL, p_datos: { nombre: 'Cliente Prueba', telefono: '9' + String(Math.floor(Math.random() * 1e8)).padStart(8, '0'), entrega: 'recojo', metodo_pago: 'yape', acepta: true }, p_items: [{ variante_id: v, cantidad: n }] }), enWeb = async (v) => debe(await anon.rpc('tienda_publica', { p_clave: sL })).prendas[0].variantes.find((x) => x.id === v).stock;
+    ok('la web muestra lo del local que despacha', await enWeb(Lg) === 1 && await enWeb(M) === 3);
+    const dos = await Promise.all([pide(Lg, 1), pide(Lg, 1)]); ok('dos clientes no se llevan la última prenda', dos.filter((x) => !x.error).length === 1, dos.map((x) => x.error?.message)); const p1 = dos.find((x) => !x.error).data;
+    ok('el pedido guarda la prenda y dice hasta cuándo', new Date(p1.reserva_hasta) > Date.now() && (await hay(Lg)).res === 1 && await enWeb(Lg) === 0); await falla('el mostrador no vende lo reservado', ven(du, Lg, 1, 50, centro.id), /quedan 0/);
+    const pub1 = debe(await anon.rpc('pedido_publico', { p_token: p1.token })); ok('el cliente lo ve en su seguimiento', pub1.reservado && !!pub1.reserva_hasta);
+    const id1 = debe(await du.from('pedidos').select('id').eq('tienda_id', L).eq('numero', p1.numero).single()).id; debe(await srv.from('pedidos').update({ reserva_hasta: new Date(Date.now() - 1000).toISOString() }).eq('id', id1).select());
+    const p2 = debe(await pide(Lg, 1)); ok('si no paga a tiempo, la prenda vuelve a la venta', !!p2.token && !debe(await anon.rpc('pedido_publico', { p_token: p1.token })).reservado);
+    await falla('y el pedido vencido no se prepara sin stock', du.rpc('mover_pedido', { p_id: id1, p_estado: 'preparando' }), /ya no hay stock/);
+    const id2 = debe(await du.from('pedidos').select('id').eq('tienda_id', L).eq('numero', p2.numero).single()).id; const c2 = debe(await du.rpc('cobrar_pedido', { p_id: id2, p_datos: { tipo: '03' }, p_pagos: [{ medio: 'yape', monto: 50 }] })); h = await hay(Lg); ok('al pagar, lo reservado pasa a vendido', c2.total === 50 && h.total === 0 && h.res === 0 && c2.local_id === centro.id, h);
+    const p3 = debe(await pide(M, 2)), id3 = debe(await du.from('pedidos').select('id').eq('tienda_id', L).eq('numero', p3.numero).single()).id; debe(await du.rpc('mover_pedido', { p_id: id3, p_estado: 'cancelado', p_motivo: 'no pagó' })); ok('al cancelar se libera', (await hay(M)).res === 0);
+
+    // separar con adelanto
+    const sep = (d, items, pagos, quien = du) => quien.rpc('separar', { p_tienda: L, p_datos: { nombre: 'Rosa Prueba', telefono: '987 000 111', clave: crypto.randomUUID(), local_id: centro.id, ...d }, p_items: items, p_pagos: pagos }), y = (monto) => [{ medio: 'yape', monto }];
+    debe(await du.from('tiendas').update({ separa_minimo: 20 }).eq('id', L).select()); await falla('respeta el adelanto mínimo', sep({}, [{ variante_id: M, cantidad: 2 }], y(10)), /mínimo es 20/); await falla('pide el celular', sep({ telefono: '' }, [{ variante_id: M, cantidad: 2 }], y(30)), /celular/); await falla('en efectivo pide caja', sep({}, [{ variante_id: M, cantidad: 2 }], [{ medio: 'efectivo', monto: 30 }]), /Abre tu caja/);
+    const caja = debe(await du.rpc('abrir_caja', { p_tienda: L, p_monto: 0, p_local: centro.id })); const s1 = debe(await sep({}, [{ variante_id: M, cantidad: 2 }], [{ medio: 'efectivo', monto: 30 }])); h = await hay(M); ok('separa: guarda la prenda y anota el adelanto', s1.total === 100 && s1.pagado === 30 && h.res === 2 && h.centro[1] === 2, [s1, h]);
+    await falla('lo separado no se vende', ven(du, M, 2, 100, centro.id), /quedan 1/); await falla('no se paga de más', du.rpc('abonar_separacion', { p_id: s1.id, p_pagos: y(80) }), /Solo faltan S\/ 70/); ok('se abona por partes', debe(await du.rpc('abonar_separacion', { p_id: s1.id, p_pagos: y(20) })).pagado === 50);
+    await falla('no se entrega sin pagar lo que falta', du.rpc('entregar_separacion', { p_id: s1.id, p_datos: { tipo: '03' }, p_pagos: y(10) }), /no coincide/); const cs = debe(await du.rpc('entregar_separacion', { p_id: s1.id, p_datos: { tipo: '03' }, p_pagos: [{ medio: 'efectivo', monto: 50 }] })); h = await hay(M); ok('al entregar emite la boleta por el total', cs.total === 100 && h.res === 0 && h.centro[0] === 1, h);
+    const mc = debe(await du.from('caja_movimientos').select('tipo, medio, monto').eq('caja_id', caja)); ok('la caja cuenta cada adelanto una sola vez', mc.reduce((a, x) => a + (x.medio === 'efectivo' ? x.monto : 0), 0) === 80, mc); ok('entregar dos veces no duplica', debe(await du.rpc('entregar_separacion', { p_id: s1.id, p_datos: { tipo: '03' }, p_pagos: [] })).id === cs.id);
+    const s2 = debe(await sep({}, [{ variante_id: M, cantidad: 1 }], y(20))); await falla('el vendedor no cancela separaciones', vg.rpc('cancelar_separacion', { p_id: s2.id, p_motivo: 'se arrepintió', p_devolver: 'nada' }), /administra|dueño|permiso/i);
+    const v2 = debe(await du.rpc('cancelar_separacion', { p_id: s2.id, p_motivo: 'se arrepintió', p_devolver: 'vale' })); ok('al cancelar vuelve la prenda y queda un vale', /^V/.test(v2.vale) && (await hay(M)).res === 0 && debe(await du.from('vales').select('saldo').eq('codigo', v2.vale).single()).saldo === 20);
+    ok('otra tienda no ve locales, reservas ni separaciones', (await Promise.all(['locales', 'existencias', 'separaciones', 'reservas', 'traslados'].map((q) => dueno.from(q).select('*').eq('tienda_id', L)))).every((x) => x.data.length === 0));
+    const suma = debe(await du.from('variantes').select('stock, reservado, existencias(stock, reservado)').eq('tienda_id', L)); ok('los totales cuadran con los locales', suma.every((v) => v.stock === v.existencias.reduce((a, e) => a + e.stock, 0) && v.reservado === v.existencias.reduce((a, e) => a + e.reservado, 0)), suma);
+  }
 } catch (e) { mal.push('se detuvo: ' + e.message); console.error(e); }
 finally {
   for (const t of tiendas.filter(Boolean)) await srv.from('tiendas').delete().eq('id', t);

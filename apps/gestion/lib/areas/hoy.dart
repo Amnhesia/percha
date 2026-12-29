@@ -82,6 +82,7 @@ class _Resumen extends StatelessWidget {
     final pendientes = <(String, String, String, String)>[
       if (entero(d['pedidos_nuevos']) > 0) ('${d['pedidos_nuevos']}', entero(d['pedidos_nuevos']) == 1 ? 'pedido nuevo de la web' : 'pedidos nuevos de la web', '/ventas/pedidos', 'alerta'),
       if (entero(d['pedidos_curso']) > 0) ('${d['pedidos_curso']}', 'por entregar o enviar', '/ventas/pedidos', 'info'),
+      if (entero(d['separaciones_vencen'] ?? 0) > 0) ('${d['separaciones_vencen']}', entero(d['separaciones_vencen']) == 1 ? 'separación vence pronto o ya venció' : 'separaciones vencen pronto o ya vencieron', '/ventas/separaciones', 'alerta'),
       if (entero(sunat['rechazados']) > 0) ('${sunat['rechazados']}', entero(sunat['rechazados']) == 1 ? 'comprobante rechazado por SUNAT' : 'comprobantes rechazados por SUNAT', '/ventas?ver=rechazado', 'mal'),
       if (entero(sunat['por_enviar']) > 0) ('${sunat['por_enviar']}', 'por enviar a SUNAT', '/ventas?ver=emitido', 'alerta'),
       if (s.esAdmin && entero(d['por_autorizar']) > 0) ('${d['por_autorizar']}', entero(d['por_autorizar']) == 1 ? 'prenda espera tu check para salir en la web' : 'prendas esperan tu check para salir en la web', s.gestionLista ? '/web' : '/prendas?ver=pendiente', 'info'),

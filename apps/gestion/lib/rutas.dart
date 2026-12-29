@@ -17,13 +17,15 @@ import 'areas/prendas.dart';
 import 'areas/reportes.dart';
 import 'areas/vender.dart';
 import 'areas/ventas.dart';
+import 'areas/locales.dart';
+import 'areas/separaciones.dart';
 import 'areas/web.dart';
 import 'areas/web_ajustes.dart';
 import 'areas/web_reclamos.dart';
 import 'marco.dart';
 import 'sesion.dart';
 
-const _soloAdmin = ['/web', '/ajustes', '/ventas/reportes', '/prendas/nueva', '/prendas/ingreso'];
+const _soloAdmin = ['/web', '/ajustes', '/ventas/reportes', '/prendas/nueva', '/prendas/ingreso', '/prendas/traslados'];
 
 GoRouter crearRutas(Sesion s, {String? inicial}) {
   Page<void> p(GoRouterState st, Widget w) => NoTransitionPage(key: st.pageKey, child: w);
@@ -57,9 +59,11 @@ GoRouter crearRutas(Sesion s, {String? inicial}) {
         r('/prendas', (st) => PantallaPrendas(filtro: st.uri.queryParameters['ver'])),
         r('/prendas/nueva', (_) => const EditorPrenda()),
         r('/prendas/ingreso', (_) => const PantallaIngreso()),
+        r('/prendas/traslados', (_) => const PantallaTraslados()),
         r('/prendas/:id', (st) => EditorPrenda(key: ValueKey(st.pathParameters['id']), id: st.pathParameters['id'])),
         r('/ventas', (st) => PantallaVentas(filtro: st.uri.queryParameters['ver'])),
         r('/ventas/pedidos', (_) => const PantallaPedidos()),
+        r('/ventas/separaciones', (_) => const PantallaSeparaciones()),
         r('/ventas/caja', (_) => const PantallaCaja()),
         r('/ventas/clientes', (_) => const PantallaClientes()),
         r('/ventas/reportes', (_) => const PantallaReportes()),

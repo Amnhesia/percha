@@ -46,9 +46,9 @@ class CeldaVenta extends StatelessWidget {
   Widget build(BuildContext context) {
     final v = variante;
     if (v == null) return const Center(child: Text('–', style: TextStyle(color: Tinte.tenue)));
-    final quedan = v.stock - llevadas, puede = sinLimite || quedan > 0, lleva = llevadas > 0;
+    final quedan = v.disponible - llevadas, puede = sinLimite || quedan > 0, lleva = llevadas > 0;
     return Semantics(button: true, enabled: puede, label: 'Talla ${v.talla} ${v.color}, quedan $quedan${lleva ? ', llevas $llevadas' : ''}', excludeSemantics: true, child: Material(
-      color: lleva ? Tinte.chilca : fondoStock(quedan, alerta), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: BorderSide(color: lleva ? Tinte.chilca : (v.stock <= 0 ? Tinte.linea : Colors.transparent))), clipBehavior: Clip.antiAlias,
+      color: lleva ? Tinte.chilca : fondoStock(quedan, alerta), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: BorderSide(color: lleva ? Tinte.chilca : (v.disponible <= 0 ? Tinte.linea : Colors.transparent))), clipBehavior: Clip.antiAlias,
       child: InkWell(onTap: puede ? alTocar : null, onLongPress: lleva ? alQuitar : null, child: Stack(children: [
         Center(child: Text(lleva ? '$llevadas' : (quedan <= 0 && !sinLimite ? 'Agotada' : '$quedan'), style: TextStyle(fontSize: lleva ? 20 : (quedan <= 0 && !sinLimite ? 12 : 17), fontWeight: FontWeight.w700, color: lleva ? Colors.white : (quedan <= 0 ? Tinte.tenue : Tinte.tinta), fontFeatures: cifras))),
         if (lleva) Positioned(right: 0, top: 0, child: InkWell(onTap: alQuitar, child: const Padding(padding: EdgeInsets.all(3), child: Icon(Icons.remove_circle_outline, size: 17, color: Colors.white70)))),

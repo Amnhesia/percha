@@ -11,9 +11,9 @@ import '../tema.dart';
 Future<bool> abrirCaja(BuildContext c) async {
   final s = Alcance.leer(c), monto = TextEditingController();
   if (!s.activa) { avisar(c, 'La tienda está suspendida.', mal: true); return false; }
-  return await abrirPanel<bool>(c, titulo: 'Abrir caja', ancho: 400, cuerpo: (_) => Builder(builder: (c) {
+  return await abrirPanel<bool>(c, titulo: s.variosLocales ? 'Abrir caja en ${s.local!['nombre']}' : 'Abrir caja', ancho: 400, cuerpo: (_) => Builder(builder: (c) {
     Future<void> abrir() async {
-      await s.s.rpc('abrir_caja', {'p_tienda': s.id, 'p_monto': leerMonto(monto.text) ?? 0});
+      await s.s.rpc('abrir_caja', {'p_tienda': s.id, 'p_monto': leerMonto(monto.text) ?? 0, 'p_local': s.localId});
       await s.refrescarCaja();
       if (c.mounted) { Navigator.pop(c, true); avisar(c, 'Caja abierta'); }
     }

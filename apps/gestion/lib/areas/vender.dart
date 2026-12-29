@@ -15,6 +15,7 @@ import '../sesion.dart';
 import '../tema.dart';
 import '../venta.dart';
 import 'caja.dart' show abrirCaja;
+import 'separaciones.dart' show mostrarSeparada, separarVenta;
 
 class PantallaVender extends StatefulWidget {
   const PantallaVender({super.key});
@@ -55,7 +56,7 @@ class _PantallaVenderState extends State<PantallaVender> {
 
   void _agregar(Prenda p, Variante v) {
     final s = Alcance.leer(context);
-    if (s.tienda!['vender_sin_stock'] != true && v.stock - s.venta.llevadas(v.id) <= 0) return avisar(context, 'No queda ${p.nombre} talla ${v.talla} ${v.color.toLowerCase()}.', mal: true);
+    if (s.tienda!['vender_sin_stock'] != true && v.disponible - s.venta.llevadas(v.id) <= 0) return avisar(context, 'No queda ${p.nombre} talla ${v.talla} ${v.color.toLowerCase()}.', mal: true);
     setState(() => s.venta.agregar(p, v));
   }
 
@@ -129,7 +130,7 @@ class _Tarjeta extends StatelessWidget {
       Expanded(child: Stack(fit: StackFit.expand, children: [
         ImagenPrenda(p, fondo: const Color(0xFFEFF3F0), margen: .12),
         if (lleva > 0) Positioned(right: 8, top: 8, child: CircleAvatar(radius: 15, backgroundColor: Tinte.chilca, child: Text('$lleva', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)))),
-        if (p.stock <= 0) Positioned(left: 8, top: 8, child: const Estado('Agotada', 'mal')),
+        if (p.disponible <= 0) Positioned(left: 8, top: 8, child: const Estado('Agotada', 'mal')),
       ])),
       Padding(padding: const EdgeInsets.fromLTRB(11, 9, 11, 10), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(p.nombre, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, height: 1.3)), const SizedBox(height: 2),
@@ -167,6 +168,17 @@ class _CuentaState extends State<_Cuenta> {
     }));
   }
 
+  Future<void> _separar() async {
+    final s = Alcance.leer(context), v = s.venta, donde = widget.alTerminar == null ? context : Navigator.of(context, rootNavigator: true).context;
+    final r = await separarVenta(context, v);
+    if (r == null || !mounted) return;
+    s.venta = Venta();
+    widget.alTerminar?.call();
+    widget.alCambiar();
+    s.refrescarPrendas().ignore();
+    if (donde.mounted) await mostrarSeparada(donde, r);
+  }
+
   Future<void> _cobrar() async {
     final s = Alcance.leer(context), v = s.venta, tipo = s.personal ? 'NV' : v.tipo;
     final total = v.total(decimal(s.tienda!['precio_bolsa']));
@@ -177,7 +189,7 @@ class _CuentaState extends State<_Cuenta> {
     }
     if (tipo == '01' && '${c['tipo_doc']}' != '6') return avisar(context, 'La factura necesita el RUC del cliente.', mal: true);
     if (tipo == '03' && total > 700 && '${c['tipo_doc']}' == '0') return avisar(context, 'Una boleta de más de S/ 700 necesita el DNI del cliente.', mal: true);
-    final r = await cobrar(context, total: total, si: 'Cobrar y emitir', alCobrar: (pagos) async => Mapa.from(await s.s.rpc('vender', {'p_tienda': s.id, 'p_datos': {'tipo': tipo, 'clave': v.clave, 'cliente': c}, 'p_items': v.items, 'p_pagos': pagos}) as Map));
+    final r = await cobrar(context, total: total, si: 'Cobrar y emitir', alCobrar: (pagos) async => Mapa.from(await s.s.rpc('vender', {'p_tienda': s.id, 'p_datos': {'tipo': tipo, 'clave': v.clave, 'local_id': s.localId, 'cliente': c}, 'p_items': v.items, 'p_pagos': pagos}) as Map));
     if (r == null || !mounted) return;
     s.venta = Venta();
     final donde = widget.alTerminar == null ? context : Navigator.of(context, rootNavigator: true).context;
@@ -204,7 +216,7 @@ class _CuentaState extends State<_Cuenta> {
           Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
             Text(soles(l.total), style: const TextStyle(fontWeight: FontWeight.w700, fontFeatures: cifras)),
             _Pasos(l.cantidad, menos: () => _cambio(() { if (l.cantidad > 1) { l.cantidad--; if (l.total <= 0) l.descuento = 0; } else { v.lineas.remove(l); } }),
-              mas: s.tienda!['vender_sin_stock'] == true || l.variante.stock > v.llevadas(l.variante.id) ? () => _cambio(() => l.cantidad++) : null),
+              mas: s.tienda!['vender_sin_stock'] == true || l.variante.disponible > v.llevadas(l.variante.id) ? () => _cambio(() => l.cantidad++) : null),
           ]),
         ])),
         const Divider(height: 22),
@@ -218,7 +230,8 @@ class _CuentaState extends State<_Cuenta> {
       if (!v.vacia) Container(padding: const EdgeInsets.fromLTRB(20, 14, 20, 18), decoration: const BoxDecoration(border: Border(top: BorderSide(color: Tinte.linea))), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (desc > 0) Renglon('Descuento', '−${soles(desc)}'),
         Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [const Expanded(child: Text('Total', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600))), Text(soles(total), style: titular(32).copyWith(fontFeatures: cifras))]), const SizedBox(height: 12),
-        BotonEspera('Cobrar', grande: true, alTocar: _cobrar),
+        BotonEspera('Cobrar', grande: true, alTocar: _cobrar), const SizedBox(height: 8),
+        TextButton.icon(onPressed: v.bolsas > 0 ? null : _separar, icon: const Icon(Icons.bookmark_add_outlined, size: 20), label: Text(v.bolsas > 0 ? 'Quita las bolsas para separar' : 'Separar con adelanto')),
       ])),
     ]));
   }

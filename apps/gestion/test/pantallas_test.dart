@@ -29,7 +29,7 @@ const tamanos = {'computadora': Size(1366, 900), 'tableta': Size(960, 1000), 'ce
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
-  const rutas = ['/hoy', '/vender', '/prendas', '/prendas/nueva', '/prendas/p1', '/prendas/ingreso', '/ventas', '/ventas/pedidos', '/ventas/caja', '/ventas/clientes', '/ventas/reportes', '/web', '/web/whatsapp', '/web/entregas', '/web/datos', '/web/cupones', '/web/reclamos', '/web/diseno', '/ajustes', '/ajustes?ver=sunat', '/ajustes?ver=venta', '/ajustes?ver=equipo', '/elegir'];
+  const rutas = ['/hoy', '/vender', '/prendas', '/prendas/nueva', '/prendas/p1', '/prendas/ingreso', '/ventas', '/ventas/pedidos', '/ventas/separaciones', '/ventas/caja', '/ventas/clientes', '/ventas/reportes', '/web', '/web/whatsapp', '/web/entregas', '/web/datos', '/web/cupones', '/web/reclamos', '/web/diseno', '/ajustes', '/ajustes?ver=sunat', '/ajustes?ver=venta', '/ajustes?ver=equipo', '/ajustes?ver=mapa', '/ajustes?ver=locales', '/prendas/traslados', '/elegir'];
   for (final e in tamanos.entries) {
     for (final r in rutas) {
       testWidgets('$r en ${e.key} se dibuja completa', (t) async {

@@ -14,8 +14,8 @@ const _areas = [
   ('/ventas', 'Ventas', Icons.receipt_long_outlined), ('/web', 'Mi web', Icons.storefront_outlined),
 ];
 const _secciones = {
-  '/prendas': [('/prendas', 'Catálogo', false), ('/prendas/ingreso', 'Ingresar mercadería', true)],
-  '/ventas': [('/ventas', 'Comprobantes', false), ('/ventas/pedidos', 'Pedidos de la web', false), ('/ventas/caja', 'Caja', false), ('/ventas/clientes', 'Clientes', false), ('/ventas/reportes', 'Reportes', true)],
+  '/prendas': [('/prendas', 'Catálogo', false), ('/prendas/ingreso', 'Ingresar mercadería', true), ('/prendas/traslados', 'Traslados', true)],
+  '/ventas': [('/ventas', 'Comprobantes', false), ('/ventas/pedidos', 'Pedidos de la web', false), ('/ventas/separaciones', 'Separaciones', false), ('/ventas/caja', 'Caja', false), ('/ventas/clientes', 'Clientes', false), ('/ventas/reportes', 'Reportes', true)],
   '/web': [('/web', 'Publicación', true), ('/web/whatsapp', 'WhatsApp', true), ('/web/entregas', 'Entregas y pagos', true), ('/web/datos', 'Datos y redes', true), ('/web/cupones', 'Cupones', true), ('/web/reclamos', 'Reclamos', true)],
 };
 
@@ -32,7 +32,7 @@ class Marco extends StatelessWidget {
     final areas = [for (final a in _areas) if (a.$1 != '/web' || s.esAdmin) a];
     final actual = areas.indexWhere((a) => ruta == a.$1 || ruta.startsWith('${a.$1}/'));
     final todas = actual < 0 ? null : _secciones[areas[actual].$1];
-    final secciones = [for (final x in todas ?? const <(String, String, bool)>[]) if (!x.$3 || s.esAdmin) x];
+    final secciones = [for (final x in todas ?? const <(String, String, bool)>[]) if ((!x.$3 || s.esAdmin) && (x.$1 != '/prendas/traslados' || s.variosLocales)) x];
     final avisos = <Widget>[
       if (!s.activa) const Aviso('La tienda está suspendida: puedes consultar y descargar, pero no vender ni editar. Comunícate con quien te dio el servicio.', clase: 'mal'),
       if (s.plataforma && s.tiendas.every((t) => t['tienda_id'] != s.id)) Aviso('Estás ayudando en ${s.tienda!['nombre']} como plataforma.', clase: 'info', accion: TextButton(onPressed: () { s.cerrarTienda(); context.go('/plataforma'); }, child: const Text('Volver a las tiendas'))),
@@ -60,7 +60,10 @@ class _Barra extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = Alcance.de(context);
     return Container(color: Tinte.chilca, height: angosto ? 60 : 72, padding: EdgeInsets.only(left: angosto ? 16 : 28, right: angosto ? 6 : 18), child: Row(children: [
-      ConstrainedBox(constraints: BoxConstraints(maxWidth: angosto ? 210 : (apretado ? 150 : 230)), child: Text('${s.tienda!['nombre']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: titular(22, color: Colors.white))),
+      ConstrainedBox(constraints: BoxConstraints(maxWidth: angosto ? 210 : (apretado ? 150 : 230)), child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('${s.tienda!['nombre']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: titular(s.variosLocales ? 19 : 22, color: Colors.white)),
+        if (s.variosLocales) const _EnLocal(),
+      ])),
       if (!angosto) ...[
         const SizedBox(width: 30),
         Expanded(child: Align(alignment: Alignment.bottomLeft, child: Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -73,6 +76,20 @@ class _Barra extends StatelessWidget {
         icon: Icon(s.caja == null ? Icons.lock_outline : Icons.point_of_sale, size: 19, color: s.caja == null ? Colors.white70 : Tinte.qolle), label: Text(angosto ? 'Caja' : (s.caja == null ? 'Abrir caja' : 'Caja abierta'))),
       const _MenuCuenta(),
     ]));
+  }
+}
+
+/// El local donde se trabaja. Con la caja abierta no se cambia: lo vendido sale de ahí.
+class _EnLocal extends StatelessWidget {
+  const _EnLocal();
+  @override
+  Widget build(BuildContext context) {
+    final s = Alcance.de(context), texto = Row(mainAxisSize: MainAxisSize.min, children: [
+      const Icon(Icons.storefront_outlined, size: 15, color: Tinte.qolle), const SizedBox(width: 5),
+      Flexible(child: Text('${s.local?['nombre'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: Colors.white))), if (s.puedeCambiarLocal) const Icon(Icons.expand_more, size: 17, color: Colors.white70)]);
+    if (!s.puedeCambiarLocal) return Tooltip(message: s.caja != null ? 'Tu caja está abierta en este local' : 'Tu local', child: texto);
+    return PopupMenuButton<String>(tooltip: 'Cambiar de local', padding: EdgeInsets.zero, onSelected: (v) => intentar(context, () => s.cambiarLocal(v)),
+      itemBuilder: (_) => [for (final l in s.locales) if (l['activo'] != false) CheckedPopupMenuItem(value: '${l['id']}', checked: l['id'] == s.localId, child: Text('${l['nombre']}'))], child: texto);
   }
 }
 
@@ -114,7 +131,7 @@ class _Secciones extends StatelessWidget {
     final s = Alcance.de(context), angosto = MediaQuery.sizeOf(context).width < 920;
     return Container(width: double.infinity, decoration: const BoxDecoration(color: Colors.white, border: Border(bottom: BorderSide(color: Tinte.linea))), child: SingleChildScrollView(scrollDirection: Axis.horizontal, padding: EdgeInsets.symmetric(horizontal: angosto ? 6 : 18), child: Row(children: [
       for (final (r, n, _) in secciones) () {
-        final activa = r == ruta || (r == '/prendas' && ruta.startsWith('/prendas/') && ruta != '/prendas/ingreso');
+        final activa = r == ruta || (r == '/prendas' && ruta.startsWith('/prendas/') && ruta != '/prendas/ingreso' && ruta != '/prendas/traslados');
         return Semantics(selected: activa, child: InkWell(onTap: () => context.go(r), child: Container(
           padding: const EdgeInsets.fromLTRB(12, 14, 12, 11), decoration: BoxDecoration(border: Border(bottom: BorderSide(width: 3, color: activa ? Tinte.cochinilla : Colors.transparent))),
           child: Text(r == '/ventas/pedidos' && s.pedidosNuevos > 0 ? '$n (${s.pedidosNuevos})' : n, style: TextStyle(fontWeight: activa ? FontWeight.w700 : FontWeight.w500, color: activa ? Tinte.tinta : Tinte.tenue)))));

@@ -18,6 +18,12 @@ Gestión, facturación electrónica SUNAT y página web para tiendas de ropa. So
 6. **Marca su mapa**, si quiere, en *Ajustes → Mapa* (también desde el cuadro «Dónde estamos» y en *Mi web → Datos y redes*): se mueve el mapa hasta que el pin quede en la puerta, o se usa «Estoy en la tienda ahora». El punto exacto se ve en la web solo si la tienda lo permite; si no, el servidor no lo entrega. Para marcar se usa OpenStreetMap y la web muestra el mapa de Google, sin claves en ninguno de los dos.
 7. **Publica.** Los pedidos llegan solos a la gestión, con sonido.
 
+## Qué más hace
+
+- **Locales.** Cada local lleva su stock y su caja; se trasladan prendas y se asigna a cada vendedor el suyo. Con un solo local no se nota.
+- **Reservas.** Un pedido de la web guarda sus prendas (de 2 horas a 3 días, según la tienda). Si no se paga, vuelven solas a la venta.
+- **Separaciones.** El cliente deja un adelanto, abona por partes y se lleva las prendas al completar. El comprobante se emite al entregar.
+
 ## Demostración
 
 Mientras `publico.json` esté vacío, GitHub Pages publica una **demostración completa que no necesita servidor**: las mismas tablas, reglas y funciones corren dentro del navegador (carpeta `demo/`, con [PGlite](https://pglite.dev)).

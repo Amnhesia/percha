@@ -16,14 +16,24 @@ class Archivos {
 }
 
 class Variante {
-  Variante({required this.id, required this.talla, required this.color, required this.hex, required this.stock, this.orden = 0, this.ordenColor = 0, this.sku = '', this.barras, this.activa = true});
-  factory Variante.de(Mapa m) => Variante(
+  Variante({required this.id, required this.talla, required this.color, required this.hex, required this.stock, this.reservado = 0, this.porLocal = const {}, this.orden = 0, this.ordenColor = 0, this.sku = '', this.barras, this.activa = true});
+  /// Con [local], el stock y lo reservado son los de ese local.
+  factory Variante.de(Mapa m, {String? local}) {
+    final l = m['existencias'] is List ? {for (final e in listaDe(m['existencias'])) '${e['local_id']}': (entero(e['stock']), entero(e['reservado']))} : null, mio = local == null ? null : l?[local];
+    return Variante._de(m, l == null || local == null ? entero(m['stock']) : mio?.$1 ?? 0, l == null || local == null ? entero(m['reservado'] ?? 0) : mio?.$2 ?? 0, l ?? const {});
+  }
+  factory Variante._de(Mapa m, int stock, int reservado, Map<String, (int, int)> porLocal) => Variante(
     id: m['id'] as String, talla: m['talla'] as String, color: m['color'] as String, hex: m['color_hex'] as String? ?? '#808080',
-    stock: entero(m['stock']), orden: entero(m['talla_orden']), ordenColor: entero(m['color_orden']), sku: m['sku'] as String? ?? '', barras: m['codigo_barras'] as String?, activa: m['activa'] as bool? ?? true,
+    stock: stock, reservado: reservado, porLocal: porLocal, orden: entero(m['talla_orden']), ordenColor: entero(m['color_orden']), sku: m['sku'] as String? ?? '', barras: m['codigo_barras'] as String?, activa: m['activa'] as bool? ?? true,
   );
   final String id, talla, color, hex, sku;
   final String? barras;
   final int stock, orden, ordenColor;
+
+  /// Apartado para un pedido de la web o una separación: nadie más lo puede vender.
+  final int reservado;
+  final Map<String, (int, int)> porLocal;
+  int get disponible => stock - reservado;
   final bool activa;
 }
 
@@ -36,14 +46,14 @@ class Foto {
 class Prenda {
   Prenda({required this.id, required this.nombre, required this.silueta, required this.variantes, this.codigo = '', this.descripcion, this.categoriaId, this.publico = 'unisex',
     this.marca, this.material, this.cuidados, this.precio, this.oferta, this.costo = 0, this.destacada = false, this.webEstado = 'publicada', this.ejemplo = false, this.fotos = const [], this.creada});
-  factory Prenda.de(Mapa m) => Prenda(
+  factory Prenda.de(Mapa m, {String? local}) => Prenda(
     id: m['id'] as String, nombre: m['nombre'] as String, silueta: m['silueta'] as String? ?? 'polo', codigo: m['codigo'] as String? ?? '',
     descripcion: m['descripcion'] as String?, categoriaId: m['categoria_id'] as String?, publico: m['publico'] as String? ?? 'unisex', marca: m['marca'] as String?,
     material: m['material'] as String?, cuidados: m['cuidados'] as String?, precio: m['precio'] == null ? null : decimal(m['precio']),
     oferta: m['precio_oferta'] == null ? null : decimal(m['precio_oferta']), costo: decimal(m['costo']), destacada: m['destacada'] as bool? ?? false,
     webEstado: m['web_estado'] as String? ?? 'publicada', ejemplo: m['ejemplo'] as bool? ?? false, creada: m['created_at'] as String?,
     fotos: [for (final f in listaDe(m['fotos'] ?? m['prenda_fotos'])..sort((a, b) => entero(a['orden']).compareTo(entero(b['orden'])))) Foto(f['path'] as String, f['color'] as String?, f['id'] as String?)],
-    variantes: ([for (final v in listaDe(m['variantes'])) Variante.de(v)]..removeWhere((v) => !v.activa))
+    variantes: ([for (final v in listaDe(m['variantes'])) Variante.de(v, local: local)]..removeWhere((v) => !v.activa))
       ..sort((a, b) => a.ordenColor != b.ordenColor ? a.ordenColor.compareTo(b.ordenColor) : a.color != b.color ? a.color.compareTo(b.color) : (a.orden != b.orden ? a.orden.compareTo(b.orden) : a.talla.compareTo(b.talla))),
   );
   final String id, nombre, silueta, codigo, publico, webEstado;
@@ -57,6 +67,7 @@ class Prenda {
   double get precioFinal => oferta ?? precio ?? 0;
   bool get enOferta => oferta != null;
   int get descuento => enOferta && (precio ?? 0) > 0 ? (100 - oferta! * 100 / precio!).round() : 0;
+  int get disponible => variantes.fold(0, (a, v) => a + (v.disponible > 0 ? v.disponible : 0));
   int get stock => variantes.fold(0, (a, v) => a + (v.stock > 0 ? v.stock : 0));
 
   /// Colores en orden, sin repetir: (nombre, hex).

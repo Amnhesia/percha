@@ -29,7 +29,7 @@ class _PantallaIngresoState extends State<PantallaIngreso> {
   @override
   Widget build(BuildContext context) {
     final s = Alcance.de(context), unidades = prendas.fold(0, (a, p) => a + _de(p)), total = prendas.fold(0.0, (a, p) => a + _de(p) * (leerMonto(costos[p.id]!.text) ?? 0));
-    return Pantalla(titulo: 'Ingresar mercadería', nota: 'Suma al stock lo que llegó y guarda su costo.', hijos: [
+    return Pantalla(titulo: 'Ingresar mercadería', nota: s.variosLocales ? 'Suma al stock de ${s.local!['nombre']} lo que llegó y guarda su costo.' : 'Suma al stock lo que llegó y guarda su costo.', hijos: [
       if (s.prendas.isEmpty) Hoja(hijo: Vacio(texto: 'Primero agrega las prendas; después registras lo que llega de cada una.', accion: FilledButton(onPressed: () => context.go('/prendas/nueva'), child: const Text('Agregar prenda'))))
       else ...[
         Hoja(hijo: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -55,7 +55,7 @@ class _PantallaIngresoState extends State<PantallaIngreso> {
             Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, runSpacing: 12, children: [
               Text('$unidades unidades, ${soles(total)}', style: titular(20)),
               BotonEspera('Registrar ingreso', icono: Icons.move_to_inbox_outlined, alTocar: unidades == 0 ? null : () async {
-                await s.s.rpc('ingresar_mercaderia', {'p_tienda': s.id, 'p_datos': {'proveedor': proveedor.text, 'documento': documento.text, 'nota': nota.text}, 'p_items': [for (final p in prendas) for (final v in p.variantes) if ((cantidades[v.id] ?? 0) > 0) {'variante_id': v.id, 'cantidad': cantidades[v.id], 'costo': leerMonto(costos[p.id]!.text) ?? 0}]});
+                await s.s.rpc('ingresar_mercaderia', {'p_tienda': s.id, 'p_datos': {'proveedor': proveedor.text, 'documento': documento.text, 'nota': nota.text, 'local_id': s.localId}, 'p_items': [for (final p in prendas) for (final v in p.variantes) if ((cantidades[v.id] ?? 0) > 0) {'variante_id': v.id, 'cantidad': cantidades[v.id], 'costo': leerMonto(costos[p.id]!.text) ?? 0}]});
                 await s.refrescarPrendas();
                 if (!context.mounted) return;
                 avisar(context, 'Ingreso registrado: $unidades unidades');

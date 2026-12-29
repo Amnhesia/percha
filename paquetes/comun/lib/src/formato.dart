@@ -66,7 +66,7 @@ String numeroComprobante(Object? serie, Object? numero) => '$serie-${'$numero'.p
 const nombresTipo = {'01': 'Factura', '03': 'Boleta', '07': 'Nota de crédito', 'NV': 'Nota de venta'};
 const nombresMedio = {
   'efectivo': 'Efectivo', 'yape': 'Yape', 'plin': 'Plin', 'tarjeta': 'Tarjeta',
-  'transferencia': 'Transferencia', 'vale': 'Vale', 'contraentrega': 'Al recibir',
+  'transferencia': 'Transferencia', 'vale': 'Vale', 'adelanto': 'Adelanto', 'contraentrega': 'Al recibir',
 };
 const nombresPublico = {'mujer': 'Mujer', 'hombre': 'Hombre', 'ninos': 'Niños', 'bebe': 'Bebé', 'unisex': 'Unisex'};
 const nombresDocumento = {'1': 'DNI', '6': 'RUC', '4': 'Carné de extranjería', '7': 'Pasaporte', '0': 'Sin documento'};

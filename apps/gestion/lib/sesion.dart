@@ -39,6 +39,8 @@ class Sesion extends ChangeNotifier {
   /// Sube cada vez que cambia un pedido: las listas abiertas se vuelven a leer.
   int vueltaPedidos = 0;
   Venta venta = Venta();
+  List<Mapa> locales = [];
+  String? _local;
 
   bool get dentro => _usuario != null;
   String get id => tienda!['id'] as String;
@@ -49,6 +51,28 @@ class Sesion extends ChangeNotifier {
 
   /// Tienda de una persona sin RUC: solo da notas de venta.
   bool get personal => tienda?['ruc'] == null && tienda?['dni'] != null;
+  /// Con un solo local nada de esto se muestra.
+  bool get variosLocales => locales.where((l) => l['activo'] != false).length > 1;
+
+  /// El local donde se trabaja: el de la caja abierta manda, porque de ahí sale lo que se vende.
+  Mapa? get local => locales.where((l) => l['id'] == (caja?['local_id'] ?? _local)).firstOrNull ?? locales.where((l) => l['principal'] == true).firstOrNull ?? locales.firstOrNull;
+  String? get localId => local?['id'] as String?;
+  String nombreLocal(Object? id) => '${locales.where((l) => l['id'] == id).firstOrNull?['nombre'] ?? ''}';
+
+  /// Un vendedor con local asignado trabaja solo en ese.
+  bool get puedeCambiarLocal => variosLocales && caja == null && (esAdmin || localFijo == null);
+  String? localFijo;
+  Future<void> cambiarLocal(String l) async {
+    _local = l;
+    venta = Venta();
+    (await SharedPreferences.getInstance()).setString('local_$id', l);
+    await refrescarPrendas();
+  }
+  Future<void> refrescarLocales({bool avisar = true}) async {
+    locales = await s.leer('locales', iguales: {'tienda_id': id}, orden: 'created_at');
+    if (avisar) notifyListeners();
+  }
+
   bool get gestionLista => marcha['gestion_lista'] == true;
   bool get webLista => marcha['web_lista'] == true;
   bool get enLinea => marcha['en_linea'] == true;
@@ -80,7 +104,7 @@ class Sesion extends ChangeNotifier {
   Future<void> _cargarCuenta() async {
     final yo = s.usuario!;
     plataforma = (await s.leer('plataforma_admins', iguales: {'user_id': yo})).isNotEmpty;
-    tiendas = await s.leer('miembros', campos: 'rol,nombre,tienda_id,tiendas(id,nombre,slug,activa)', iguales: {'user_id': yo, 'activo': true}, orden: 'created_at');
+    tiendas = await s.leer('miembros', campos: 'rol,nombre,tienda_id,local_id,tiendas(id,nombre,slug,activa)', iguales: {'user_id': yo, 'activo': true}, orden: 'created_at');
     _usuario = yo;
     final ultima = (await SharedPreferences.getInstance()).getString('tienda_$yo');
     final propia = tiendas.where((t) => t['tienda_id'] == ultima).firstOrNull ?? (tiendas.length == 1 ? tiendas.first : null);
@@ -111,6 +135,8 @@ class Sesion extends ChangeNotifier {
     prendas = [];
     pedidosNuevos = 0;
     venta = Venta();
+    locales = [];
+    _local = localFijo = null;
     notifyListeners();
   }
 
@@ -124,7 +150,10 @@ class Sesion extends ChangeNotifier {
     final filas = await s.leer('tiendas', campos: '*,ubigeos(distrito,provincia,departamento)', iguales: {'id': t});
     if (filas.isEmpty) throw ErrorServidor('No tienes acceso a esta tienda.');
     tienda = filas.first;
-    await Future.wait([refrescarWeb(avisar: false), refrescarPrendas(avisar: false), refrescarCaja(avisar: false), contarPedidos(avisar: false)]);
+    localFijo = m?['local_id'] as String?;
+    _local = localFijo ?? (await SharedPreferences.getInstance()).getString('local_$t');
+    await Future.wait([refrescarLocales(avisar: false), refrescarCaja(avisar: false)]);
+    await Future.wait([refrescarWeb(avisar: false), refrescarPrendas(avisar: false), contarPedidos(avisar: false)]);
     _dejarPedidos = s.escucharPedidos(t, (nuevo) {
       vueltaPedidos++;
       if (nuevo) sonar();
@@ -155,10 +184,10 @@ class Sesion extends ChangeNotifier {
   Future<void> refrescarPrendas({bool avisar = true}) async {
     final r = await Future.wait([
       s.leer('categorias', iguales: {'tienda_id': id}, orden: 'orden'),
-      s.leer('prendas', campos: '*,variantes(*),prenda_fotos(*)', iguales: {'tienda_id': id, 'activa': true}, orden: 'created_at', desc: true),
+      s.leer('prendas', campos: '*,variantes(*,existencias(local_id,stock,reservado)),prenda_fotos(*)', iguales: {'tienda_id': id, 'activa': true}, orden: 'created_at', desc: true),
     ]);
     categorias = [for (final c in r[0]) Categoria.de(c)];
-    prendas = [for (final p in r[1]) Prenda.de(p)];
+    prendas = [for (final p in r[1]) Prenda.de(p, local: localId)];
     if (avisar) await refrescarMarcha();
   }
 

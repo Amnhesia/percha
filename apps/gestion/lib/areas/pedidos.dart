@@ -28,13 +28,27 @@ class _PantallaPedidosState extends State<PantallaPedidos> {
     final s = Alcance.de(context);
     return Pantalla(titulo: 'Pedidos de la web', nota: 'Los nuevos aparecen solos y suenan.', hijos: [
       Opciones(ver, const {'curso': 'En curso', 'entregado': 'Entregados', 'cancelado': 'Cancelados'}, (v) => setState(() { ver = v; vuelta++; })), const SizedBox(height: 16),
-      Leer<List<Mapa>>(vuelta: '$vuelta/${s.vueltaPedidos}', que: (s) => s.s.leer('pedidos', campos: '*,pedido_items(*)', iguales: {'tienda_id': s.id, if (ver != 'curso') 'estado': ver}, filtros: [if (ver == 'curso') ('estado', 'in', '(nuevo,preparando,listo,enviado)')], orden: 'created_at', desc: ver != 'curso', limite: 200), ver: (_, l, _) {
+      Leer<List<Mapa>>(vuelta: '$vuelta/${s.vueltaPedidos}', que: (s) => s.s.leer('pedidos', campos: '*,pedido_items(*),reservas(cantidad)', iguales: {'tienda_id': s.id, if (ver != 'curso') 'estado': ver}, filtros: [if (ver == 'curso') ('estado', 'in', '(nuevo,preparando,listo,enviado)')], orden: 'created_at', desc: ver != 'curso', limite: 200), ver: (_, l, _) {
         if (l.isEmpty) return Hoja(hijo: Vacio(silueta: 'vestido', texto: ver != 'curso' ? 'Aquí no hay pedidos todavía.' : (s.enLinea ? 'No hay pedidos en curso. Comparte el enlace de tu web para recibir el primero.' : 'Cuando publiques tu web, los pedidos llegarán aquí.'), accion: s.enLinea && ver == 'curso' ? OutlinedButton.icon(onPressed: () => copiar(context, s.enlaceWeb(), 'Enlace copiado'), icon: const Icon(Icons.copy, size: 19), label: const Text('Copiar el enlace de mi web')) : null));
         const orden = ['nuevo', 'preparando', 'listo', 'enviado', 'entregado', 'cancelado'];
         final x = [...l]; if (ver == 'curso') x.sort((a, b) => orden.indexOf('${a['estado']}').compareTo(orden.indexOf('${b['estado']}')));
         return Campos([for (final p in x) _Pedido(p, _otra, key: ValueKey(p['id']))], minimo: 380, separa: 16);
       }),
     ]);
+  }
+}
+
+/// Si las prendas siguen guardadas para este pedido, y hasta cuándo.
+class _Reserva extends StatelessWidget {
+  const _Reserva(this.p);
+  final Mapa p;
+  @override
+  Widget build(BuildContext context) {
+    final guardado = listaDe(p['reservas']).isNotEmpty, hasta = p['reserva_hasta'], limite = p['estado'] == 'nuevo' && hasta != null;
+    return Padding(padding: const EdgeInsets.only(top: 6), child: Row(children: [
+      Icon(guardado ? Icons.bookmark_added_outlined : Icons.bookmark_remove_outlined, size: 19, color: guardado ? Tinte.bien : Tinte.alerta), const SizedBox(width: 7),
+      Expanded(child: Text(guardado ? 'Prendas guardadas${limite ? ' hasta ${momento(hasta)}' : ' para este pedido'}' : 'La reserva venció: las prendas volvieron a la venta', style: TextStyle(fontSize: 14, color: guardado ? Tinte.tenue : Tinte.alerta))),
+    ]));
   }
 }
 
@@ -89,6 +103,7 @@ class _Pedido extends StatelessWidget {
       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Icon(envio ? Icons.local_shipping_outlined : Icons.storefront_outlined, size: 20, color: Tinte.tenue), const SizedBox(width: 8), Expanded(child: Text(envio ? '${p['zona']}: $direccion${'${p['referencia'] ?? ''}'.isEmpty ? '' : ' (${p['referencia']})'}' : 'Recoge en la tienda'))]), const Divider(height: 24),
       for (final i in listaDe(p['pedido_items'])) Renglon('${i['cantidad']} × ${i['descripcion']}, talla ${i['talla']} ${'${i['color']}'.toLowerCase()}', soles(decimal(i['total']))),
       if (envio) Renglon('Envío', decimal(p['costo_envio']) == 0 ? 'Gratis' : soles(decimal(p['costo_envio']))), if (decimal(p['descuento']) > 0) Renglon('Cupón ${p['cupon']}', 'Incluye −${soles(decimal(p['descuento']))}'), Renglon('Total', soles(decimal(p['total'])), fuerte: true),
+      if (!pagado && !cerrado) _Reserva(p),
       if ('${p['nota'] ?? ''}'.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text('Nota: ${p['nota']}', style: const TextStyle(color: Tinte.tenue))), const SizedBox(height: 10),
       if (pagado) Aviso('Pagado con comprobante emitido.', clase: 'bien', accion: TextButton(onPressed: () => verComprobante(context, p['comprobante_id'] as String), child: const Text('Ver')))
       else if (estado == 'cancelado') Aviso('Cancelado: ${p['motivo_cancelacion'] ?? ''}', clase: 'mal')

@@ -89,6 +89,8 @@ class _WebEntregasState extends State<WebEntregas> {
   late final Sesion s = Alcance.leer(context);
   late final yape = _c(s, 'yape'), plin = _c(s, 'plin'), titular_ = _c(s, 'titular_pago'), cuenta = _c(s, 'cuenta_bancaria');
   late final gratis = TextEditingController(text: s.web['envio_gratis_desde'] == null ? '' : numero2(decimal(s.web['envio_gratis_desde'])));
+  late int horas = entero(s.web['horas_reserva'] ?? 24);
+  late String? localWeb = s.web['local_id'] as String? ?? s.locales.where((l) => l['principal'] == true).firstOrNull?['id'] as String?;
   late bool recojo = s.web['recojo'] != false, contraentrega = s.web['contraentrega'] == true;
   late final zonas = [for (final z in listaDe(s.web['zonas_envio'])) (TextEditingController(text: '${z['nombre']}'), TextEditingController(text: numero2(decimal(z['costo']))), TextEditingController(text: '${z['plazo'] ?? ''}'))];
 
@@ -97,7 +99,7 @@ class _WebEntregasState extends State<WebEntregas> {
     final z = [for (final (n, c, p) in zonas) if (n.text.trim().isNotEmpty) {'nombre': n.text.trim(), 'costo': leerMonto(c.text) ?? 0, 'plazo': p.text.trim()}];
     if (z.map((x) => '${x['nombre']}'.toLowerCase()).toSet().length != z.length) return avisar(context, 'Hay dos zonas con el mismo nombre.', mal: true);
     if (!recojo && z.isEmpty) return avisar(context, 'Deja al menos una forma de entrega: recojo o una zona de envío.', mal: true);
-    await s.guardarWeb({'yape': _n(yape), 'plin': _n(plin), 'titular_pago': _n(titular_), 'cuenta_bancaria': _n(cuenta), 'recojo': recojo, 'contraentrega': contraentrega, 'zonas_envio': z, 'envio_gratis_desde': (leerMonto(gratis.text) ?? 0) > 0 ? leerMonto(gratis.text) : null});
+    await s.guardarWeb({'yape': _n(yape), 'plin': _n(plin), 'titular_pago': _n(titular_), 'cuenta_bancaria': _n(cuenta), 'recojo': recojo, 'contraentrega': contraentrega, 'horas_reserva': horas, 'local_id': localWeb, 'zonas_envio': z, 'envio_gratis_desde': (leerMonto(gratis.text) ?? 0) > 0 ? leerMonto(gratis.text) : null});
     if (mounted) avisar(context, 'Entregas y pagos guardados');
   }
 
@@ -111,6 +113,13 @@ class _WebEntregasState extends State<WebEntregas> {
         for (final (i, z) in zonas.indexed) Padding(key: ObjectKey(z), padding: const EdgeInsets.only(bottom: 14), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: Campos([CampoTexto('Zona', z.$1, max: 60, pista: 'Lima Metropolitana'), CampoMonto('Costo', z.$2), CampoTexto('Demora', z.$3, max: 60, pista: '24 a 48 horas')], minimo: 170)), IconButton(tooltip: 'Quitar la zona', onPressed: () => setState(() => zonas.removeAt(i)), icon: const Icon(Icons.close))])),
         Align(alignment: Alignment.centerLeft, child: OutlinedButton.icon(onPressed: () => setState(() => zonas.add((TextEditingController(), TextEditingController(), TextEditingController()))), icon: const Icon(Icons.add, size: 19), label: const Text('Agregar zona'))),
         if (zonas.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 16), child: Align(alignment: Alignment.centerLeft, child: SizedBox(width: 280, child: CampoMonto('Envío gratis desde', gratis, ayuda: 'Vacío = siempre se cobra')))),
+      ])),
+      const SizedBox(height: 18),
+      Hoja(titulo: 'Reserva de prendas', nota: 'Cuando entra un pedido, sus prendas se guardan y nadie más las puede comprar.', hijo: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const Text('Se guardan mientras paga', style: TextStyle(fontWeight: FontWeight.w600)), const SizedBox(height: 8),
+        Opciones(horas, {2: '2 horas', 6: '6 horas', 12: '12 horas', 24: '1 día', 48: '2 días', 72: '3 días', if (!const [2, 6, 12, 24, 48, 72].contains(horas)) horas: '$horas horas'}, (v) => setState(() => horas = v)), const SizedBox(height: 8),
+        const Text('Si no paga a tiempo, vuelven solas a la venta. Desde que empiezas a preparar el pedido se guardan sin límite.', style: TextStyle(fontSize: 14, color: Tinte.tenue)),
+        if (s.variosLocales) ...[const SizedBox(height: 18), Elegir('Local que despacha los pedidos', localWeb, {for (final l in s.locales) if (l['activo'] != false) '${l['id']}': '${l['nombre']}'}, (v) => setState(() => localWeb = v), ayuda: 'La web muestra el stock de este local')],
       ])),
       const SizedBox(height: 18),
       Hoja(titulo: 'Cómo te pagan', nota: 'El cliente ve estos datos al terminar su pedido y tú confirmas cuando el dinero llega.', hijo: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

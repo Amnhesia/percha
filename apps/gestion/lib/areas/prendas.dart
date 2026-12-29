@@ -154,14 +154,14 @@ Future<void> ajustarStock(BuildContext c, Prenda p) {
   return abrirPanel(c, titulo: 'Ajustar stock', ancho: 640, cuerpo: (_) => StatefulBuilder(builder: (c, pintar) {
     final cambian = p.variantes.where((v) => nuevos[v.id] != v.stock).length;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text('${p.nombre}. Escribe cuántas hay de verdad.', style: const TextStyle(color: Tinte.tenue)), const SizedBox(height: 14),
+      Text('${p.nombre}. Escribe cuántas hay de verdad${s.variosLocales ? ' en ${s.local!['nombre']}' : ''}.', style: const TextStyle(color: Tinte.tenue)), const SizedBox(height: 14),
       Matriz(colores: p.colores, tallas: p.tallas, celda: (t, color) {
         final v = p.variante(t, color);
         return v == null ? const Center(child: Text('–')) : CeldaNumero(etiqueta: 'Stock de talla $t $color', valor: nuevos[v.id], resaltar: nuevos[v.id] != v.stock, alCambiar: (n) => pintar(() => nuevos[v.id] = n ?? 0));
       }),
       const SizedBox(height: 14), CampoTexto('Motivo', motivo, max: 120), const SizedBox(height: 16),
       BotonEspera(cambian == 0 ? 'Sin cambios' : 'Guardar $cambian ${cambian == 1 ? 'cambio' : 'cambios'}', alTocar: cambian == 0 ? null : () async {
-        await s.s.rpc('ajustar_stock', {'p_tienda': s.id, 'p_motivo': motivo.text, 'p_ajustes': [for (final v in p.variantes) if (nuevos[v.id] != v.stock) {'variante_id': v.id, 'stock': nuevos[v.id]}]});
+        await s.s.rpc('ajustar_stock', {'p_tienda': s.id, 'p_motivo': motivo.text, 'p_local': s.localId, 'p_ajustes': [for (final v in p.variantes) if (nuevos[v.id] != v.stock) {'variante_id': v.id, 'stock': nuevos[v.id]}]});
         await s.refrescarPrendas();
         if (c.mounted) { Navigator.pop(c); avisar(c, 'Stock ajustado'); }
       }),
@@ -173,19 +173,35 @@ Future<void> verStock(BuildContext c, Prenda p) => abrirPanel(c, titulo: p.nombr
   final alerta = entero(Alcance.leer(c).tienda!['alerta_stock']);
   return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
     Matriz(colores: p.colores, tallas: p.tallas, celda: (t, color) { final v = p.variante(t, color); return v == null ? const Center(child: Text('–')) : Container(alignment: Alignment.center, decoration: BoxDecoration(color: fondoStock(v.stock, alerta), borderRadius: BorderRadius.circular(8)), child: Text('${v.stock}', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: v.stock <= 0 ? Tinte.tenue : Tinte.tinta))); }),
+    _PorLocal(p),
     const SizedBox(height: 18), Text('Movimientos', style: titular(17)), const SizedBox(height: 6),
     Leer<List<Mapa>>(que: (s) => s.s.leer('movimientos_stock', filtros: [('variante_id', 'in', '(${p.variantes.map((v) => v.id).join(',')})')], orden: 'id', desc: true, limite: 60), ver: (_, l, _) => l.isEmpty ? const Text('Sin movimientos.', style: TextStyle(color: Tinte.tenue)) : Column(children: [
       for (final m in l) () {
         final v = p.variantes.where((v) => v.id == m['variante_id']).firstOrNull, n = entero(m['cantidad']);
         return Padding(padding: const EdgeInsets.symmetric(vertical: 7), child: Row(children: [
           SizedBox(width: 52, child: Text(n > 0 ? '+$n' : '−${-n}', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16, color: n > 0 ? Tinte.bien : Tinte.mal, fontFeatures: cifras))),
-          Expanded(child: Dos('Talla ${v?.talla ?? ''} ${v?.color.toLowerCase() ?? ''}', '${const {'inicial': 'Inicio', 'ingreso': 'Ingreso', 'venta': 'Venta', 'devolucion': 'Devolución', 'ajuste': 'Ajuste'}[m['tipo']]}: ${m['detalle'] ?? ''}')),
+          Expanded(child: Dos('Talla ${v?.talla ?? ''} ${v?.color.toLowerCase() ?? ''}', '${const {'inicial': 'Inicio', 'ingreso': 'Ingreso', 'venta': 'Venta', 'devolucion': 'Devolución', 'ajuste': 'Ajuste', 'traslado': 'Traslado'}[m['tipo']]}: ${m['detalle'] ?? ''}${Alcance.leer(c).variosLocales ? ', ${Alcance.leer(c).nombreLocal(m['local_id'])}' : ''}')),
           Dos('Quedan ${m['saldo']}', momento(m['created_at']), derecha: true),
         ]));
       }(),
     ])),
   ]);
 });
+
+/// Cuánto hay en cada local y cuánto está apartado.
+class _PorLocal extends StatelessWidget {
+  const _PorLocal(this.p);
+  final Prenda p;
+  @override
+  Widget build(BuildContext context) {
+    final s = Alcance.leer(context), reservado = p.variantes.fold(0, (a, v) => a + v.reservado);
+    int en(String l) => p.variantes.fold(0, (a, v) => a + (v.porLocal[l]?.$1 ?? 0));
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (reservado > 0) Padding(padding: const EdgeInsets.only(top: 12), child: Aviso(reservado == 1 ? '1 está apartada para un pedido o una separación.' : '$reservado están apartadas para pedidos o separaciones.', clase: 'info')),
+      if (s.variosLocales) ...[const SizedBox(height: 14), for (final l in s.locales) if (l['activo'] != false) Renglon('${l['nombre']}${l['id'] == s.localId ? ' (estás aquí)' : ''}', '${en('${l['id']}')}')],
+    ]);
+  }
+}
 
 Future<void> imprimirEtiquetas(BuildContext c, List<Prenda> prendas) {
   final s = Alcance.leer(c);

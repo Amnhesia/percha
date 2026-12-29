@@ -13,6 +13,7 @@ import '../piezas/ubicar.dart';
 import '../servidor.dart';
 import '../sesion.dart';
 import '../tema.dart';
+import 'locales.dart';
 import 'plataforma.dart' show claveSugerida, entregarAcceso;
 
 class PantallaAjustes extends StatefulWidget {
@@ -26,8 +27,8 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
   late String ver = widget.ver ?? 'tienda';
   @override
   Widget build(BuildContext context) => Pantalla(titulo: 'Ajustes', ancho: 940, hijos: [
-    Opciones(ver, const {'tienda': 'Datos de la tienda', 'sunat': 'Facturación SUNAT', 'mapa': 'Mapa', 'venta': 'Reglas de venta', 'equipo': 'Equipo'}, (v) => setState(() => ver = v)), const SizedBox(height: 18),
-    switch (ver) { 'sunat' => const _Sunat(), 'mapa' => const AjustesMapa(), 'venta' => const _Reglas(), 'equipo' => const _Equipo(), _ => const _Datos() },
+    Opciones(ver, const {'tienda': 'Datos de la tienda', 'sunat': 'Facturación SUNAT', 'mapa': 'Mapa', 'locales': 'Locales', 'venta': 'Reglas de venta', 'equipo': 'Equipo'}, (v) => setState(() => ver = v)), const SizedBox(height: 18),
+    switch (ver) { 'sunat' => const _Sunat(), 'mapa' => const AjustesMapa(), 'locales' => const AjustesLocales(), 'venta' => const _Reglas(), 'equipo' => const _Equipo(), _ => const _Datos() },
   ]);
 }
 
@@ -209,17 +210,21 @@ class _ReglasState extends State<_Reglas> {
   late final Sesion s = Alcance.leer(context);
   late final bolsa = TextEditingController(text: numero2(decimal(s.tienda!['precio_bolsa']))), alerta = TextEditingController(text: '${s.tienda!['alerta_stock']}'), desc = TextEditingController(text: '${decimal(s.tienda!['descuento_max_vendedor']).round()}'), pie = TextEditingController(text: '${s.tienda!['pie_comprobante'] ?? ''}');
   late bool sinStock = s.tienda!['vender_sin_stock'] == true;
+  late final dias = TextEditingController(text: '${s.tienda!['separa_dias'] ?? 15}'), minimo = TextEditingController(text: '${s.tienda!['separa_minimo'] ?? 0}');
   @override
   Widget build(BuildContext context) => Hoja(titulo: 'Reglas de venta', hijo: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
     Campos([
       CampoTexto('Descuento máximo de un vendedor (%)', desc, teclado: TextInputType.number, max: 3, formatos: soloDigitos, ayuda: 'El dueño y los administradores no tienen tope'), CampoTexto('Avisar cuando queden', alerta, teclado: TextInputType.number, max: 3, formatos: soloDigitos, ayuda: 'Unidades por talla'), CampoMonto('Precio de la bolsa', bolsa, ayuda: 'Se suma S/ 0.50 de ICBPER'),
+      CampoTexto('Días para guardar una separación', dias, teclado: TextInputType.number, max: 3, formatos: soloDigitos, ayuda: 'Se puede cambiar en cada una'), CampoTexto('Adelanto mínimo (%)', minimo, teclado: TextInputType.number, max: 3, formatos: soloDigitos, ayuda: 'Cero = el cliente deja lo que quiera'),
       Ancho(CampoTexto('Texto al pie del comprobante', pie, max: 300, pista: 'Cambios hasta 7 días con etiqueta puesta')),
     ]), const SizedBox(height: 8),
     Interruptor('Permitir vender sin stock', sinStock, (v) => setState(() => sinStock = v), nota: 'El stock queda en negativo hasta que registres el ingreso'), const SizedBox(height: 16),
     Align(alignment: Alignment.centerLeft, child: BotonEspera('Guardar reglas', alTocar: () async {
       final b = leerMonto(bolsa.text) ?? 0, d = int.tryParse(desc.text) ?? 0, a = int.tryParse(alerta.text) ?? 0;
+      final g = int.tryParse(dias.text) ?? 0, m = int.tryParse(minimo.text) ?? 0;
+      if (g < 1 || g > 180 || m > 100) throw ErrorServidor('Una separación se guarda de 1 a 180 días y el adelanto mínimo va hasta 100 %.');
       if (b <= 0 || d > 100 || a > 100) throw ErrorServidor('Revisa los números: la bolsa cuesta más de cero y los demás van hasta 100.');
-      await s.guardarTienda({'precio_bolsa': b, 'descuento_max_vendedor': d, 'alerta_stock': a, 'vender_sin_stock': sinStock, 'pie_comprobante': _n(pie)});
+      await s.guardarTienda({'precio_bolsa': b, 'descuento_max_vendedor': d, 'alerta_stock': a, 'vender_sin_stock': sinStock, 'separa_dias': g, 'separa_minimo': m, 'pie_comprobante': _n(pie)});
       if (context.mounted) avisar(context, 'Reglas guardadas');
     })),
   ]));
@@ -234,6 +239,17 @@ class _Equipo extends StatefulWidget {
 
 class _EquipoState extends State<_Equipo> {
   int vuelta = 0;
+
+  Future<void> _asignar(Mapa m) async {
+    final s = Alcance.leer(context);
+    var l = m['local_id'] as String?;
+    final ok = await abrirPanel<bool>(context, titulo: 'Local de ${m['nombre']}', ancho: 440, cuerpo: (_) => StatefulBuilder(builder: (c, pintar) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Opciones<String?>(l, {null: 'Cualquiera', for (final x in s.locales) if (x['activo'] != false) '${x['id']}': '${x['nombre']}'}, (v) => pintar(() => l = v)), const SizedBox(height: 10),
+      Text(m['rol'] == 'vendedor' ? 'Un vendedor con local asignado solo vende y abre caja ahí.' : 'Será el local con el que empieza. Un administrador puede cambiar de local.', style: const TextStyle(color: Tinte.tenue)), const SizedBox(height: 18),
+      BotonEspera('Guardar', alTocar: () async { await s.s.rpc('asignar_local', {'p_tienda': s.id, 'p_user': m['user_id'], 'p_local': l}); if (c.mounted) Navigator.pop(c, true); }),
+    ])));
+    if (ok == true && mounted) setState(() => vuelta++);
+  }
 
   Future<void> _nuevo() async {
     final s = Alcance.leer(context), nombre = TextEditingController(), correo = TextEditingController(), clave = TextEditingController(text: claveSugerida());
@@ -253,12 +269,13 @@ class _EquipoState extends State<_Equipo> {
   Widget build(BuildContext context) {
     final s = Alcance.de(context);
     return Hoja(titulo: 'Equipo', nota: 'Cada persona entra con su propio correo.', relleno: 0, accion: s.activa ? Padding(padding: const EdgeInsets.only(right: 6), child: FilledButton.icon(onPressed: _nuevo, icon: const Icon(Icons.add, size: 20), label: const Text('Agregar'))) : null, hijo: Padding(padding: const EdgeInsets.only(top: 14), child: Leer<List<Mapa>>(vuelta: vuelta, que: (s) => s.s.leer('miembros', iguales: {'tienda_id': s.id}, orden: 'created_at'), ver: (_, l, otra) => Column(children: [
-      for (final m in l) Fila(celdas: [Dos('${m['nombre']}', '${m['correo'] ?? ''}'), Text(nombresRol[m['rol']]!), Align(alignment: Alignment.centerLeft, child: Estado(m['activo'] == true ? 'Activo' : 'Sin acceso', m['activo'] == true ? 'bien' : 'mal'))], despues: !s.activa ? null : PopupMenuButton<String>(tooltip: 'Acciones para ${m['nombre']}', itemBuilder: (_) => [
-        const PopupMenuItem(value: 'nombre', child: Text('Cambiar el nombre')), if (m['rol'] != 'dueno') PopupMenuItem(value: 'rol', child: Text(m['rol'] == 'vendedor' ? 'Hacer administrador' : 'Hacer vendedor')), if (m['rol'] != 'dueno') const PopupMenuItem(value: 'clave', child: Text('Nueva contraseña')), if (m['rol'] != 'dueno') PopupMenuItem(value: 'activo', child: Text(m['activo'] == true ? 'Quitar el acceso' : 'Devolver el acceso')),
+      for (final m in l) Fila(celdas: [Dos('${m['nombre']}', '${m['correo'] ?? ''}'), Text('${nombresRol[m['rol']]!}${m['local_id'] == null || !s.variosLocales ? '' : ' en ${s.nombreLocal(m['local_id'])}'}'), Align(alignment: Alignment.centerLeft, child: Estado(m['activo'] == true ? 'Activo' : 'Sin acceso', m['activo'] == true ? 'bien' : 'mal'))], despues: !s.activa ? null : PopupMenuButton<String>(tooltip: 'Acciones para ${m['nombre']}', itemBuilder: (_) => [
+        const PopupMenuItem(value: 'nombre', child: Text('Cambiar el nombre')), if (s.variosLocales && m['rol'] != 'dueno') const PopupMenuItem(value: 'local', child: Text('Asignar local')), if (m['rol'] != 'dueno') PopupMenuItem(value: 'rol', child: Text(m['rol'] == 'vendedor' ? 'Hacer administrador' : 'Hacer vendedor')), if (m['rol'] != 'dueno') const PopupMenuItem(value: 'clave', child: Text('Nueva contraseña')), if (m['rol'] != 'dueno') PopupMenuItem(value: 'activo', child: Text(m['activo'] == true ? 'Quitar el acceso' : 'Devolver el acceso')),
       ], onSelected: (v) async {
         Future<void> editar({String? nombre, String? rol, bool? activo}) => s.s.rpc('editar_miembro', {'p_tienda': s.id, 'p_user': m['user_id'], 'p_nombre': nombre ?? m['nombre'], 'p_rol': rol ?? m['rol'], 'p_activo': activo ?? m['activo']});
         switch (v) {
           case 'nombre': final n = await pedirTexto(context, titulo: 'Cambiar el nombre', etiqueta: 'Nombre', si: 'Guardar', inicial: '${m['nombre']}', minimo: 2); if (n != null && context.mounted) await intentar(context, () => editar(nombre: n));
+          case 'local': await _asignar(m);
           case 'rol': await intentar(context, () => editar(rol: m['rol'] == 'vendedor' ? 'administrador' : 'vendedor'), listo: 'Rol cambiado');
           case 'activo': if (m['activo'] != true || await confirmar(context, titulo: '¿Quitar el acceso a ${m['nombre']}?', texto: 'Ya no podrá entrar a la tienda. Sus ventas se conservan.', si: 'Quitar acceso', peligro: true)) { if (context.mounted) await intentar(context, () => editar(activo: m['activo'] != true)); }
           case 'clave':

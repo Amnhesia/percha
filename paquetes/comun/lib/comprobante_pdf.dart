@@ -15,12 +15,13 @@ export 'src/importe_letras.dart' show importeEnLetras;
 class LetrasPdf {
   const LetrasPdf(this.normal, this.negrita);
   final ByteData normal, negrita;
+  pw.ThemeData get tema => pw.ThemeData.withFont(base: pw.Font.ttf(normal), bold: pw.Font.ttf(negrita));
 }
 
 /// [datos] = respuesta de comprobante_publico: {comprobante, items, pagos, emisor}
 Future<Uint8List> comprobantePdf(Mapa datos, {required bool ticket, required LetrasPdf letras, Uint8List? logo}) async {
   final c = Mapa.from(datos['comprobante'] as Map), e = Mapa.from(datos['emisor'] as Map), items = listaDe(datos['items']), pagos = listaDe(datos['pagos']);
-  final doc = pw.Document(title: numeroComprobante(c['serie'], c['numero']), theme: pw.ThemeData.withFont(base: pw.Font.ttf(letras.normal), bold: pw.Font.ttf(letras.negrita)));
+  final doc = pw.Document(title: numeroComprobante(c['serie'], c['numero']), theme: letras.tema);
   final tipo = '${c['tipo']}', nv = tipo == 'NV', beta = c['entorno'] == 'beta', sinRuc = nv && e['ruc'] == null;       // una persona sin RUC no cobra IGV
   final nombre = switch (tipo) { '01' => 'FACTURA ELECTRÓNICA', '03' => 'BOLETA DE VENTA ELECTRÓNICA', '07' => 'NOTA DE CRÉDITO ELECTRÓNICA', _ => 'NOTA DE VENTA' };
   final numero = numeroComprobante(c['serie'], c['numero']);
