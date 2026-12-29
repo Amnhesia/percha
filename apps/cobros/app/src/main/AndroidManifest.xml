@@ -3,10 +3,15 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
     <application android:label="Percha Cobros" android:icon="@mipmap/icono" android:allowBackup="false" android:dataExtractionRules="@xml/sin_copias" android:fullBackupContent="false" android:theme="@style/Tema">
         <activity android:name=".Principal" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize">
             <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+            <!-- El QR leído con la cámara del celular abre la página de la app, y de ahí se llega aquí con el código. -->
+            <intent-filter><action android:name="android.intent.action.VIEW" /><category android:name="android.intent.category.DEFAULT" /><category android:name="android.intent.category.BROWSABLE" /><data android:scheme="perchacobros" android:host="vincular" /></intent-filter>
         </activity>
+        <activity android:name=".Escaner" android:exported="false" android:screenOrientation="portrait" />
         <service android:name=".EscuchaPagos" android:label="Percha Cobros" android:exported="true" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter>
         </service>

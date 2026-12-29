@@ -13,9 +13,10 @@ android {
         applicationId = "pe.percha.cobros"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
         buildConfigField("String", "SERVIDOR", "\"$servidor\"")
+        buildConfigField("String", "MARCA", "\"${findProperty("marca") ?: ""}\"")       // solo en las pruebas: el emulador no es Xiaomi
         buildConfigField("String", "LLAVE_PUBLICA", "\"${publico["SUPABASE_ANON_KEY"]}\"")
     }
     buildFeatures { buildConfig = true }
@@ -29,4 +30,7 @@ android {
     lint { warningsAsErrors = false; abortOnError = true }
 }
 
-dependencies { testImplementation("junit:junit:4.13.2") }      // sin librerías: solo Android
+dependencies {
+    implementation("com.google.zxing:core:3.5.3")      // lee el QR dentro del celular. Es la única librería.
+    testImplementation("junit:junit:4.13.2")
+}

@@ -25,6 +25,8 @@ class Ajustes(c: Context) {
     var llave: String? get() = p.getString("llave", null); set(v) = p.edit().putString("llave", v).apply()
     var tienda: String get() = p.getString("tienda", "") ?: ""; set(v) = p.edit().putString("tienda", v).apply()
     var ultimo: Long get() = p.getLong("ultimo", 0); set(v) = p.edit().putLong("ultimo", v).apply()
+    /** Ya encendió el inicio automático de su marca. */
+    var arranque: Boolean get() = p.getBoolean("arranque", false); set(v) = p.edit().putBoolean("arranque", v).apply()
     var error: String get() = p.getString("error", "") ?: ""; set(v) = p.edit().putString("error", v).apply()
 }
 
@@ -64,6 +66,8 @@ object Servidor {
         return try {
             do {
                 val l = cola.pendientes()
+                // Vacío significa «sigo escuchando»: si no es cierto, no se dice. Al reconectarse, el servicio manda el suyo.
+                if (l.isEmpty() && !EscuchaPagos.conectado) return true
                 val iso = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }
                 val pagos = JSONArray(l.map { f -> JSONObject().put("clave", f.clave).put("app", f.pago.app).put("monto", f.pago.monto).put("nombre", f.pago.nombre).put("codigo", f.pago.codigo ?: "").put("fecha", iso.format(Date(f.fecha))) })
                 val r = JSONArray(rpc("telefono_pagos", JSONObject().put("p_llave", llave).put("p_pagos", pagos)))
@@ -85,7 +89,7 @@ object Servidor {
 
 /** Reintenta cuando vuelve el internet, y cada 15 minutos avisa que el celular sigue encendido. */
 class Tarea : JobService() {
-    override fun onStartJob(p: JobParameters): Boolean { Servidor.enviar(this) { bien -> jobFinished(p, !bien) }; return true }
+    override fun onStartJob(p: JobParameters): Boolean { EscuchaPagos.reconectar(this); Servidor.enviar(this) { bien -> jobFinished(p, !bien) }; return true }
     override fun onStopJob(p: JobParameters) = true
 
     companion object {

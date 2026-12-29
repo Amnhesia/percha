@@ -28,9 +28,14 @@ try {
   // El emulador recién encendido va lento: que sus propios avisos de "no responde" no tapen la app.
   sh('settings put global hide_error_dialogs 1'); sh('am force-stop com.android.launcher3 || true'); await espera(8000);
   sh(`am start -W -n ${APP}/.Principal`); await busca(/Vincula este celular/, 40); foto('1-vincular');
+  // El escáner: en el emulador la cámara no ve un QR. Debe abrirse o explicar que no pudo, y volver sin cerrarse.
+  await toca(/^Escanear el código QR$/); await espera(4000); foto('6-escaner'); const e6 = nodos(); ok('el escáner abre la cámara o lo explica', e6.some((n) => /Apunta al código QR|No se pudo usar la cámara/.test(n.texto)), e6.map((n) => n.texto)); if (e6.some((n) => n.texto === 'Cancelar')) await toca(/^Cancelar$/); await busca(/Vincula este celular/);
+  sh(`am start -W -a android.intent.action.VIEW -d 'perchacobros://vincular?c=ZZZZ7777' ${APP}`); await busca(/¿Vincular este celular\?/); foto('7-desde-la-camara'); ok('un enlace no vincula sin preguntar', pedidos.length === 0, pedidos); await toca(/^(Cancelar|CANCELAR)$/);
   await toca(/Código para vincular|^Tu código$/); sh('input text ZZZZ9999'); await toca(/^Vincular$/); await busca(/no existe o ya venció/); ok('un código malo se explica', true);
   await toca(/Código para vincular|ZZZZ9999/); sh('input keyevent KEYCODE_MOVE_END'); for (let i = 0; i < 9; i++) sh('input keyevent KEYCODE_DEL'); sh('input text abcd2345'); await toca(/^Vincular$/); await busca(/Falta un permiso/); foto('2-permiso'); ok('se vincula y pide el permiso', pedidos.some((p) => p.perfil === 'percha'));
   sh(`cmd notification allow_listener ${APP}/${APP}.EscuchaPagos`); await espera(2500); sh(`am start -W -n ${APP}/.Principal`); await busca(/Escuchando pagos/); ok('con el permiso, escucha', true);
+  await busca(/Enciende el inicio automático/); foto('5-inicio-automatico'); await toca(/^Abrir inicio automático$/); await espera(2500); ok('si la pantalla de la marca no existe, abre los datos de la app', /com\.android\.settings/.test(sh('dumpsys activity activities | grep -m1 -i resumedactivity')), sh('dumpsys activity activities | grep -i resumedactivity'));
+  sh(`am start -W -n ${APP}/.Principal`); await toca(/^Ya lo encendí$/); await busca(/Últimos pagos/); ok('y no lo vuelve a pedir', !nodos().some((n) => /inicio automático/.test(n.texto)));
 
   aviso(1, 'Lidia Cas* te envió un pago por S/ 1. El cód. de seguridad es: 296'); let p = await llega(1);
   ok('un Yape llega a la tienda con monto, nombre y código', p.length === 1 && p[0].monto === '1.00' && p[0].nombre === 'Lidia Cas*' && p[0].codigo === '296' && p[0].app === 'yape', p);
@@ -44,6 +49,10 @@ try {
   await espera(1500); await busca(/Nadie tiene pendiente/); foto('4-escuchando'); ok('la pantalla dice qué pasó con cada pago', nodos().some((n) => /Pedido 20 confirmado/.test(n.texto)), nodos().map((n) => n.texto));
 
   sh(`am kill ${APP}`); sh('input keyevent KEYCODE_HOME'); await espera(1500); sh(`am kill ${APP}`); await espera(2000); aviso(9, 'MARTA RIOS te envió un pago por S/ 9.70. El cód. de seguridad es: 918'); p = await llega(4); ok('sigue escuchando con la app cerrada', p.length === 4 && p[3].monto === '9.70', p);
+
+  // Sin el permiso no debe decirle a la tienda que sigue escuchando; al recuperarlo, vuelve solo.
+  const latidos = () => pedidos.filter((x) => x.f === 'telefono_pagos').length; sh(`cmd notification disallow_listener ${APP}/${APP}.EscuchaPagos`); await espera(4000); const antes = latidos(); try { sh(`cmd jobscheduler run -f ${APP} 1`); } catch { /* ya corría */ } await espera(6000);
+  ok('sin permiso no dice que escucha', latidos() === antes, [antes, latidos()]); sh(`cmd notification allow_listener ${APP}/${APP}.EscuchaPagos`); for (let i = 0; i < 20 && latidos() === antes; i++) await espera(1000); ok('al recuperarlo avisa a la tienda', latidos() > antes); const van = pagos().length; aviso(10, 'LUZ VEGA te envió un pago por S/ 3. El cód. de seguridad es: 415'); p = await llega(van + 1); ok('y vuelve a leer pagos', p.at(-1)?.monto === '3.00', p.at(-1));
 } catch (e) { mal.push(`se detuvo: ${e.message}`); console.log(e.stack); try { foto('se-detuvo'); fs.writeFileSync(`${S}/registro.txt`, adb('logcat', '-d', '-t', '400')); } catch { /* sin emulador */ } }
 console.log(`\n${bien} correctas, ${mal.length} con problemas`); mal.forEach((m) => console.log(' -', m));
 fs.writeFileSync(`${S}/resultado.txt`, `${bien} correctas, ${mal.length} con problemas\n${mal.join('\n')}`);

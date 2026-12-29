@@ -39,6 +39,9 @@ class Principal : Activity() {
     private val ui = Handler(Looper.getMainLooper())
     private val a by lazy { Ajustes(this) }
     private var escrito = ""
+    private var dormida = false
+    private var uniendo = false
+    private var falla = ""
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
@@ -51,14 +54,18 @@ class Principal : Activity() {
             i
         }
         setContentView(raiz)
+        if (b == null) recibir(intent)
     }
 
-    override fun onResume() { super.onResume(); Servidor.alCambiar = { ui.post { if (!isFinishing) pintar() } }; pintar(); if (a.llave != null) Servidor.enviar(this) }
-    override fun onPause() { super.onPause(); Servidor.alCambiar = null }
+    override fun onResume() { super.onResume(); Servidor.alCambiar = { ui.post { if (!isFinishing) pintar() } }; pintar(); if (a.llave != null) Servidor.enviar(this)
+        // Recién abierta, Android tarda un momento en conectar el servicio: solo se avisa si pasado ese tiempo sigue cortado.
+        dormida = false; EscuchaPagos.reconectar(this); ui.postDelayed(revisar, 5000) }
+    override fun onPause() { super.onPause(); Servidor.alCambiar = null; ui.removeCallbacks(revisar) }
+    private val revisar = Runnable { if (!EscuchaPagos.conectado) { dormida = true; pintar() } }
 
-    private fun pintar() {
+    private fun pintar(ya: Boolean = false) {
         val foco = (currentFocus as? EditText) != null
-        if (a.llave == null && foco) return          // no borrar lo que se está escribiendo
+        if (ya) currentFocus?.clearFocus() else if (a.llave == null && foco) return          // no borrar lo que se está escribiendo
         cuerpo.removeAllViews()
         when { a.llave == null -> vincular(); !EscuchaPagos.conPermiso(this) -> permiso(); else -> escuchando() }
     }
@@ -69,21 +76,40 @@ class Principal : Activity() {
         texto("Debe ser el celular donde te llegan los avisos de Yape o Plin de la tienda.")
         if (a.error.isNotEmpty()) texto(a.error, COCHINILLA)
         paso("1", "En Percha, entra a Ventas, Yape y Plin, y toca Vincular celular.")
-        paso("2", "Escribe aquí el código que aparece.")
+        paso("2", "Escanea el código QR que aparece.")
+        boton(if (uniendo) "Vinculando" else "Escanear el código QR") { falla = ""; startActivityForResult(Intent(this, Escaner::class.java), 1) }.isEnabled = !uniendo
+        if (falla.isNotEmpty()) texto(falla, COCHINILLA).accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        subtitulo("O escribe el código")
         val campo = EditText(this).apply {
             hint = "Tu código"; textSize = 24f; letterSpacing = .12f; gravity = Gravity.CENTER; setText(escrito); inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             filters = arrayOf(InputFilter.LengthFilter(9), InputFilter.AllCaps()); contentDescription = "Código para vincular"; background = caja(Color.WHITE, 0xFFB9C4BF.toInt()); setPadding(dp(12), dp(14), dp(12), dp(14)) }
         poner(campo, arriba = 10)
-        val aviso = texto("", COCHINILLA).apply { visibility = View.GONE }
-        lateinit var b: Button
-        b = boton("Vincular") {
+        boton("Vincular", false) {
             escrito = campo.text.toString()
-            if (escrito.count { it.isLetterOrDigit() } != 8) { aviso.text = "El código tiene 8 letras o números."; aviso.visibility = View.VISIBLE; return@boton }
-            b.isEnabled = false; b.text = "Vinculando"
-            Servidor.vincular(this, escrito) { error -> ui.post { if (error == null) { escrito = ""; campo.clearFocus(); currentFocus?.clearFocus(); Cola.de(this).vaciar(); pintar() } else { b.isEnabled = true; b.text = "Vincular"; aviso.text = error; aviso.visibility = View.VISIBLE } } }
-        }
-        texto("Percha Cobros solo mira los avisos de Yape y de los bancos con Plin. De cada pago recibido manda a tu tienda el monto, el nombre y el código de seguridad. No lee tus mensajes ni guarda tus claves.", TENUE, 13.5f)
+            if (escrito.count { it.isLetterOrDigit() } != 8) { falla = "El código tiene 8 letras o números."; pintar(true) } else unir(escrito)
+        }.isEnabled = !uniendo
+        texto("Percha Cobros solo mira los avisos de Yape y de los bancos con Plin. De cada pago recibido manda a tu tienda el monto, el nombre y el código de seguridad. No lee tus mensajes ni guarda tus claves. La cámara solo se usa para el QR.", TENUE, 13.5f)
     }
+
+    private fun unir(codigo: String) {
+        if (uniendo) return
+        uniendo = true; falla = ""; pintar(true)
+        Servidor.vincular(this, codigo) { error -> ui.post { uniendo = false; if (error == null) { escrito = ""; Cola.de(this).vaciar() } else falla = error; if (!isDestroyed) pintar(true) } }
+    }
+
+    @Deprecated("Alcanza para volver del escáner") override fun onActivityResult(n: Int, r: Int, d: Intent?) {
+        if (r == RESULT_OK) d?.getStringExtra("codigo")?.let(::unir)
+        else if (r == Escaner.SIN_CAMARA) { falla = "No se pudo usar la cámara. Escribe el código que sale debajo del QR."; pintar(true) }
+    }
+
+    /** Llega desde la página de la app. Cualquier web podría abrirla con un código suyo, así que siempre se pregunta. */
+    private fun recibir(i: Intent?) {
+        val codigo = Qr.codigo(i?.dataString) ?: return
+        i?.data = null
+        if (a.llave != null) { AlertDialog.Builder(this).setTitle("Este celular ya está vinculado").setMessage("Manda sus pagos a ${a.tienda}. Para cambiar de tienda, primero desvincúlalo.").setPositiveButton("Entendido", null).show(); return }
+        AlertDialog.Builder(this).setTitle("¿Vincular este celular?").setMessage("Sus pagos de Yape y Plin se mandarán a la tienda que te dio el código ${codigo.chunked(4).joinToString(" ")}.").setNegativeButton("Cancelar", null).setPositiveButton("Vincular") { _, _ -> unir(codigo) }.show()
+    }
+    override fun onNewIntent(i: Intent) { super.onNewIntent(i); recibir(i) }
 
     // ---------- Permiso ----------
     private fun permiso() {
@@ -92,16 +118,26 @@ class Principal : Activity() {
         boton("Dar permiso") { abrir(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
         paso("1", "Busca Percha Cobros en la lista y enciéndelo.")
         paso("2", "Confirma con Permitir y vuelve aquí.")
-        tarjeta("¿Dice «Configuración restringida»?", "Android protege las apps que no vienen de Google Play. Toca el botón, luego los tres puntos de arriba y «Permitir configuración restringida». Después vuelve a dar el permiso.")
+        tarjeta("¿Dice «Configuración restringida»?", "Android protege las apps que no vienen de Google Play. Toca el botón, luego los tres puntos de arriba y «Permitir configuración restringida». Después vuelve a dar el permiso. Los tres puntos aparecen recién cuando ya intentaste darlo una vez.")
         boton("Abrir los datos de la app", false) { abrir(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }
         desvincular()
     }
 
     // ---------- Escuchando ----------
     private fun escuchando() {
-        titulo("Escuchando pagos")
+        val cortada = dormida && !EscuchaPagos.conectado
+        titulo(if (cortada) "No está escuchando" else "Escuchando pagos")
+        if (cortada) {
+            tarjeta("Android detuvo la app", "Apaga y vuelve a encender el permiso de Percha Cobros. Mientras tanto, los pagos no se confirman solos.")
+            boton("Abrir el permiso") { abrir(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+        }
         texto("${a.tienda}. ${if (a.ultimo > 0) "Último contacto con la tienda: ${hora(a.ultimo)}" else ""}")
         if (a.error.isNotEmpty()) tarjeta("Atención", a.error)
+        if (Arranque.marca() != null && !a.arranque) {
+            tarjeta("Enciende el inicio automático", "Tu celular cierra las apps que no tienen este permiso y los pagos dejarían de confirmarse. Busca Percha Cobros y enciéndelo.")
+            boton("Abrir inicio automático") { Arranque.abrir(this) }
+            boton("Ya lo encendí", false) { a.arranque = true; pintar() }
+        }
         if (!getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)) {
             tarjeta("Para que no se duerma", "Algunos celulares cierran las apps para ahorrar batería. Busca Percha Cobros y elige «Sin restricciones» o «No optimizar».")
             boton("Abrir ajustes de batería", false) { abrir(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }

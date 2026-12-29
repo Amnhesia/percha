@@ -11,11 +11,16 @@ import java.security.MessageDigest
 /** Android le avisa de cada notificación. Solo mira las de Yape y los bancos con Plin; las demás ni las abre. */
 class EscuchaPagos : NotificationListenerService() {
     override fun onListenerConnected() {
+        conectado = true
         // Lo que llegó mientras estaba apagado y sigue en la barra.
         runCatching { activeNotifications?.forEach(::mirar) }
         Servidor.enviar(this)
         Servidor.alCambiar?.invoke()
     }
+
+    /** Algunos celulares cortan el servicio para ahorrar batería: se pide volver. */
+    override fun onListenerDisconnected() { conectado = false; Servidor.alCambiar?.invoke(); reconectar(this) }
+    override fun onDestroy() { conectado = false; super.onDestroy() }
 
     override fun onNotificationPosted(n: StatusBarNotification) = mirar(n)
 
@@ -37,6 +42,10 @@ class EscuchaPagos : NotificationListenerService() {
     }
 
     companion object {
+        /** Android está entregando los avisos ahora mismo. Tener el permiso no basta. */
+        @Volatile var conectado = false; private set
+
+        fun reconectar(c: Context) { if (!conectado && conPermiso(c)) runCatching { requestRebind(ComponentName(c, EscuchaPagos::class.java)) } }
         fun conPermiso(c: Context) = Settings.Secure.getString(c.contentResolver, "enabled_notification_listeners").orEmpty().split(':').any { ComponentName.unflattenFromString(it)?.packageName == c.packageName }
     }
 }
