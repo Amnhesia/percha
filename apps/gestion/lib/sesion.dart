@@ -38,7 +38,11 @@ class Sesion extends ChangeNotifier {
 
   /// Sube cada vez que cambia un pedido: las listas abiertas se vuelven a leer.
   int vueltaPedidos = 0;
-  Venta venta = Venta();
+  Venta _venta = Venta();
+  Venta get venta => _venta..promos = promosTienda;
+  set venta(Venta v) => _venta = v;
+  List<Mapa> promociones = [], guias = [];
+  List<Promo> get promosTienda => [for (final m in promociones) if (Promo.vigente(m, 'tienda')) Promo.de(m)];
   List<Mapa> locales = [];
   String? _local;
 
@@ -139,6 +143,8 @@ class Sesion extends ChangeNotifier {
     pedidosNuevos = 0;
     venta = Venta();
     locales = [];
+    promociones = [];
+    guias = [];
     _local = localFijo = null;
     notifyListeners();
   }
@@ -188,7 +194,10 @@ class Sesion extends ChangeNotifier {
     final r = await Future.wait([
       s.leer('categorias', iguales: {'tienda_id': id}, orden: 'orden'),
       s.leer('prendas', campos: '*,variantes(*,existencias(local_id,stock,reservado)),prenda_fotos(*)', iguales: {'tienda_id': id, 'activa': true}, orden: 'created_at', desc: true),
+      s.leer('promociones', iguales: {'tienda_id': id}, orden: 'created_at'), s.leer('guias_medidas', iguales: {'tienda_id': id}, orden: 'created_at'),
     ]);
+    promociones = r[2];
+    guias = r[3];
     categorias = [for (final c in r[0]) Categoria.de(c)];
     prendas = [for (final p in r[1]) Prenda.de(p, local: localId)];
     if (avisar) await refrescarMarcha();
@@ -226,7 +235,7 @@ class Sesion extends ChangeNotifier {
   Mapa get tiendaConDistrito => {...tienda!, ...Mapa.from(tienda!['ubigeos'] as Map? ?? {})};
 
   /// Los mismos datos que recibe la web. Con [todas], incluye lo que aún no está autorizado.
-  DatosTienda datosWeb({bool todas = false}) => DatosTienda(tienda: tiendaConDistrito, web: web, categorias: categorias, prendas: [for (final p in prendas) if (todas || p.webEstado == 'publicada') p]);
+  DatosTienda datosWeb({bool todas = false}) => DatosTienda(tienda: tiendaConDistrito, web: {...web, 'promociones': [for (final m in promociones) if (Promo.vigente(m, 'web')) m], 'guias': guias}, categorias: categorias, prendas: [for (final p in prendas) if (todas || p.webEstado == 'publicada') p]);
 
   String enlaceWeb([String ruta = '']) {
     final d = web['dominio'] as String?;

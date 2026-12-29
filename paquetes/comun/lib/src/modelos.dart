@@ -2,6 +2,7 @@
 library;
 
 import 'formato.dart';
+import 'promos.dart';
 
 typedef Mapa = Map<String, dynamic>;
 
@@ -45,19 +46,19 @@ class Foto {
 
 class Prenda {
   Prenda({required this.id, required this.nombre, required this.silueta, required this.variantes, this.codigo = '', this.descripcion, this.categoriaId, this.publico = 'unisex',
-    this.marca, this.material, this.cuidados, this.precio, this.oferta, this.costo = 0, this.destacada = false, this.webEstado = 'publicada', this.ejemplo = false, this.fotos = const [], this.creada});
+    this.marca, this.material, this.cuidados, this.precio, this.oferta, this.costo = 0, this.destacada = false, this.webEstado = 'publicada', this.ejemplo = false, this.fotos = const [], this.creada, this.guiaId});
   factory Prenda.de(Mapa m, {String? local}) => Prenda(
     id: m['id'] as String, nombre: m['nombre'] as String, silueta: m['silueta'] as String? ?? 'polo', codigo: m['codigo'] as String? ?? '',
     descripcion: m['descripcion'] as String?, categoriaId: m['categoria_id'] as String?, publico: m['publico'] as String? ?? 'unisex', marca: m['marca'] as String?,
     material: m['material'] as String?, cuidados: m['cuidados'] as String?, precio: m['precio'] == null ? null : decimal(m['precio']),
     oferta: m['precio_oferta'] == null ? null : decimal(m['precio_oferta']), costo: decimal(m['costo']), destacada: m['destacada'] as bool? ?? false,
-    webEstado: m['web_estado'] as String? ?? 'publicada', ejemplo: m['ejemplo'] as bool? ?? false, creada: m['created_at'] as String?,
+    webEstado: m['web_estado'] as String? ?? 'publicada', ejemplo: m['ejemplo'] as bool? ?? false, creada: m['created_at'] as String?, guiaId: m['guia_id'] as String?,
     fotos: [for (final f in listaDe(m['fotos'] ?? m['prenda_fotos'])..sort((a, b) => entero(a['orden']).compareTo(entero(b['orden'])))) Foto(f['path'] as String, f['color'] as String?, f['id'] as String?)],
     variantes: ([for (final v in listaDe(m['variantes'])) Variante.de(v, local: local)]..removeWhere((v) => !v.activa))
       ..sort((a, b) => a.ordenColor != b.ordenColor ? a.ordenColor.compareTo(b.ordenColor) : a.color != b.color ? a.color.compareTo(b.color) : (a.orden != b.orden ? a.orden.compareTo(b.orden) : a.talla.compareTo(b.talla))),
   );
   final String id, nombre, silueta, codigo, publico, webEstado;
-  final String? descripcion, categoriaId, marca, material, cuidados, creada;
+  final String? descripcion, categoriaId, marca, material, cuidados, creada, guiaId;
   final double? precio, oferta;
   final double costo;
   final bool destacada, ejemplo;
@@ -89,9 +90,10 @@ class Prenda {
 }
 
 class Categoria {
-  const Categoria(this.id, this.nombre, this.silueta);
-  factory Categoria.de(Mapa m) => Categoria(m['id'] as String, m['nombre'] as String, m['silueta'] as String? ?? 'polo');
+  const Categoria(this.id, this.nombre, this.silueta, [this.guiaId]);
+  factory Categoria.de(Mapa m) => Categoria(m['id'] as String, m['nombre'] as String, m['silueta'] as String? ?? 'polo', m['guia_id'] as String?);
   final String id, nombre, silueta;
+  final String? guiaId;
 }
 
 class ZonaEnvio {
@@ -114,6 +116,11 @@ class DatosTienda {
   String? get logo => web['logo_path'] as String?;
   String? get whatsapp => web['whatsapp'] as String?;
   bool get conPrecios => web['mostrar_precios'] as bool? ?? true;
+
+  /// Promociones de hoy en la web y guías de medidas.
+  late final List<Promo> promos = [for (final x in listaDe(web['promociones'])) Promo.de(x)];
+  Promo? promoDe(Prenda p) => promos.where((k) => k.vale(p)).firstOrNull;
+  GuiaMedidas? guiaDe(Prenda p) => p.guiaId == null ? null : listaDe(web['guias']).where((g) => g['id'] == p.guiaId).map(GuiaMedidas.de).firstOrNull;
 
   /// La tienda permitió mostrar en su web el punto que marcó en el mapa.
   bool get permiteMapa => web['mostrar_mapa'] == true;

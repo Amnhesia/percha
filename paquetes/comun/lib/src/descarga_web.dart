@@ -60,3 +60,6 @@ Future<({double lat, double lng})?> dondeEstoy() {
     web.PositionOptions(enableHighAccuracy: true, timeout: 12000, maximumAge: 0));
   return r.future.timeout(const Duration(seconds: 20), onTimeout: () => null);
 }
+
+/// La página desde donde llegó, si el navegador la dice.
+String paginaAnterior() => web.document.referrer;

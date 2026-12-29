@@ -418,6 +418,7 @@ class _TarjetaPrendaState extends State<TarjetaPrenda> {
       ClipRRect(borderRadius: marco ? BorderRadius.zero : s.radio, child: AspectRatio(aspectRatio: .82, child: Stack(fit: StackFit.expand, children: [
         Opacity(opacity: agotada ? .5 : 1, child: ImagenPrenda(p, color: color, fondo: tinta == s.texto ? s.suave : Colors.white.withValues(alpha: .92))),
         if (p.enOferta && !agotada && e.datos.conPrecios) Positioned(left: 0, top: 14, child: Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5), color: s.acento, child: Text('${p.descuento} % menos', style: s.cuerpo(t: 13, peso: 700, color: sobre(s.acento), altura: 1.2)))),
+        if (!agotada && e.datos.conPrecios) if (e.datos.promoDe(p) case final k?) Positioned(left: 0, top: p.enOferta ? 46 : 14, child: Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5), color: s.primario, child: Text(k.corta, style: s.cuerpo(t: 13, peso: 700, color: sobre(s.primario), altura: 1.2)))),
         if (agotada) Positioned(left: 0, top: 14, child: Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5), color: s.texto, child: Text('Agotada', style: s.cuerpo(t: 13, peso: 600, color: s.fondo, altura: 1.2)))),
         if (etiqueta && e.datos.conPrecios && p.precio != null) Positioned(right: 10, bottom: 12, child: EtiquetaColgante(soles(p.precioFinal), fondo: s.primario)),
       ]))),

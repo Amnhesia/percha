@@ -83,7 +83,7 @@ class _PaginaBolsaState extends State<PaginaBolsa> {
     final zonas = d.zonas, recojo = d.web['recojo'] != false, ent = entrega ?? (recojo ? 'recojo' : 'envio');
     final pagos = [for (final x in (d.web['pagos'] as List? ?? const [])) '$x'], met = pago ?? (pagos.length == 1 ? pagos.first : null);
     final z = zonas.where((x) => x.nombre == zona).firstOrNull, gratis = d.web['envio_gratis_desde'] == null ? null : decimal(d.web['envio_gratis_desde']);
-    final neto = redondear(c.subtotal - c.descuento), libre = gratis != null && neto >= gratis, envio = ent == 'envio' && z != null ? (libre ? 0.0 : z.costo) : 0.0, total = redondear(neto + envio);
+    final promos = c.promociones, neto = redondear(c.subtotal - c.descuentoPromo - c.descuento), libre = gratis != null && neto >= gratis, envio = ent == 'envio' && z != null ? (libre ? 0.0 : z.costo) : 0.0, total = redondear(neto + envio);
     String detalle() => [for (final x in l) '- ${x.cantidad} × ${x.prenda.nombre}, talla ${x.variante.talla}, ${x.variante.color.toLowerCase()}: ${soles(x.total)}'].join('\n');
     String mensaje() => redactar('bolsa', {'tienda': d.nombre, 'detalle': detalle(), 'total': soles(neto)}, propios: d.mensajes);
 
@@ -94,10 +94,10 @@ class _PaginaBolsaState extends State<PaginaBolsa> {
 
     final formulario = AutofillGroup(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Semantics(header: true, child: Text('Mi bolsa', style: s.titulo('L', disponible: 700))), const SizedBox(height: 14),
-      for (final x in l) Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      for (final (i, x) in l.indexed) Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         ClipRRect(borderRadius: BorderRadius.circular(s.tema.esquinas.clamp(0, 12).toDouble()), child: SizedBox(width: 84, height: 100, child: ImagenPrenda(x.prenda, color: x.variante.color, fondo: s.suave))), const SizedBox(width: 16),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(x.prenda.nombre, style: s.cuerpo(peso: 600, altura: 1.3)), Text('Talla ${x.variante.talla}, ${x.variante.color.toLowerCase()}', style: s.cuerpo(t: 15, color: s.tenue)), const SizedBox(height: 8),
+          Text(x.prenda.nombre, style: s.cuerpo(peso: 600, altura: 1.3)), Text('Talla ${x.variante.talla}, ${x.variante.color.toLowerCase()}', style: s.cuerpo(t: 15, color: s.tenue)), if (promos[i].$2 != null) Text(promos[i].$2!, style: s.cuerpo(t: 15, peso: 600, color: s.primario)), const SizedBox(height: 8),
           Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [Contador(x.cantidad, max: x.variante.stock, alCambiar: (n) => c.poner(x.variante.id, n)), TextButton(onPressed: () => c.poner(x.variante.id, 0), child: const Text('Quitar'))]),
         ])),
         if (d.conPrecios) Text(soles(x.total), style: s.cuerpo(peso: 700)),
@@ -132,6 +132,8 @@ class _PaginaBolsaState extends State<PaginaBolsa> {
     final resumen = Container(padding: const EdgeInsets.all(22), decoration: BoxDecoration(color: s.suave, borderRadius: s.radio), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (d.conPrecios) ...[
         fila(c.enBolsa == 1 ? '1 prenda' : '${c.enBolsa} prendas', soles(c.subtotal)),
+        for (final k in {for (final x in promos) ?x.$2}) fila(k, '-${soles(redondear(promos.where((x) => x.$2 == k).fold(0.0, (a, x) => a + x.$1)))}'),
+        if (c.cupon != null && c.descuento == 0 && c.descuentoPromo > 0) Text('El cupón no se suma a las promociones.', style: s.cuerpo(t: 14, color: s.tenue)),
         if (c.descuento > 0) fila('Cupón ${c.cupon!['codigo']}', '-${soles(c.descuento)}'),
         if (ent == 'envio') fila('Envío', z == null ? 'Elige tu zona' : (envio == 0 ? 'Gratis' : soles(envio))),
         if (gratis != null && !libre && ent == 'envio') Text('Te faltan ${soles(redondear(gratis - neto))} para el envío gratis', style: s.cuerpo(t: 14, peso: 600)),

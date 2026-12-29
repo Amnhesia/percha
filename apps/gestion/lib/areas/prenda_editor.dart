@@ -30,7 +30,7 @@ class _EditorPrendaState extends State<EditorPrenda> {
   bool lista = false, enWeb = false, destacada = false, tocado = false;
   final nombre = TextEditingController(), codigo = TextEditingController(), precio = TextEditingController(), oferta = TextEditingController(), costo = TextEditingController(), descripcion = TextEditingController(), material = TextEditingController(), cuidados = TextEditingController(), marca = TextEditingController();
   String publico = 'unisex', silueta = 'polo';
-  String? categoria;
+  String? categoria, guia;
   List<String> tallas = [];
   List<(String, String)> colores = [];
 
@@ -56,7 +56,7 @@ class _EditorPrendaState extends State<EditorPrenda> {
   void _cargar(Prenda p) {
     nombre.text = p.nombre; codigo.text = p.codigo; precio.text = numero2(p.precio ?? 0); oferta.text = p.oferta == null ? '' : numero2(p.oferta!); costo.text = p.costo > 0 ? numero2(p.costo) : '';
     descripcion.text = p.descripcion ?? ''; material.text = p.material ?? ''; cuidados.text = p.cuidados ?? ''; marca.text = p.marca ?? '';
-    publico = p.publico; silueta = p.silueta; categoria = p.categoriaId; enWeb = p.webEstado == 'publicada'; destacada = p.destacada;
+    publico = p.publico; silueta = p.silueta; categoria = p.categoriaId; guia = p.guiaId; enWeb = p.webEstado == 'publicada'; destacada = p.destacada;
     tallas = p.tallas; colores = p.colores; fotos = [...p.fotos];
     stock.clear(); barras.clear();
     for (final v in p.variantes) { stock['${v.talla}|${v.color}'] = v.stock; if (v.barras != null) barras['${v.talla}|${v.color}'] = v.barras!; }
@@ -147,6 +147,7 @@ class _EditorPrendaState extends State<EditorPrenda> {
     final id = await s.s.rpc('guardar_prenda', {'p_tienda': s.id, 'p_variantes': variantes, 'p_prenda': {
       'id': original?.id ?? '', 'codigo': codigo.text, 'nombre': nombre.text, 'descripcion': descripcion.text, 'publico': publico, 'silueta': silueta, 'categoria_id': categoria ?? '', 'marca': marca.text, 'material': material.text, 'cuidados': cuidados.text,
       'precio': p, 'precio_oferta': o ?? '', 'costo': leerMonto(costo.text) ?? 0, 'web_estado': enWeb ? 'publicada' : (original == null || original!.webEstado == 'pendiente' ? 'pendiente' : 'oculta'), 'destacada': destacada}}) as String;
+    if (guia != original?.guiaId) await s.s.actualizar('prendas', {'guia_id': guia}, {'id': id});
     // Fotos: se borran las quitadas y se guardan las nuevas con su orden.
     final antes = original?.fotos ?? const <Foto>[], quitadas = [for (final f in antes) if (!fotos.any((x) => x.id == f.id)) f];
     for (final f in quitadas) { await s.s.borrar('prenda_fotos', {'id': f.id!}); }
@@ -186,6 +187,7 @@ class _EditorPrendaState extends State<EditorPrenda> {
     final datos = Hoja(titulo: 'Qué es', hijo: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       CampoTexto('Nombre', nombre, max: 100, foco: original == null && !angosto, error: errores['nombre'], pista: 'Jean recto tiro alto'), const SizedBox(height: 14),
       Campos([
+        if (s.guias.isNotEmpty) Elegir<String?>('Guía de medidas', guia, {null: 'La de su categoría', for (final g in s.guias) '${g['id']}': '${g['nombre']}'}, (x) => cambio(() => guia = x)),
         Elegir<String?>('Categoría', categoria, {null: 'Sin categoría', for (final c in s.categorias) c.id: c.nombre}, (x) => cambio(() { categoria = x; final c = s.categorias.where((c) => c.id == x).firstOrNull; if (c != null) silueta = c.silueta; })),
         Elegir('Para', publico, nombresPublico, (x) => cambio(() => publico = x!)),
         Elegir('Dibujo si no hay foto', silueta, nombresSilueta, (x) => cambio(() => silueta = x!)),

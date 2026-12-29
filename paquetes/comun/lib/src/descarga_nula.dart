@@ -5,3 +5,4 @@ void imprimirPdf(Uint8List bytes) => throw UnsupportedError('Solo en el navegado
 void tituloPagina(String t) {}
 void sonar() {}
 Future<({double lat, double lng})?> dondeEstoy() async => null;
+String paginaAnterior() => '';

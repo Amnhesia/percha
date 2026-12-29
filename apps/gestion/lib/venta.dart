@@ -26,9 +26,14 @@ class Venta {
   int bolsas = 0;
   Mapa cliente = {'tipo_doc': '0'};
 
+  /// Promociones vigentes en el mostrador. Una línea con el precio cambiado a mano no participa.
+  List<Promo> promos = const [];
+  List<(double, String?)> get promociones => promos.isEmpty ? [for (final _ in lineas) (0.0, null)] : aplicarPromos(promos, [for (final l in lineas) (l.prenda, l.cambiada ? 0 : l.cantidad, l.prenda.precioFinal)]);
+  double get descuentoPromo => redondear(promociones.fold(0.0, (a, x) => a + x.$1));
+
   int get unidades => lineas.fold(0, (a, l) => a + l.cantidad);
   bool get vacia => lineas.isEmpty && bolsas == 0;
-  double total(double precioBolsa) => redondear(lineas.fold(0.0, (a, l) => a + l.total) + bolsas * (precioBolsa + .5));
+  double total(double precioBolsa) => redondear(lineas.fold(0.0, (a, l) => a + l.total) - descuentoPromo + bolsas * (precioBolsa + .5));
   int llevadas(String variante) => lineas.where((l) => l.variante.id == variante).fold(0, (a, l) => a + l.cantidad);
 
   void agregar(Prenda p, Variante v) {

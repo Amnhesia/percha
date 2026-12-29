@@ -25,6 +25,9 @@ Gestión, facturación electrónica SUNAT y página web para tiendas de ropa. So
 - **Separaciones.** El cliente deja un adelanto, abona por partes y se lleva las prendas al completar. El comprobante se emite al entregar.
 - **Ventas al crédito.** Hasta 12 cuotas por semana, quincena o mes. La factura va a SUNAT con sus cuotas; se cobra por partes y se recuerda por WhatsApp.
 - **Gastos y ganancia real.** Lo ganado en las prendas menos alquiler, sueldos y demás. Si el gasto salió de la caja, la caja lo descuenta.
+- **Promociones.** 2x1, 3x2 o un porcentaje al llevar varias, en todo, por categoría o en prendas escogidas. Se aplican solas en la tienda y en la web.
+- **Avísame cuando llegue.** El cliente deja su celular en una talla agotada; al llegar, la gestión lo recuerda con el mensaje listo.
+- **Guía de medidas** por categoría o por prenda, y **visitas de la web**: de dónde llegan, qué miran y cuántos compran, sin guardar quién entra.
 - **Registro de cambios.** Quién cambió un precio, ajustó stock, anuló una venta o dio permisos. Se guarda un año y no se puede editar.
 
 ## Demostración

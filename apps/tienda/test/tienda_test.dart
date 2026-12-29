@@ -92,6 +92,59 @@ void main() {
     }
   });
 
+  testWidgets('talla agotada: guía de medidas y «avísame»', (t) async {
+    final x = Tienda(), d = Mapa.from(dato('tienda')), v = listaDe(jean['variantes']).firstWhere((v) => v['color'] == listaDe(jean['variantes']).first['color']);
+    x.respuestas['tienda_publica'] = {...d, 'web': {...Mapa.from(d['web'] as Map), 'guias': [{'id': 'g1', 'nombre': 'Jeans', 'columnas': ['Cintura'], 'filas': [{'talla': '${v['talla']}', 'valores': ['71 cm']}], 'nota': 'Mide sin apretar'}]},
+      'prendas': [for (final p in listaDe(d['prendas'])) p['id'] == jean['id'] ? {...p, 'guia_id': 'g1', 'variantes': [for (final y in listaDe(p['variantes'])) y['id'] == v['id'] ? {...y, 'stock': 0} : y]} : p]};
+    await abrir(t, '/retama/prenda/${jean['id']}', tienda: x);
+    await tocar(t, find.text('Guía de medidas'));
+    expect(find.text('71 cm'), findsOneWidget);
+    await t.tap(find.byTooltip('Cerrar'));
+    await asentar(t);
+    await tocar(t, find.widgetWithText(BotonTalla, '${v['talla']}'));
+    expect(find.text('Agregar a la bolsa'), findsNothing);
+    await tocar(t, find.text('Avísame cuando llegue la talla ${v['talla']}'));
+    await t.enterText(find.widgetWithText(TextField, 'Tu nombre'), 'Rosa');
+    await t.enterText(find.widgetWithText(TextField, 'Celular con WhatsApp'), '987000333');
+    x.respuestas['avisame'] = ErrorServidor('Acepta que te escribamos por WhatsApp');
+    await t.tap(find.text('Avísame'));
+    await asentar(t);
+    expect(find.text('Acepta que te escribamos por WhatsApp'), findsOneWidget);
+    x.respuestas['avisame'] = null;
+    await t.tap(find.byType(CheckboxListTile));
+    await t.pump();
+    await t.tap(find.text('Avísame'));
+    await asentar(t);
+    expect([x.de('avisame')!['p_variante'], x.de('avisame')!['p_acepta']], [v['id'], true]);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('la bolsa aplica la promoción, y el cupón no se suma', (t) async {
+    final x = Tienda(), d = Mapa.from(dato('tienda')), precio = decimal(jean['precio_oferta'] ?? jean['precio']);
+    x.respuestas['tienda_publica'] = {...d, 'web': {...Mapa.from(d['web'] as Map), 'promociones': [{'id': 'k', 'nombre': '2x1 en jeans', 'tipo': 'nxm', 'lleva': 2, 'paga': 1, 'alcance': 'prendas', 'prenda_ids': [jean['id']], 'con_ofertas': true}]}};
+    final (c, _) = await abrir(t, '/retama/bolsa', tienda: x, bolsa: {varianteConStock['id'] as String: 2});
+    expect([c.subtotal, c.descuentoPromo], [redondear(precio * 2), precio]);
+    c.cupon = {'codigo': 'DIEZ', 'porcentaje': 10};
+    expect(c.descuento, 0);
+    expect(find.text('2x1 en jeans', skipOffstage: false), findsWidgets);
+    await t.pumpWidget(const SizedBox());
+    await abrir(t, '/retama/prenda/${jean['id']}', tienda: x);
+    expect(find.textContaining('lleva 2 y paga 1', skipOffstage: false), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('cuenta cada visita una sola vez al día y sin datos de la persona', (t) async {
+    final (c, x) = await abrir(t, '/retama/prenda/${jean['id']}');
+    await c.contar('visita');
+    await c.contar('prenda', jean['id'] as String);
+    final l = [for (final y in x.llamadas) if (y.$1 == 'contar_web') '${y.$2['p_tipo']}:${y.$2['p_detalle']}'];
+    expect(l.toSet(), {'visita:', 'origen:directo', 'vio:', 'prenda:${jean['id']}'});
+    expect(l.length, 4);
+    expect(x.de('contar_web')!.keys.toSet(), {'p_clave', 'p_tipo', 'p_detalle'});
+    final u = Uri.parse('https://t.pe/');
+    expect([Control.origenDe('https://l.instagram.com/?u=x', u), Control.origenDe('', Uri.parse('https://t.pe/#/retama?utm_source=facebook')), Control.origenDe('https://t.pe/otra', u), Control.origenDe('https://www.google.com.pe/', u), Control.origenDe('https://blog.pe/', u)], ['instagram', 'facebook', 'directo', 'google', 'otro']);
+  });
+
   testWidgets('una tienda personal no ofrece boleta, factura ni buscar comprobantes', (t) async {
     final x = Tienda(), d = Mapa.from(dato('tienda'));
     x.respuestas['tienda_publica'] = {...d, 'tienda': {...Mapa.from(d['tienda'] as Map), 'ruc': null, 'personal': true}};

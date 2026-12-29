@@ -189,7 +189,7 @@ class _CuentaState extends State<_Cuenta> {
     }
     if (tipo == '01' && '${c['tipo_doc']}' != '6') return avisar(context, 'La factura necesita el RUC del cliente.', mal: true);
     if (tipo == '03' && total > 700 && '${c['tipo_doc']}' == '0') return avisar(context, 'Una boleta de más de S/ 700 necesita el DNI del cliente.', mal: true);
-    final r = await cobrar(context, total: total, si: 'Cobrar y emitir', credito: s.vendeAlCredito && '${c['tipo_doc']}' != '0', alCobrar: (pagos) async => Mapa.from(await s.s.rpc('vender', {'p_tienda': s.id, 'p_datos': {'tipo': tipo, 'clave': v.clave, 'local_id': s.localId, 'cliente': c}, 'p_items': v.items, 'p_pagos': pagos}) as Map));
+    final r = await cobrar(context, total: total, si: 'Cobrar y emitir', credito: s.vendeAlCredito && '${c['tipo_doc']}' != '0', alCobrar: (pagos) async => Mapa.from(await s.s.rpc('vender', {'p_tienda': s.id, 'p_datos': {'tipo': tipo, 'clave': v.clave, 'promo': v.descuentoPromo, 'local_id': s.localId, 'cliente': c}, 'p_items': v.items, 'p_pagos': pagos}) as Map));
     if (r == null || !mounted) return;
     s.venta = Venta();
     final donde = widget.alTerminar == null ? context : Navigator.of(context, rootNavigator: true).context;
@@ -202,15 +202,16 @@ class _CuentaState extends State<_Cuenta> {
 
   @override
   Widget build(BuildContext context) {
-    final s = Alcance.de(context), v = s.venta, tipo = s.personal ? 'NV' : v.tipo, bolsa = decimal(s.tienda!['precio_bolsa']), total = v.total(bolsa), desc = v.lineas.fold(0.0, (a, l) => a + l.descuento);
+    final s = Alcance.de(context), v = s.venta, tipo = s.personal ? 'NV' : v.tipo, bolsa = decimal(s.tienda!['precio_bolsa']), total = v.total(bolsa), desc = v.lineas.fold(0.0, (a, l) => a + l.descuento), promos = v.promociones;
     return Container(decoration: const BoxDecoration(color: Colors.white, border: Border(left: BorderSide(color: Tinte.linea))), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (widget.alTerminar == null) Padding(padding: const EdgeInsets.fromLTRB(20, 14, 8, 2), child: Row(children: [Expanded(child: Text('Cuenta', style: titular(21))), if (!v.vacia) TextButton(onPressed: () => _cambio(() => s.venta = Venta()), child: const Text('Vaciar'))])),
       Expanded(child: v.vacia ? const Center(child: SingleChildScrollView(child: Vacio(texto: 'Escoge una prenda o pasa el lector de código de barras.', silueta: 'polo'))) : ListView(padding: const EdgeInsets.fromLTRB(20, 4, 12, 18), children: [
-        for (final l in v.lineas) Padding(key: ObjectKey(l), padding: const EdgeInsets.symmetric(vertical: 7), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        for (final (n, l) in v.lineas.indexed) Padding(key: ObjectKey(l), padding: const EdgeInsets.symmetric(vertical: 7), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           ClipRRect(borderRadius: BorderRadius.circular(6), child: SizedBox(width: 46, height: 58, child: ImagenPrenda(l.prenda, color: l.variante.color, fondo: const Color(0xFFEFF3F0)))), const SizedBox(width: 11),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(l.prenda.nombre, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, height: 1.25)),
             Text('Talla ${l.variante.talla}, ${l.variante.color.toLowerCase()}', style: const TextStyle(fontSize: 14, color: Tinte.tenue)),
+            if (promos[n].$2 != null) Text('${promos[n].$2}: −${soles(promos[n].$1)}', style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: Tinte.bien)),
             InkWell(onTap: () => _precio(l), child: Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Text(l.cambiada ? '${soles(l.precio)}${l.descuento > 0 ? ' menos ${numero2(l.descuento)}' : ''}' : 'Cambiar precio', style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: Tinte.cochinilla)))),
           ])),
           Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -229,6 +230,7 @@ class _CuentaState extends State<_Cuenta> {
       ])),
       if (!v.vacia) Container(padding: const EdgeInsets.fromLTRB(20, 14, 20, 18), decoration: const BoxDecoration(border: Border(top: BorderSide(color: Tinte.linea))), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (desc > 0) Renglon('Descuento', '−${soles(desc)}'),
+        for (final k in {for (final x in promos) ?x.$2}) Renglon(k, '−${soles(redondear(promos.where((x) => x.$2 == k).fold(0.0, (a, x) => a + x.$1)))}', color: Tinte.bien),
         Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [const Expanded(child: Text('Total', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600))), Text(soles(total), style: titular(32).copyWith(fontFeatures: cifras))]), const SizedBox(height: 12),
         BotonEspera('Cobrar', grande: true, alTocar: _cobrar), const SizedBox(height: 8),
         TextButton.icon(onPressed: v.bolsas > 0 ? null : _separar, icon: const Icon(Icons.bookmark_add_outlined, size: 20), label: Text(v.bolsas > 0 ? 'Quita las bolsas para separar' : 'Separar con adelanto')),

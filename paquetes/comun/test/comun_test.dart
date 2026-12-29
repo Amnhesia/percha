@@ -156,4 +156,19 @@ void main() {
     await con({}, w: 340);
     expect(find.byType(MapaGoogle), findsOneWidget);
   });
+
+  test('las promociones dan lo mismo que el servidor en 300 casos al azar', () {
+    final d = jsonDecode(File('test/datos_promos.json').readAsStringSync()) as Map, prendas = {for (final p in listaDe(d['prendas'])) '${p['id']}': Prenda.de({...p, 'nombre': 'x', 'variantes': []})};
+    for (final (n, c) in listaDe(d['casos']).indexed) {
+      final r = aplicarPromos([for (final k in listaDe(c['promos'])) Promo.de({...k, 'id': k['nombre']})], [for (final x in c['items'] as List) (prendas['${(x as List)[0]}']!, entero(x[1]), prendas['${x[0]}']!.precioFinal)]);
+      expect([for (final x in r) [x.$1, x.$2]], [for (final x in c['espera'] as List) [decimal((x as List)[0]), x[1]]], reason: 'caso $n');
+    }
+  });
+  test('un 2x1 cobra la más cara y ninguna prenda queda en cero', () {
+    Prenda p(String id, double precio) => Prenda.de({'id': id, 'nombre': id, 'precio': precio, 'variantes': []});
+    const k = Promo(id: 'k', nombre: '2x1', tipo: 'nxm', lleva: 2, paga: 1);
+    final r = aplicarPromos(const [k], [(p('a', 100), 1, 100), (p('b', 60), 1, 60), (p('c', 40), 1, 40)]);
+    expect([for (final x in r) x.$1], [37.5, 22.5, 0]);          // paga 100 por las dos más caras; la tercera va sola
+    expect([k.corta, k.larga], ['2x1', 'Lleva 2 y paga 1']);
+  });
 }

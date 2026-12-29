@@ -14,9 +14,9 @@ const _areas = [
   ('/ventas', 'Ventas', Icons.receipt_long_outlined), ('/web', 'Mi web', Icons.storefront_outlined),
 ];
 const _secciones = {
-  '/prendas': [('/prendas', 'Catálogo', false), ('/prendas/ingreso', 'Ingresar mercadería', true), ('/prendas/traslados', 'Traslados', true)],
+  '/prendas': [('/prendas', 'Catálogo', false), ('/prendas/ingreso', 'Ingresar mercadería', true), ('/prendas/traslados', 'Traslados', true), ('/prendas/promociones', 'Promociones', true), ('/prendas/medidas', 'Medidas', true), ('/prendas/avisos', 'Esperan su talla', false)],
   '/ventas': [('/ventas', 'Comprobantes', false), ('/ventas/pedidos', 'Pedidos de la web', false), ('/ventas/separaciones', 'Separaciones', false), ('/ventas/caja', 'Caja', false), ('/ventas/cobrar', 'Por cobrar', false), ('/ventas/gastos', 'Gastos', true), ('/ventas/clientes', 'Clientes', false), ('/ventas/reportes', 'Reportes', true)],
-  '/web': [('/web', 'Publicación', true), ('/web/whatsapp', 'WhatsApp', true), ('/web/entregas', 'Entregas y pagos', true), ('/web/datos', 'Datos y redes', true), ('/web/cupones', 'Cupones', true), ('/web/reclamos', 'Reclamos', true)],
+  '/web': [('/web', 'Publicación', true), ('/web/whatsapp', 'WhatsApp', true), ('/web/entregas', 'Entregas y pagos', true), ('/web/datos', 'Datos y redes', true), ('/web/cupones', 'Cupones', true), ('/web/visitas', 'Visitas', true), ('/web/reclamos', 'Reclamos', true)],
 };
 
 class Marco extends StatelessWidget {
@@ -131,7 +131,7 @@ class _Secciones extends StatelessWidget {
     final s = Alcance.de(context), angosto = MediaQuery.sizeOf(context).width < 920;
     return Container(width: double.infinity, decoration: const BoxDecoration(color: Colors.white, border: Border(bottom: BorderSide(color: Tinte.linea))), child: SingleChildScrollView(scrollDirection: Axis.horizontal, padding: EdgeInsets.symmetric(horizontal: angosto ? 6 : 18), child: Row(children: [
       for (final (r, n, _) in secciones) () {
-        final activa = r == ruta || (r == '/prendas' && ruta.startsWith('/prendas/') && ruta != '/prendas/ingreso' && ruta != '/prendas/traslados');
+        final activa = r == ruta || (r == '/prendas' && ruta.startsWith('/prendas/') && !secciones.any((x) => x.$1 == ruta));
         return Semantics(selected: activa, child: InkWell(onTap: () => context.go(r), child: Container(
           padding: const EdgeInsets.fromLTRB(12, 14, 12, 11), decoration: BoxDecoration(border: Border(bottom: BorderSide(width: 3, color: activa ? Tinte.cochinilla : Colors.transparent))),
           child: Text(r == '/ventas/pedidos' && s.pedidosNuevos > 0 ? '$n (${s.pedidosNuevos})' : n, style: TextStyle(fontWeight: activa ? FontWeight.w700 : FontWeight.w500, color: activa ? Tinte.tinta : Tinte.tenue)))));
