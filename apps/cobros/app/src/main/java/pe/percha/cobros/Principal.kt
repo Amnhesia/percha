@@ -1,0 +1,144 @@
+package pe.percha.cobros
+
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.Intent
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.net.Uri
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.PowerManager
+import android.provider.Settings
+import android.text.InputFilter
+import android.text.InputType
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.view.WindowInsets
+import android.widget.Button
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+private const val TINTA = 0xFF16211E.toInt()
+private const val TENUE = 0xFF5C6B65.toInt()
+private const val CHILCA = 0xFF1F3A34.toInt()
+private const val COCHINILLA = 0xFFA3154C.toInt()
+
+/** Una sola pantalla: vincular, dar el permiso y ver que los pagos van llegando. */
+class Principal : Activity() {
+    private lateinit var cuerpo: LinearLayout
+    private val ui = Handler(Looper.getMainLooper())
+    private val a by lazy { Ajustes(this) }
+    private var escrito = ""
+
+    override fun onCreate(b: Bundle?) {
+        super.onCreate(b)
+        cuerpo = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(18), dp(20), dp(28)) }
+        val cabeza = TextView(this).apply { text = "Percha Cobros"; textSize = 21f; setTextColor(Color.WHITE); typeface = Typeface.create("sans-serif-medium", Typeface.BOLD); setBackgroundColor(CHILCA); setPadding(dp(20), dp(16), dp(20), dp(16)) }
+        val raiz = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(CHILCA); addView(cabeza, MATCH_PARENT, WRAP_CONTENT); addView(ScrollView(context).apply { setBackgroundColor(getColor(R.color.fondo)); isFillViewport = true; addView(cuerpo) }, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f)) }
+        raiz.setOnApplyWindowInsetsListener { v, i ->
+            if (android.os.Build.VERSION.SDK_INT >= 30) { val s = i.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.ime() or WindowInsets.Type.displayCutout()); v.setPadding(s.left, s.top, s.right, s.bottom) }
+            else @Suppress("DEPRECATION") v.setPadding(i.systemWindowInsetLeft, i.systemWindowInsetTop, i.systemWindowInsetRight, i.systemWindowInsetBottom)
+            i
+        }
+        setContentView(raiz)
+    }
+
+    override fun onResume() { super.onResume(); Servidor.alCambiar = { ui.post { if (!isFinishing) pintar() } }; pintar(); if (a.llave != null) Servidor.enviar(this) }
+    override fun onPause() { super.onPause(); Servidor.alCambiar = null }
+
+    private fun pintar() {
+        val foco = (currentFocus as? EditText) != null
+        if (a.llave == null && foco) return          // no borrar lo que se está escribiendo
+        cuerpo.removeAllViews()
+        when { a.llave == null -> vincular(); !EscuchaPagos.conPermiso(this) -> permiso(); else -> escuchando() }
+    }
+
+    // ---------- Vincular ----------
+    private fun vincular() {
+        titulo("Vincula este celular")
+        texto("Debe ser el celular donde te llegan los avisos de Yape o Plin de la tienda.")
+        if (a.error.isNotEmpty()) texto(a.error, COCHINILLA)
+        paso("1", "En Percha, entra a Ventas, Yape y Plin, y toca Vincular celular.")
+        paso("2", "Escribe aquí el código que aparece.")
+        val campo = EditText(this).apply {
+            hint = "Código de 8 letras"; textSize = 24f; letterSpacing = .12f; gravity = Gravity.CENTER; setText(escrito); inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            filters = arrayOf(InputFilter.LengthFilter(9), InputFilter.AllCaps()); contentDescription = "Código para vincular"; background = caja(Color.WHITE, 0xFFB9C4BF.toInt()); setPadding(dp(12), dp(14), dp(12), dp(14)) }
+        poner(campo, arriba = 10)
+        val aviso = texto("", COCHINILLA).apply { visibility = View.GONE }
+        lateinit var b: Button
+        b = boton("Vincular") {
+            escrito = campo.text.toString()
+            if (escrito.count { it.isLetterOrDigit() } != 8) { aviso.text = "El código tiene 8 letras o números."; aviso.visibility = View.VISIBLE; return@boton }
+            b.isEnabled = false; b.text = "Vinculando"
+            Servidor.vincular(this, escrito) { error -> ui.post { if (error == null) { escrito = ""; campo.clearFocus(); currentFocus?.clearFocus(); Cola.de(this).vaciar(); pintar() } else { b.isEnabled = true; b.text = "Vincular"; aviso.text = error; aviso.visibility = View.VISIBLE } } }
+        }
+        texto("Percha Cobros solo mira los avisos de Yape y de los bancos con Plin. De cada pago recibido manda a tu tienda el monto, el nombre y el código de seguridad. No lee tus mensajes ni guarda tus claves.", TENUE, 13.5f)
+    }
+
+    // ---------- Permiso ----------
+    private fun permiso() {
+        titulo("Falta un permiso")
+        texto("Vinculado con ${a.tienda}. Ahora deja que Percha Cobros vea los avisos de pago.")
+        boton("Dar permiso") { abrir(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+        paso("1", "Busca Percha Cobros en la lista y enciéndelo.")
+        paso("2", "Confirma con Permitir y vuelve aquí.")
+        tarjeta("¿Dice «Configuración restringida»?", "Android protege las apps que no vienen de Google Play. Toca el botón, luego los tres puntos de arriba y «Permitir configuración restringida». Después vuelve a dar el permiso.")
+        boton("Abrir los datos de la app", false) { abrir(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }
+        desvincular()
+    }
+
+    // ---------- Escuchando ----------
+    private fun escuchando() {
+        titulo("Escuchando pagos")
+        texto("${a.tienda}. ${if (a.ultimo > 0) "Último contacto con la tienda: ${hora(a.ultimo)}" else ""}")
+        if (a.error.isNotEmpty()) tarjeta("Atención", a.error)
+        if (!getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)) {
+            tarjeta("Para que no se duerma", "Algunos celulares cierran las apps para ahorrar batería. Busca Percha Cobros y elige «Sin restricciones» o «No optimizar».")
+            boton("Abrir ajustes de batería", false) { abrir(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
+        }
+        val l = Cola.de(this).ultimos()
+        subtitulo("Últimos pagos")
+        if (l.isEmpty()) texto("Aquí saldrá cada Yape o Plin que recibas. Pide que te yapeen S/ 1 para probar.")
+        l.forEach { f ->
+            val v = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = caja(Color.WHITE, 0xFFDDE4E0.toInt()); setPadding(dp(14), dp(11), dp(14), dp(11)) }
+            fun linea(t: String, s: Float, c: Int, fuerte: Boolean = false) = v.addView(TextView(this).apply { text = t; textSize = s; setTextColor(c); if (fuerte) typeface = Typeface.DEFAULT_BOLD })
+            linea("S/ ${f.pago.monto}", 18f, TINTA, true)
+            linea("${f.pago.nombre.ifEmpty { "Sin nombre" }}, ${if (f.pago.app == "yape") "Yape" else "Plin"}, ${hora(f.fecha)}", 14.5f, TENUE)
+            linea(when (f.estado) { "asignado" -> f.detalle.ifEmpty { "Confirmado" } + if (f.detalle.startsWith("Pedido")) " confirmado" else ""; "pendiente" -> "Por enviar a la tienda"; else -> f.detalle.ifEmpty { "Recibido" } }, 14.5f, if (f.estado == "asignado") 0xFF1B6B47.toInt() else 0xFF8A5A00.toInt(), true)
+            poner(v, arriba = 8)
+        }
+        desvincular()
+    }
+
+    private fun desvincular() = boton("Desvincular este celular", false) {
+        AlertDialog.Builder(this).setTitle("¿Desvincular?").setMessage("Los pagos dejarán de confirmarse solos. También quítalo en Percha.").setNegativeButton("Cancelar", null)
+            .setPositiveButton("Desvincular") { _, _ -> a.llave = null; a.error = ""; Cola.de(this).vaciar(); Tarea.parar(this); pintar() }.show()
+    }
+
+    // ---------- Piezas ----------
+    private fun dp(n: Int) = (n * resources.displayMetrics.density).toInt()
+    private fun hora(t: Long) = SimpleDateFormat("d MMM, HH:mm", Locale("es", "PE")).format(Date(t))
+    private fun caja(fondo: Int, borde: Int) = GradientDrawable().apply { setColor(fondo); cornerRadius = dp(9).toFloat(); setStroke(dp(1), borde) }
+    private fun poner(v: View, arriba: Int = 0) = cuerpo.addView(v, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(arriba) })
+    private fun titulo(t: String) = poner(TextView(this).apply { text = t; textSize = 26f; setTextColor(TINTA); typeface = Typeface.DEFAULT_BOLD; if (android.os.Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true })
+    private fun subtitulo(t: String) = poner(TextView(this).apply { text = t; textSize = 19f; setTextColor(TINTA); typeface = Typeface.DEFAULT_BOLD }, 24)
+    private fun texto(t: String, c: Int = TENUE, s: Float = 16f) = TextView(this).apply { text = t; textSize = s; setTextColor(c); setLineSpacing(0f, 1.15f) }.also { poner(it, 10) }
+    private fun paso(n: String, t: String) = poner(LinearLayout(this).apply {
+        addView(TextView(context).apply { text = n; textSize = 17f; gravity = Gravity.CENTER; setTextColor(CHILCA); typeface = Typeface.DEFAULT_BOLD; background = caja(0xFFF9E3AE.toInt(), 0xFFF2B632.toInt()) }, LinearLayout.LayoutParams(dp(32), dp(32)).apply { marginEnd = dp(12) })
+        addView(TextView(context).apply { text = t; textSize = 16f; setTextColor(TINTA) }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)) }, 14)
+    private fun tarjeta(t: String, d: String) = poner(LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = caja(0xFFFFF7E2.toInt(), 0xFFF2B632.toInt()); setPadding(dp(14), dp(12), dp(14), dp(12))
+        addView(TextView(context).apply { text = t; textSize = 16f; setTextColor(TINTA); typeface = Typeface.DEFAULT_BOLD }); addView(TextView(context).apply { text = d; textSize = 15f; setTextColor(TINTA) }) }, 16)
+    private fun boton(t: String, lleno: Boolean = true, f: () -> Unit) = Button(this).apply { text = t; isAllCaps = false; textSize = 17f; stateListAnimator = null; minHeight = dp(52)
+        setTextColor(if (lleno) Color.WHITE else COCHINILLA); background = if (lleno) caja(COCHINILLA, COCHINILLA) else caja(Color.TRANSPARENT, 0xFFD9B4C2.toInt()); setOnClickListener { f() } }.also { poner(it, 16) }
+    private fun abrir(i: Intent) = try { startActivity(i) } catch (_: Exception) { startActivity(Intent(Settings.ACTION_SETTINGS)) }
+}

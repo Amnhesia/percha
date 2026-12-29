@@ -1,0 +1,28 @@
+import groovy.json.JsonSlurper
+
+plugins { id("com.android.application"); id("org.jetbrains.kotlin.android") }
+
+// La misma dirección y llave pública que usan las webs. En las pruebas se apunta a un servidor de mentira: -Pservidor=http://10.0.2.2:8099
+val publico = JsonSlurper().parse(rootDir.resolve("../../publico.json")) as Map<*, *>
+val servidor = (findProperty("servidor") ?: publico["SUPABASE_URL"]).toString()
+
+android {
+    namespace = "pe.percha.cobros"
+    compileSdk = 35
+    defaultConfig {
+        applicationId = "pe.percha.cobros"
+        minSdk = 26
+        targetSdk = 35
+        versionCode = 1
+        versionName = "1.0"
+        buildConfigField("String", "SERVIDOR", "\"$servidor\"")
+        buildConfigField("String", "LLAVE_PUBLICA", "\"${publico["SUPABASE_ANON_KEY"]}\"")
+    }
+    buildFeatures { buildConfig = true }
+    buildTypes { release { isMinifyEnabled = true; proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt")) } }
+    compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
+    kotlinOptions { jvmTarget = "17" }
+    lint { warningsAsErrors = false; abortOnError = true }
+}
+
+dependencies { testImplementation("junit:junit:4.13.2") }      // sin librerías: solo Android

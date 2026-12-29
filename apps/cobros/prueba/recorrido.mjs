@@ -1,0 +1,48 @@
+// Recorre la app en un emulador de Android con un "Yape" de mentira y un servidor de mentira.
+// Lo que importa: que mande el pago una sola vez, solo sus datos, y que no salga nada más del celular.
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import http from 'node:http';
+
+const S = process.env.SALIDA ?? 'salida', YAPE = 'com.bcp.innovacxion.yapeapp', APP = 'pe.percha.cobros'; fs.mkdirSync(S, { recursive: true });
+const adb = (...a) => execFileSync('adb', a, { encoding: 'utf8', maxBuffer: 1 << 26 }), sh = (c) => adb('shell', c), espera = (ms) => new Promise((r) => setTimeout(r, ms));
+const mal = []; let bien = 0; const ok = (n, c, x) => { c ? bien++ : mal.push(n); console.log(c ? '  ok ' : 'MAL  ', n, c ? '' : JSON.stringify(x)?.slice(0, 500)); };
+const foto = (n) => fs.writeFileSync(`${S}/${n}.png`, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1 << 26 }));
+const nodos = () => { for (let i = 0; i < 4; i++) { try { sh('uiautomator dump /sdcard/v.xml'); return [...sh('cat /sdcard/v.xml').matchAll(/<node [^>]*>/g)].map(([n]) => { const a = (k) => n.match(new RegExp(` ${k}="([^"]*)"`))?.[1] ?? ''; const [x1, y1, x2, y2] = a('bounds').match(/\d+/g).map(Number); return { texto: a('text'), desc: a('content-desc'), clase: a('class'), x: (x1 + x2) >> 1, y: (y1 + y2) >> 1 }; }); } catch { /* la pantalla se estaba moviendo */ } } return []; };
+const busca = async (re, seg = 12) => { for (let i = 0; i < seg; i++) { const n = nodos().find((n) => re.test(n.texto) || re.test(n.desc)); if (n) return n; await espera(1000); } foto('no-encontrado'); throw new Error(`No aparece ${re}: ${nodos().map((n) => n.texto).filter(Boolean).join(' | ').slice(0, 400)}`); };
+const toca = async (re) => { const n = await busca(re); sh(`input tap ${n.x} ${n.y}`); await espera(700); };
+
+// ---------- Servidor de mentira ----------
+const pedidos = []; let encendido = true;
+const servidor = http.createServer((q, r) => { let c = ''; q.on('data', (d) => (c += d)); q.on('end', () => {
+  if (!encendido) return q.socket.destroy();
+  const d = JSON.parse(c || '{}'), f = q.url.split('/').pop(); pedidos.push({ f, d, perfil: q.headers['content-profile'] }); r.setHeader('Content-Type', 'application/json');
+  if (f === 'telefono_vincular') { if (d.p_codigo.replace(/\W/g, '') !== 'ABCD2345') { r.statusCode = 400; return r.end(JSON.stringify({ message: 'El código no existe o ya venció. Pide otro en Percha' })); } return r.end(JSON.stringify({ llave: 'llave-de-prueba', tienda: 'Retama', nombre: 'Caja' })); }
+  r.end(JSON.stringify(d.p_pagos.map((p, i) => ({ clave: p.clave, estado: p.monto === '45.00' ? 'por_asignar' : 'asignado', detalle: p.monto === '45.00' ? 'Nadie tiene pendiente ese monto' : `Pedido ${20 + i}` })))); }); });
+await new Promise((r) => servidor.listen(8099, '0.0.0.0', r));
+const pagos = () => pedidos.filter((p) => p.f === 'telefono_pagos').flatMap((p) => p.d.p_pagos);
+const aviso = (id, texto, paquete = YAPE) => sh(`am broadcast -f 0x20 -n ${paquete}/pe.percha.falsa.Aviso --ei id ${id} --es texto '${texto}'`);
+const llega = async (n, seg = 25) => { for (let i = 0; i < seg && pagos().length < n; i++) await espera(1000); return pagos(); };
+
+try {
+  sh(`am start -W -n ${APP}/.Principal`); await busca(/Vincula este celular/); foto('1-vincular');
+  await toca(/Código para vincular|Código de 8/); sh('input text ZZZZ9999'); await toca(/^Vincular$/); await busca(/no existe o ya venció/); ok('un código malo se explica', true);
+  await toca(/Código para vincular|ZZZZ9999/); sh('input keyevent KEYCODE_MOVE_END'); for (let i = 0; i < 9; i++) sh('input keyevent KEYCODE_DEL'); sh('input text abcd2345'); await toca(/^Vincular$/); await busca(/Falta un permiso/); foto('2-permiso'); ok('se vincula y pide el permiso', pedidos.some((p) => p.perfil === 'percha'));
+  sh(`cmd notification allow_listener ${APP}/${APP}.EscuchaPagos`); await espera(2500); sh(`am start -W -n ${APP}/.Principal`); await busca(/Escuchando pagos/); ok('con el permiso, escucha', true);
+
+  aviso(1, 'Lidia Cas* te envió un pago por S/ 1. El cód. de seguridad es: 296'); let p = await llega(1);
+  ok('un Yape llega a la tienda con monto, nombre y código', p.length === 1 && p[0].monto === '1.00' && p[0].nombre === 'Lidia Cas*' && p[0].codigo === '296' && p[0].app === 'yape', p);
+  ok('y no manda nada más', Object.keys(p[0]).sort().join() === 'app,clave,codigo,fecha,monto,nombre', p[0]);
+  aviso(2, 'Lidia Cas* te envió un pago por S/ 1. El cód. de seguridad es: 296'); aviso(3, 'Yapeaste S/ 20 a Maria'); aviso(4, 'Tu clave dinámica es 123456 para pagar S/ 50'); aviso(5, 'Gana un premio de S/ 500'); aviso(6, 'Rosa Quispe te envió un pago por S/ 60. El cód. de seguridad es: 777', 'com.otra.app'); await espera(6000);
+  ok('el repetido, lo enviado, las claves, las promociones y otras apps no salen del celular', pagos().length === 1 && !JSON.stringify(pedidos).match(/123456|premio|Maria|777/), pagos());
+  aviso(7, 'Yape! ANA MAMANI te envió un pago por S/ 1,250.50. El cód. de seguridad es: 105'); p = await llega(2); ok('montos con miles', p[1]?.monto === '1250.50', p);
+
+  encendido = false; aviso(8, 'JUAN PEREZ te envió un pago por S/ 45. El cód. de seguridad es: 331'); await espera(5000); await busca(/Por enviar a la tienda/); ok('sin conexión, el pago queda guardado', pagos().length === 2); foto('3-sin-conexion');
+  encendido = true; for (let i = 0; i < 6 && pagos().length < 3; i++) { try { sh(`cmd jobscheduler run -f ${APP} 2`); } catch { /* todavía no está programado */ } await espera(4000); } p = pagos(); ok('y se envía solo al volver', p.length === 3 && p[2].codigo === '331', p);
+  await espera(1500); await busca(/Nadie tiene pendiente/); foto('4-escuchando'); ok('la pantalla dice qué pasó con cada pago', nodos().some((n) => /Pedido 20 confirmado/.test(n.texto)), nodos().map((n) => n.texto));
+
+  sh(`am kill ${APP}`); sh('input keyevent KEYCODE_HOME'); await espera(1500); sh(`am kill ${APP}`); await espera(2000); aviso(9, 'MARTA RIOS te envió un pago por S/ 9.70. El cód. de seguridad es: 918'); p = await llega(4); ok('sigue escuchando con la app cerrada', p.length === 4 && p[3].monto === '9.70', p);
+} catch (e) { mal.push(`se detuvo: ${e.message}`); console.log(e.stack); try { foto('se-detuvo'); fs.writeFileSync(`${S}/registro.txt`, adb('logcat', '-d', '-t', '400')); } catch { /* sin emulador */ } }
+console.log(`\n${bien} correctas, ${mal.length} con problemas`); mal.forEach((m) => console.log(' -', m));
+fs.writeFileSync(`${S}/resultado.txt`, `${bien} correctas, ${mal.length} con problemas\n${mal.join('\n')}`);
+servidor.close(); servidor.closeAllConnections?.(); process.exit(mal.length ? 1 : 0);
