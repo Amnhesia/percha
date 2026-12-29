@@ -1,5 +1,5 @@
 // Accesos (correo y contraseña). Nadie se registra solo.
-//   crear_tienda  { nombre, slug, ruc?, razon_social?, nombre_dueno, correo, clave, contacto?, contrato_hasta?, ejemplo? }   solo la plataforma
+//   crear_tienda  { nombre, slug, ruc? | dni? (personal, sin RUC), razon_social?, nombre_dueno, correo, clave, contacto?, contrato_hasta?, ejemplo? }   solo la plataforma
 //   crear_miembro { tienda_id, nombre, correo, clave, rol }                                                                 dueño o administrador
 //   cambiar_clave { tienda_id, user_id, clave }                                                                             dueño/administrador, o la plataforma
 import type { Base } from "../_shared/base.ts";

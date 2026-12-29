@@ -168,16 +168,16 @@ class _CuentaState extends State<_Cuenta> {
   }
 
   Future<void> _cobrar() async {
-    final s = Alcance.leer(context), v = s.venta;
+    final s = Alcance.leer(context), v = s.venta, tipo = s.personal ? 'NV' : v.tipo;
     final total = v.total(decimal(s.tienda!['precio_bolsa']));
     final c = v.cliente;
     if ('${c['tipo_doc']}' != '0') {
       if (!documentoValido('${c['tipo_doc']}', '${c['num_doc']}')) return avisar(context, 'Revisa el número de documento del cliente.', mal: true);
       if ('${c['nombre'] ?? ''}'.trim().length < 2) return avisar(context, 'Escribe el nombre del cliente.', mal: true);
     }
-    if (v.tipo == '01' && '${c['tipo_doc']}' != '6') return avisar(context, 'La factura necesita el RUC del cliente.', mal: true);
-    if (v.tipo == '03' && total > 700 && '${c['tipo_doc']}' == '0') return avisar(context, 'Una boleta de más de S/ 700 necesita el DNI del cliente.', mal: true);
-    final r = await cobrar(context, total: total, si: 'Cobrar y emitir', alCobrar: (pagos) async => Mapa.from(await s.s.rpc('vender', {'p_tienda': s.id, 'p_datos': {'tipo': v.tipo, 'clave': v.clave, 'cliente': c}, 'p_items': v.items, 'p_pagos': pagos}) as Map));
+    if (tipo == '01' && '${c['tipo_doc']}' != '6') return avisar(context, 'La factura necesita el RUC del cliente.', mal: true);
+    if (tipo == '03' && total > 700 && '${c['tipo_doc']}' == '0') return avisar(context, 'Una boleta de más de S/ 700 necesita el DNI del cliente.', mal: true);
+    final r = await cobrar(context, total: total, si: 'Cobrar y emitir', alCobrar: (pagos) async => Mapa.from(await s.s.rpc('vender', {'p_tienda': s.id, 'p_datos': {'tipo': tipo, 'clave': v.clave, 'cliente': c}, 'p_items': v.items, 'p_pagos': pagos}) as Map));
     if (r == null || !mounted) return;
     s.venta = Venta();
     final donde = widget.alTerminar == null ? context : Navigator.of(context, rootNavigator: true).context;
@@ -190,7 +190,7 @@ class _CuentaState extends State<_Cuenta> {
 
   @override
   Widget build(BuildContext context) {
-    final s = Alcance.de(context), v = s.venta, bolsa = decimal(s.tienda!['precio_bolsa']), total = v.total(bolsa), desc = v.lineas.fold(0.0, (a, l) => a + l.descuento);
+    final s = Alcance.de(context), v = s.venta, tipo = s.personal ? 'NV' : v.tipo, bolsa = decimal(s.tienda!['precio_bolsa']), total = v.total(bolsa), desc = v.lineas.fold(0.0, (a, l) => a + l.descuento);
     return Container(decoration: const BoxDecoration(color: Colors.white, border: Border(left: BorderSide(color: Tinte.linea))), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (widget.alTerminar == null) Padding(padding: const EdgeInsets.fromLTRB(20, 14, 8, 2), child: Row(children: [Expanded(child: Text('Cuenta', style: titular(21))), if (!v.vacia) TextButton(onPressed: () => _cambio(() => s.venta = Venta()), child: const Text('Vaciar'))])),
       Expanded(child: v.vacia ? const Center(child: SingleChildScrollView(child: Vacio(texto: 'Escoge una prenda o pasa el lector de código de barras.', silueta: 'polo'))) : ListView(padding: const EdgeInsets.fromLTRB(20, 4, 12, 18), children: [
@@ -208,12 +208,12 @@ class _CuentaState extends State<_Cuenta> {
           ]),
         ])),
         const Divider(height: 22),
-        Row(children: [Expanded(child: Dos('Bolsa plástica', '${soles(bolsa + .5)} con el impuesto (ICBPER)')), _Pasos(v.bolsas, menos: v.bolsas == 0 ? null : () => _cambio(() => v.bolsas--), mas: () => _cambio(() => v.bolsas++))]),
+        if (!s.personal) Row(children: [Expanded(child: Dos('Bolsa plástica', '${soles(bolsa + .5)} con el impuesto (ICBPER)')), _Pasos(v.bolsas, menos: v.bolsas == 0 ? null : () => _cambio(() => v.bolsas--), mas: () => _cambio(() => v.bolsas++))]),
         if (v.lineas.isNotEmpty) Align(alignment: Alignment.centerLeft, child: PopupMenuButton<int>(tooltip: 'Descuento a toda la cuenta', itemBuilder: (_) => [for (final x in const [0, 5, 10, 15, 20, 30, 50]) PopupMenuItem(value: x, child: Text(x == 0 ? 'Sin descuento' : '$x % a todo'))], onSelected: (x) => _cambio(() => v.descontar(x.toDouble())),
           child: const Padding(padding: EdgeInsets.symmetric(vertical: 11), child: Text('Descuento a toda la cuenta', style: TextStyle(fontWeight: FontWeight.w600, color: Tinte.cochinilla))))),
         const Divider(height: 22),
-        Opciones(v.tipo, const {'03': 'Boleta', '01': 'Factura', 'NV': 'Nota de venta'}, (t) => _cambio(() => v.tipo = t)), const SizedBox(height: 14),
-        CamposCliente(key: ObjectKey(v), inicial: v.cliente, soloRuc: v.tipo == '01', alCambiar: (c) => v.cliente = c),
+        if (s.personal) const Text('Nota de venta', style: TextStyle(fontWeight: FontWeight.w600)) else Opciones(v.tipo, const {'03': 'Boleta', '01': 'Factura', 'NV': 'Nota de venta'}, (t) => _cambio(() => v.tipo = t)), const SizedBox(height: 14),
+        CamposCliente(key: ObjectKey(v), inicial: v.cliente, soloRuc: tipo == '01', alCambiar: (c) => v.cliente = c),
       ])),
       if (!v.vacia) Container(padding: const EdgeInsets.fromLTRB(20, 14, 20, 18), decoration: const BoxDecoration(border: Border(top: BorderSide(color: Tinte.linea))), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (desc > 0) Renglon('Descuento', '−${soles(desc)}'),

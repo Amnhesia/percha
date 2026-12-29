@@ -89,6 +89,7 @@ try {
   d = await doc(vecina, 'ruc', '20131312955'); ok('una tienda no consulta por otra', /No tienes acceso/.test(d.error ?? ''), d);
   d = await doc(plat, 'ruc', '20131312955', null); ok('la plataforma consulta al crear una tienda', caido(d) || d.fuente === 'sunat', d);
   d = await doc(dueno, 'ruc', '20131312955', null); ok('sin tienda, nadie más', /Indica la tienda/.test(d.error ?? ''), d);
+  d = await doc(dueno, 'dni', '00000001', null); ok('ni por DNI', /Indica la tienda/.test(d.error ?? ''), d);
   await falla('el turno del DNI no se toca desde fuera', dueno.rpc('consulta_dni_turno'), /permission/);
   if (process.env.DNI_SIMULADO !== 'si') {        // solo el turno, sin consultar a nadie
     const turno = async () => debe(await srv.rpc('consulta_dni_turno')), t = [await turno(), await turno(), await turno()];
@@ -98,8 +99,31 @@ try {
     d = await doc(vend, 'dni', '00000001'); ok('DNI: apellidos y nombres', d.fuente === 'dni' && d.nombre === 'PRUEBA ÑAHUI UNO' && !('direccion' in d), d);
     debe(await vend.from('clientes').insert({ tienda_id: T, tipo_doc: '1', num_doc: '00000001', nombre: 'Uno Prueba', telefono: '987000111' }).select());
     d = await doc(vend, 'dni', '00000001'); ok('la segunda vez sale de tus clientes', d.fuente === 'clientes' && d.telefono === '987000111', d);
-    d = await doc(vend, 'dni', '00000002'); ok('segundo turno', d.fuente === 'dni', d);
+    d = await doc(plat, 'dni', '00000002', null); ok('la plataforma busca al dueño por su DNI', d.fuente === 'dni' && d.nombre === 'PRUEBA ÑAHUI DOS', d);
     d = await doc(vend, 'dni', '00000003'); ok('sin turno sigue con el padrón y deja escribir a mano', d.fuente !== 'dni' && (d.fuente === 'sunat' || d.reintentar === true), d);
+  }
+
+  console.log('\n3c. Tienda personal, con DNI y sin RUC');
+  {
+  const cPer = correo('personal'), sPer = `personal-${uid}`;
+  r = await fn(plat, 'equipo', { accion: 'crear_tienda', nombre: 'Ropa Personal', slug: `mal-${uid}`, dni: '123', nombre_dueno: 'X', correo: correo('mal'), clave: 'clave-larga-7' }); ok('el DNI debe tener 8 dígitos', /8 dígitos/.test(r.error ?? ''), r);
+  r = await fn(plat, 'equipo', { accion: 'crear_tienda', nombre: 'Ropa Personal', slug: sPer, dni: '00000001', razon_social: 'Prueba Ñahui Uno', nombre_dueno: 'Prueba Uno', correo: cPer, clave: 'clave-larga-7', ejemplo: true });
+  ok('se crea con DNI', !!r.tienda_id, r); const P = r.tienda_id; tiendas.push(P); const per = await entrar(cPer, 'clave-larga-7'); usuarios.push((await per.auth.getUser()).data.user.id);
+  const tp = debe(await per.from('tiendas').select('dni, ruc, sunat_entorno, afectacion_igv').eq('id', P).single()); ok('queda sin RUC y sin IGV', tp.dni === '00000001' && tp.ruc === null && tp.sunat_entorno === 'produccion' && tp.afectacion_igv === '20', tp);
+  await falla('la tienda no cambia su DNI', per.from('tiendas').update({ dni: '00000002' }).eq('id', P), /permission/);
+  const vPer = debe(await per.from('variantes').select('id, prenda_id').eq('tienda_id', P).gt('stock', 3).limit(1))[0], precioPer = Number(debe(await per.from('prendas').select('precio, precio_oferta').eq('id', vPer.prenda_id).single()).precio_oferta ?? debe(await per.from('prendas').select('precio').eq('id', vPer.prenda_id).single()).precio);
+  const vendePer = (tipo, cliente) => per.rpc('vender', { p_tienda: P, p_datos: { tipo, clave: crypto.randomUUID(), cliente }, p_items: [{ variante_id: vPer.id, cantidad: 1 }], p_pagos: [{ medio: 'yape', monto: precioPer }] });
+  await falla('no da boletas', vendePer('03'), /Sin RUC solo se dan notas de venta/); await falla('ni facturas', vendePer('01', { tipo_doc: '6', num_doc: '20131312955', nombre: 'SUNAT' }), /Sin RUC solo se dan notas de venta/);
+  const nPer = debe(await vendePer('NV')); ok('da notas de venta sin IGV', nPer.tipo === 'NV' && nPer.estado === 'registrado' && Number(nPer.total) === precioPer && Number(nPer.total_igv) === 0, nPer);
+  ok('la venta cuenta en su resumen', debe(await per.rpc('resumen_hoy', { p_tienda: P })).ventas_hoy === 1);
+  await falla('no pasa a pruebas sin RUC', per.rpc('fijar_entorno', { p_tienda: P, p_entorno: 'beta' }), /registra el RUC/);
+  ok('la plataforma la distingue', debe(await plat.rpc('plataforma_tiendas')).find((x) => x.id === P)?.dni === '00000001');
+  debe(await per.from('tiendas').update({ direccion: 'Jr. Gamarra 1', ubigeo: '150115', telefono: '987654321' }).eq('id', P).select()); debe(await per.from('tienda_web').update({ whatsapp: '987654321', yape: '987654321', titular_pago: 'P', recojo: true, borrador: { v: 1, plantilla: 'x', paginas: [] } }).eq('tienda_id', P).select());
+  await per.from('prendas').update({ web_estado: 'publicada' }).eq('id', vPer.prenda_id); const pub = await per.rpc('publicar_web', { p_tienda: P });
+  const wPer = pub.error ? null : debe(await anon.rpc('tienda_publica', { p_clave: sPer })); ok('su web avisa que es personal y no muestra el DNI', wPer?.tienda.personal === true && !JSON.stringify(wPer).includes('00000001'), pub.error ?? wPer?.tienda);
+  debe(await per.from('tiendas').update({ ruc: '20100070970', razon_social: 'PRUEBA S.A.C.' }).eq('id', P).select()); const conRuc = debe(await per.from('tiendas').select('sunat_entorno, afectacion_igv').eq('id', P).single());
+  ok('al registrar su RUC empieza en pruebas', conRuc.sunat_entorno === 'beta' && conRuc.afectacion_igv === '10', conRuc); const bPer = debe(await vendePer('03')); ok('y ya da boletas', bPer.tipo === '03' && bPer.entorno === 'beta' && Number(bPer.total_igv) > 0, bPer);
+  debe(await per.from('tiendas').update({ ruc: null }).eq('id', P).select()); ok('si lo quita, vuelve a ser personal con su venta anterior', debe(await per.from('tiendas').select('sunat_entorno').eq('id', P).single()).sunat_entorno === 'produccion' && debe(await per.rpc('resumen_hoy', { p_tienda: P })).ventas_hoy === 1);
   }
 
   console.log('\n4. Caja y venta');

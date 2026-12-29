@@ -46,6 +46,9 @@ class Sesion extends ChangeNotifier {
   bool get esDueno => rol == 'dueno' || plataforma;
   bool get activa => tienda?['activa'] != false;
   bool get beta => tienda?['sunat_entorno'] != 'produccion';
+
+  /// Tienda de una persona sin RUC: solo da notas de venta.
+  bool get personal => tienda?['ruc'] == null && tienda?['dni'] != null;
   bool get gestionLista => marcha['gestion_lista'] == true;
   bool get webLista => marcha['web_lista'] == true;
   bool get enLinea => marcha['en_linea'] == true;

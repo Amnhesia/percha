@@ -71,6 +71,20 @@ const nombresMedio = {
 const nombresPublico = {'mujer': 'Mujer', 'hombre': 'Hombre', 'ninos': 'Niños', 'bebe': 'Bebé', 'unisex': 'Unisex'};
 const nombresDocumento = {'1': 'DNI', '6': 'RUC', '4': 'Carné de extranjería', '7': 'Pasaporte', '0': 'Sin documento'};
 
+/// El dígito que cierra un RUC del que ya se escribieron los otros diez.
+String ultimoDigitoRuc(String diez) {
+  const pesos = [5, 4, 3, 2, 7, 6, 5, 4, 3, 2];
+  var suma = 0;
+  for (var i = 0; i < 10; i++) { suma += (diez.codeUnitAt(i) - 48) * pesos[i]; }
+  return '${(11 - suma % 11) % 10}';
+}
+
+/// El RUC completo, si solo falta el último dígito y lo escrito puede ser un RUC.
+String? rucPorCompletar(String v) => RegExp(r'^(10|15|16|17|20)\d{8}$').hasMatch(v) ? v + ultimoDigitoRuc(v) : null;
+
+/// Qué falta para que un documento esté completo (vacío si no hay nada que decir).
+String faltanDigitos(String v, int largo) => v.isEmpty || v.length >= largo ? '' : v.length == largo - 1 ? 'Falta 1 dígito' : 'Faltan ${largo - v.length} dígitos';
+
 /// Dígito verificador del RUC (módulo 11), igual que en la base de datos.
 bool rucValido(String r) {
   if (!RegExp(r'^(10|15|16|17|20)\d{9}$').hasMatch(r)) return false;

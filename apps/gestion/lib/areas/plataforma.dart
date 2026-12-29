@@ -62,7 +62,7 @@ class _PantallaPlataformaState extends State<PantallaPlataforma> {
       ], hijos: [
         Leer<List<Mapa>>(vuelta: vuelta, que: (s) async => listaDe(await s.s.rpc('plataforma_tiendas')), ver: (_, l, _) {
           if (l.isEmpty) return const Hoja(hijo: Vacio(silueta: 'casaca', texto: 'Aún no hay tiendas. Crea la primera y entrega su acceso.'));
-          final v = [for (final t in l) if (coincide('${t['nombre']} ${t['ruc']} ${t['contacto']} ${t['slug']}', busca)) t];
+          final v = [for (final t in l) if (coincide('${t['nombre']} ${t['ruc'] ?? t['dni']} ${t['contacto']} ${t['slug']}', busca)) t];
           final hoy = hoyLima(), limite = fechaIso(hoy.add(const Duration(days: 15)));
           final vencen = [for (final t in l) if (t['activa'] == true && t['contrato_hasta'] != null && '${t['contrato_hasta']}'.compareTo(limite) <= 0) t];
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -87,9 +87,9 @@ class _FilaTienda extends StatelessWidget {
     final etapa = t['activa'] != true ? ('Suspendida', 'mal') : t['en_linea'] == true ? ('Web en línea', 'bien') : m['gestion_lista'] == true ? ('Armando la web', 'info') : ('Armando la gestión', 'alerta');
     final equipo = listaDe(t['equipo']), dueno = equipo.where((x) => x['rol'] == 'dueno').firstOrNull;
     return Fila(celdas: [
-      Dos('${t['nombre']}', [if (t['ruc'] != null) 'RUC ${t['ruc']}', '${dueno?['correo'] ?? ''}'].join('\n')),
+      Dos('${t['nombre']}', [if (t['ruc'] != null) 'RUC ${t['ruc']}' else if (t['dni'] != null) 'Personal, DNI ${t['dni']}', '${dueno?['correo'] ?? ''}'].join('\n')),
       Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [Estado(etapa.$1, etapa.$2), if (t['en_linea'] != true && t['activa'] == true) Text('$hechos de ${pasos.length} pasos', style: const TextStyle(fontSize: 14, color: Tinte.tenue))]),
-      Dos('${t['ventas_30d']} ${entero(t['ventas_30d']) == 1 ? 'venta' : 'ventas'} en 30 días', '${t['prendas']} prendas, SUNAT ${t['entorno'] == 'produccion' ? 'en producción' : 'en pruebas'}'),
+      Dos('${t['ventas_30d']} ${entero(t['ventas_30d']) == 1 ? 'venta' : 'ventas'} en 30 días', '${t['prendas']} prendas, ${t['ruc'] == null && t['dni'] != null ? 'notas de venta' : 'SUNAT ${t['entorno'] == 'produccion' ? 'en producción' : 'en pruebas'}'}'),
       Dos(t['contrato_hasta'] == null ? 'Sin fecha de contrato' : 'Contrato hasta el ${fecha(DateTime.parse('${t['contrato_hasta']}'))}', t['contacto'] as String?),
     ], despues: PopupMenuButton<String>(tooltip: 'Acciones para ${t['nombre']}', itemBuilder: (_) => [
       const PopupMenuItem(value: 'entrar', child: Text('Entrar a ayudar')),
@@ -135,43 +135,86 @@ class _FilaTienda extends StatelessWidget {
 
 Future<bool> crearTienda(BuildContext c) async {
   final nombre = TextEditingController(), slug = TextEditingController(), ruc = TextEditingController(), razon = TextEditingController(), dueno = TextEditingController(), correo = TextEditingController(), clave = TextEditingController(text: claveSugerida()), contacto = TextEditingController();
-  var ejemplo = false, slugPropio = false, notaRuc = 'Se puede poner después', razonPuesta = '';
-  /// Con el RUC completo trae la razón social del padrón de SUNAT.
+  final dni = TextEditingController();
+  var personal = false, ejemplo = false, slugPropio = false, buscandoRuc = false, buscandoDni = false;
+  const sinRuc = 'Se puede poner después', sinDni = 'Trae su nombre. No se guarda.';
+  var notaRuc = sinRuc, notaDni = sinDni, razonPuesta = '', duenoPuesto = '';
+  Future<Mapa> consultar(BuildContext c, String tipo, String numero) async {
+    try { return await Alcance.leer(c).s.funcion('consulta-documento', {'tipo': tipo, 'numero': numero}); } on ErrorServidor catch (e) { return {'mensaje': e.mensaje}; }
+  }
+  // Lo que se llenó solo se retira si cambia el documento; lo escrito a mano se respeta.
+  void ponerDueno(String n) { if (dueno.text.isEmpty) dueno.text = duenoPuesto = enTitulo(n); }
+  void quitarDueno() { if (dueno.text == duenoPuesto) dueno.clear(); duenoPuesto = ''; }
+
+  /// Con el RUC completo trae la razón social del padrón de SUNAT. Si es de una persona, también es el nombre del dueño.
   Future<void> porRuc(BuildContext c, StateSetter pintar, String v) async {
     if (razon.text == razonPuesta) razon.clear();
     razonPuesta = '';
+    if (dni.text.length != 8) quitarDueno();
     final completo = v.length == 11 && rucValido(v);
-    pintar(() => notaRuc = completo ? 'Buscando en SUNAT' : 'Se puede poner después');
+    pintar(() { buscandoRuc = completo; notaRuc = completo ? 'Buscando en SUNAT' : v.isEmpty ? sinRuc : rucPorCompletar(v) != null ? 'Falta el último dígito' : faltanDigitos(v, 11); });
     if (!completo) return;
-    Mapa r;
-    try { r = await Alcance.leer(c).s.funcion('consulta-documento', {'tipo': 'ruc', 'numero': v}); } on ErrorServidor catch (e) { r = {'mensaje': e.mensaje}; }
+    final r = await consultar(c, 'ruc', v);
     if (!c.mounted || ruc.text != v) return;
     pintar(() {
+      buscandoRuc = false;
       if (r['nombre'] == null) { notaRuc = '${r['mensaje'] ?? 'Escribe la razón social a mano'}'; return; }
       if (razon.text.isEmpty) razon.text = razonPuesta = '${r['nombre']}';
+      if (v.startsWith('10')) ponerDueno('${r['nombre']}');
       notaRuc = r['estado'] == 'ACTIVO' && r['condicion'] == 'HABIDO' ? 'Encontrado en SUNAT' : 'En SUNAT figura ${r['estado']} y ${r['condicion']}';
     });
   }
+  /// Con el DNI completo trae el nombre del dueño, que en una tienda personal es también el de quien vende.
+  Future<void> porDni(BuildContext c, StateSetter pintar, String v) async {
+    quitarDueno();
+    if (personal) { if (razon.text == razonPuesta) razon.clear(); razonPuesta = ''; }
+    pintar(() { buscandoDni = v.length == 8; notaDni = v.length == 8 ? 'Buscando' : v.isEmpty ? sinDni : faltanDigitos(v, 8); });
+    if (v.length != 8) return;
+    final r = await consultar(c, 'dni', v);
+    if (!c.mounted || dni.text != v) return;
+    pintar(() {
+      buscandoDni = false;
+      if (r['nombre'] == null) { notaDni = '${r['mensaje'] ?? 'Escribe el nombre a mano'}'; return; }
+      ponerDueno('${r['nombre']}');
+      if (personal && razon.text.isEmpty) razon.text = razonPuesta = enTitulo('${r['nombre']}');
+      notaDni = r['fuente'] == 'sunat' ? 'Encontrado en SUNAT' : 'Encontrado. Confírmalo con tu cliente.';
+    });
+  }
+  CampoTexto campoDni(String etiqueta, BuildContext c, StateSetter pintar) => CampoTexto(etiqueta, dni, key: ValueKey(etiqueta), teclado: TextInputType.number, max: 8, formatos: soloDigitos, ayuda: notaDni, alCambiar: (v) => porDni(c, pintar, v), sufijo: buscandoDni ? const Esperando() : null);
+  final campoCorreo = CampoTexto('Correo', correo, teclado: TextInputType.emailAddress, max: 120);
   DateTime? hasta;
   final creada = await abrirPanel<bool>(c, titulo: 'Crear tienda', ancho: 640, cuerpo: (_) => StatefulBuilder(builder: (c, pintar) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    Opciones(personal, const {false: 'Con RUC', true: 'Personal, con DNI'}, (v) {
+      if (v == personal) return;
+      if (razon.text == razonPuesta) razon.clear();
+      razonPuesta = '';
+      quitarDueno();
+      ruc.clear(); dni.clear();
+      pintar(() { personal = v; buscandoRuc = buscandoDni = false; notaRuc = sinRuc; notaDni = v ? 'Trae su nombre' : sinDni; });
+    }), const SizedBox(height: 10),
+    Text(personal ? 'Para quien vende sin RUC. Solo dará notas de venta, sin boletas ni facturas. Podrá registrar su RUC después.' : 'Para negocios que darán boletas y facturas electrónicas.', style: const TextStyle(color: Tinte.tenue)), const SizedBox(height: 16),
     Campos([
       CampoTexto('Nombre de la tienda', nombre, foco: true, max: 80, alCambiar: (v) { if (!slugPropio) slug.text = direccionWeb(v); }),
       CampoTexto('Dirección web', slug, max: 40, ayuda: 'Letras, números y guiones', alCambiar: (_) => slugPropio = true),
-      CampoTexto('RUC (opcional por ahora)', ruc, teclado: TextInputType.number, max: 11, formatos: soloDigitos, error: ruc.text.length == 11 && !rucValido(ruc.text) ? 'Ese RUC no existe' : null, ayuda: notaRuc, alCambiar: (v) => porRuc(c, pintar, v)),
-      CampoTexto('Razón social', razon, max: 200),
+      if (personal) campoDni('DNI del dueño', c, pintar) else
+      CampoTexto('RUC (opcional por ahora)', ruc, teclado: TextInputType.number, max: 11, formatos: soloDigitos, error: ruc.text.length == 11 && !rucValido(ruc.text) ? 'Ese RUC no existe' : null, ayuda: notaRuc, alCambiar: (v) => porRuc(c, pintar, v), sufijo: buscandoRuc ? const Esperando() : completarRuc(ruc, (v) => porRuc(c, pintar, v))),
+      CampoTexto(personal ? 'Nombre completo' : 'Razón social', razon, max: 200),
       CampoFecha('Contrato hasta', hasta, (d) => pintar(() => hasta = d), quitar: true),
       CampoTexto('Contacto', contacto, max: 200, ayuda: 'Celular del cliente, para enviarle el acceso'),
     ]),
     const SizedBox(height: 22), Text('Su acceso', style: titular(18)), const SizedBox(height: 12),
     Campos([
-      CampoTexto('Nombre del dueño', dueno, max: 80), CampoTexto('Correo', correo, teclado: TextInputType.emailAddress, max: 120),
+      if (!personal) campoDni('DNI del dueño (opcional)', c, pintar),
+      CampoTexto('Nombre del dueño', dueno, max: 80), personal ? campoCorreo : Ancho(campoCorreo),
       Ancho(CampoTexto('Contraseña', clave, ayuda: 'Al menos 8 caracteres. Se la entregas y luego puede cambiarla.', sufijo: IconButton(tooltip: 'Sugerir otra', onPressed: () => clave.text = claveSugerida(), icon: const Icon(Icons.refresh)))),
     ]),
     const SizedBox(height: 10),
     Interruptor('Cargar 12 prendas de ejemplo', ejemplo, (v) => pintar(() => ejemplo = v), nota: 'Para que vea cómo queda. Se borran con un botón.'), const SizedBox(height: 14),
     BotonEspera('Crear tienda y acceso', grande: true, alTocar: () async {
       if (nombre.text.trim().length < 2 || !correo.text.contains('@') || clave.text.length < 8) return avisar(c, 'Completa el nombre, el correo y una contraseña de al menos 8 caracteres.', mal: true);
-      await Alcance.leer(c).s.funcion('equipo', {'accion': 'crear_tienda', 'nombre': nombre.text.trim(), 'slug': slug.text.trim(), 'ruc': ruc.text, 'razon_social': razon.text, 'nombre_dueno': dueno.text.trim(), 'correo': correo.text.trim(), 'clave': clave.text,
+      if (personal && dni.text.length != 8) return avisar(c, 'Escribe los 8 dígitos del DNI del dueño.', mal: true);
+      if (!personal && ruc.text.isNotEmpty && !rucValido(ruc.text)) return avisar(c, 'Revisa el RUC: tiene 11 dígitos. También puedes dejarlo vacío.', mal: true);
+      await Alcance.leer(c).s.funcion('equipo', {'accion': 'crear_tienda', 'nombre': nombre.text.trim(), 'slug': slug.text.trim(), 'ruc': personal ? '' : ruc.text, 'dni': personal ? dni.text : '', 'razon_social': razon.text, 'nombre_dueno': dueno.text.trim(), 'correo': correo.text.trim(), 'clave': clave.text,
         'contacto': contacto.text.trim(), 'contrato_hasta': hasta == null ? '' : fechaIso(hasta!), 'ejemplo': ejemplo});
       if (c.mounted) Navigator.pop(c, true);
     }),

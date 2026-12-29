@@ -21,7 +21,7 @@ class LetrasPdf {
 Future<Uint8List> comprobantePdf(Mapa datos, {required bool ticket, required LetrasPdf letras, Uint8List? logo}) async {
   final c = Mapa.from(datos['comprobante'] as Map), e = Mapa.from(datos['emisor'] as Map), items = listaDe(datos['items']), pagos = listaDe(datos['pagos']);
   final doc = pw.Document(title: numeroComprobante(c['serie'], c['numero']), theme: pw.ThemeData.withFont(base: pw.Font.ttf(letras.normal), bold: pw.Font.ttf(letras.negrita)));
-  final tipo = '${c['tipo']}', nv = tipo == 'NV', beta = c['entorno'] == 'beta';
+  final tipo = '${c['tipo']}', nv = tipo == 'NV', beta = c['entorno'] == 'beta', sinRuc = nv && e['ruc'] == null;       // una persona sin RUC no cobra IGV
   final nombre = switch (tipo) { '01' => 'FACTURA ELECTRÓNICA', '03' => 'BOLETA DE VENTA ELECTRÓNICA', '07' => 'NOTA DE CRÉDITO ELECTRÓNICA', _ => 'NOTA DE VENTA' };
   final numero = numeroComprobante(c['serie'], c['numero']);
   final f = DateTime.parse('${c['fecha_emision']}T00:00:00Z');
@@ -37,16 +37,16 @@ Future<Uint8List> comprobantePdf(Mapa datos, {required bool ticket, required Let
 
   final totales = <(String, double)>[
     if (decimal(c['total_descuentos']) > 0) ('Descuento incluido', decimal(c['total_descuentos'])),
-    if (decimal(c['total_gravado']) > 0) ('Op. gravada', decimal(c['total_gravado'])),
-    if (decimal(c['total_exonerado']) > 0) ('Op. exonerada', decimal(c['total_exonerado'])),
-    ('IGV 18 %', decimal(c['total_igv'])),
+    if (!sinRuc && decimal(c['total_gravado']) > 0) ('Op. gravada', decimal(c['total_gravado'])),
+    if (!sinRuc && decimal(c['total_exonerado']) > 0) ('Op. exonerada', decimal(c['total_exonerado'])),
+    if (!sinRuc) ('IGV 18 %', decimal(c['total_igv'])),
     if (decimal(c['total_icbper']) > 0) ('ICBPER', decimal(c['total_icbper'])),
   ];
   final notas = <String>[
     if (tipo == '07') 'Modifica: ${nombresTipo['${c['ref_tipo']}']} ${numeroComprobante(c['ref_serie'], c['ref_numero'])}. Motivo: ${c['motivo']}',
     if ('${c['nota'] ?? ''}'.isNotEmpty) '${c['nota']}',
   ];
-  final leyenda = nv ? 'Documento interno. No es comprobante de pago: pide tu boleta o factura.' : 'Representación impresa de la ${nombre.toLowerCase()}. Consúltala en la web de la tienda.';
+  final leyenda = sinRuc ? 'Documento interno. No es comprobante de pago.' : nv ? 'Documento interno. No es comprobante de pago: pide tu boleta o factura.' : 'Representación impresa de la ${nombre.toLowerCase()}. Consúltala en la web de la tienda.';
   final aviso = anulado ? 'ANULADO' : (beta && !nv ? 'PRUEBA SIN VALOR TRIBUTARIO' : null);
   final cobro = pagos.map((p) => '${nombresMedio['${p['medio']}']} ${soles(decimal(p['monto']))}').join(', ');
 

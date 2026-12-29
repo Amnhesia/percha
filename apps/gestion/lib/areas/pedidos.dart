@@ -59,11 +59,11 @@ class _Pedido extends StatelessWidget {
   /// Confirma el pago: emite boleta o factura con lo que se pidió.
   Future<void> _cobrar(BuildContext c) async {
     final s = Alcance.leer(c);
-    var tipo = '${p['tipo_doc']}' == '6' ? '01' : '03';
+    var tipo = s.personal ? 'NV' : '${p['tipo_doc']}' == '6' ? '01' : '03';
     var cliente = <String, dynamic>{'tipo_doc': '${p['tipo_doc']}', 'num_doc': p['num_doc'] == '-' ? '' : p['num_doc'], 'nombre': p['nombre'], 'telefono': p['telefono'], 'correo': p['correo']};
     final sigue = await abrirPanel<bool>(c, titulo: 'Comprobante del pedido ${p['numero']}', ancho: 480, cuerpo: (_) => StatefulBuilder(builder: (c, pintar) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if ('${p['operacion'] ?? ''}'.isNotEmpty) Aviso('El cliente informó la operación ${p['operacion']} por ${nombresMedio[p['metodo_pago']]}. Revisa que el dinero haya llegado.', clase: 'info') else if (p['metodo_pago'] != 'contraentrega') Aviso('El cliente eligió ${nombresMedio[p['metodo_pago']]} y todavía no informa su operación.'), const SizedBox(height: 14),
-      Opciones(tipo, const {'03': 'Boleta', '01': 'Factura', 'NV': 'Nota de venta'}, (t) => pintar(() => tipo = t)), const SizedBox(height: 14),
+      if (s.personal) const Text('Nota de venta', style: TextStyle(fontWeight: FontWeight.w600)) else Opciones(tipo, const {'03': 'Boleta', '01': 'Factura', 'NV': 'Nota de venta'}, (t) => pintar(() => tipo = t)), const SizedBox(height: 14),
       CamposCliente(inicial: cliente, buscarAlAbrir: true, soloRuc: tipo == '01', alCambiar: (x) => cliente = {...x, 'telefono': p['telefono'], 'correo': '${x['correo'] ?? ''}'.isEmpty ? p['correo'] : x['correo'], if ('${x['tipo_doc']}' == '0') 'nombre': p['nombre']}), const SizedBox(height: 18),
       FilledButton(onPressed: () => Navigator.pop(c, true), child: Text('Continuar, ${soles(decimal(p['total']))}')),
     ])));

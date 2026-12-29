@@ -10,6 +10,7 @@ Gestión, facturación electrónica SUNAT y página web para tiendas de ropa. So
 ## Cómo se usa
 
 1. **Entregas el acceso.** Cuando un cliente acepta el contrato, entras con tu cuenta de plataforma, tocas *Crear tienda*, escribes su correo y contraseña y se los envías por WhatsApp desde la misma pantalla. Nadie puede registrarse por su cuenta.
+   Hay dos clases de tienda: **con RUC**, que da boletas y facturas, y **personal, con DNI**, para quien todavía no tiene RUC. La personal solo da notas de venta (control interno, no van a SUNAT) y su dueño puede registrar el RUC después, en *Ajustes*.
 2. **La tienda completa su gestión.** Al entrar ve la guía *Deja tu tienda lista*: datos, prendas y stock. Mientras no termine, la parte de la web está cerrada.
 3. **Arma su web.** Elige una de seis plantillas y la cambia a su gusto: arrastra cuadros (un cuadro de venta de un jean, títulos, imágenes, ofertas…), jala sus bordes para poner dos, tres o cuatro por fila, sube su logo y sus fotos, y cambia colores y letras. Todo se guarda solo y se puede deshacer.
 4. **Autoriza qué se ve.** Cada prenda nueva queda *Por autorizar*. Con un check aparece en la web al instante; sin el check, solo existe en la gestión.
@@ -99,7 +100,7 @@ Cada venta se envía al momento. Si SUNAT o internet fallan, el servidor lo rein
 
 ## Completar datos por RUC y DNI
 
-Al escribir el documento, el resto se llena solo: en la venta, en los pedidos de la web, en Clientes, en Ajustes y al crear una tienda.
+Al escribir el documento, el resto se llena solo: en la venta, en los pedidos de la web, en Clientes, en Ajustes y al crear una tienda (RUC del negocio o DNI del dueño). Si faltan dígitos lo avisa, y al RUC le completa el último.
 
 | | De dónde sale | Qué trae |
 |---|---|---|

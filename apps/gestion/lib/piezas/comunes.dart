@@ -276,6 +276,18 @@ class Ancho extends StatelessWidget {
   Widget build(BuildContext context) => hijo;
 }
 
+/// Botón dentro del campo: pone el último dígito del RUC cuando solo falta ese.
+Widget? completarRuc(TextEditingController c, ValueChanged<String> alCompletar) {
+  final v = rucPorCompletar(c.text);
+  return v == null ? null : Padding(padding: const EdgeInsets.only(right: 6), child: TextButton(onPressed: () { c.text = v; alCompletar(v); }, child: Text('Completar con ${v[10]}')));
+}
+
+class Esperando extends StatelessWidget {
+  const Esperando({super.key});
+  @override
+  Widget build(BuildContext context) => const Padding(padding: EdgeInsets.all(14), child: SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2.4)));
+}
+
 class CampoTexto extends StatelessWidget {
   const CampoTexto(this.etiqueta, this.control, {super.key, this.ayuda, this.error, this.teclado, this.lineas = 1, this.max, this.alCambiar, this.alEnviar, this.prefijo, this.sufijo, this.foco = false, this.activo = true, this.formatos, this.pista});
   final String etiqueta;

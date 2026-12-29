@@ -86,7 +86,7 @@ class _Menu extends StatelessWidget {
       for (final c in d.categorias) op(c.nombre, 'categoria:${c.id}', chico: true),
       const Divider(height: 24),
       for (final p in e.diseno.paginas) if (!p.esInicio) op(p.titulo, 'pagina:${p.id}', chico: true),
-      op('Cambios y devoluciones', 'cambios', chico: true), op('Busca tu comprobante', 'comprobante', chico: true), op('Libro de reclamaciones', 'reclamos', chico: true),
+      op('Cambios y devoluciones', 'cambios', chico: true), if (!d.personal) op('Busca tu comprobante', 'comprobante', chico: true), op('Libro de reclamaciones', 'reclamos', chico: true),
     ])));
   }
 }

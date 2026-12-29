@@ -103,6 +103,9 @@ class DatosTienda {
   String? get logo => web['logo_path'] as String?;
   String? get whatsapp => web['whatsapp'] as String?;
   bool get conPrecios => web['mostrar_precios'] as bool? ?? true;
+
+  /// Vende una persona sin RUC: no hay boletas ni facturas que ofrecer.
+  bool get personal => tienda['personal'] == true;
   Map<String, String> get mensajes => {for (final e in (web['mensajes'] as Map? ?? {}).entries) '${e.key}': '${e.value}'};
   List<ZonaEnvio> get zonas => [for (final z in listaDe(web['zonas_envio'])) ZonaEnvio.de(z)];
   String get direccionCompleta =>

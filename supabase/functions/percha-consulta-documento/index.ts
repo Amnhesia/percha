@@ -1,7 +1,7 @@
 // Completa los datos de un cliente: POST { tienda_id, tipo: "dni" | "ruc", numero }
 //   RUC: clientes de la tienda → padrón de SUNAT.
 //   DNI: clientes de la tienda → datos.org.pe → padrón de SUNAT (si la persona tiene RUC 10).
-// Si nada responde, la aplicación deja escribir a mano. Sin tienda_id solo consulta la plataforma, al crear una tienda.
+// Si nada responde, la aplicación deja escribir a mano. Sin tienda_id solo consulta la plataforma, al crear una tienda (RUC del negocio y DNI del dueño).
 import { clienteServicio, clienteUsuario, ErrorApi, json, servir, uuid } from "../_shared/base.ts";
 import { buscarDni } from "../_shared/documentos/dni.ts";
 import { buscarRuc, rucDeDni, rucValido } from "../_shared/documentos/padron.ts";
@@ -21,7 +21,7 @@ servir(async (req, c) => {
     if (propio) return json({ fuente: "clientes", ...propio });
   } else {
     const { data: p } = await db.from("plataforma_admins").select("user_id").eq("user_id", quien).maybeSingle();
-    if (!p || dni) throw new ErrorApi(403, "Indica la tienda");
+    if (!p) throw new ErrorApi(403, "Indica la tienda");
   }
 
   // El padrón se pide a la vez: si datos.org.pe no contesta, la respuesta de respaldo ya está lista.

@@ -46,6 +46,7 @@ class _DatosState extends State<_Datos> {
   late String? ubigeo = t['ubigeo'] as String?;
   late String distrito = () { final u = t['ubigeos'] as Map?; return u == null ? '' : enTitulo('${u['distrito']}, ${u['provincia']}, ${u['departamento']}'); }();
   String nota = '';
+  bool get _editable => s.beta || s.personal;
 
   Future<void> _buscar() async {
     if (!rucValido(ruc.text)) throw ErrorServidor('Ese RUC no existe: revisa los números.');
@@ -62,14 +63,16 @@ class _DatosState extends State<_Datos> {
   Widget build(BuildContext context) => Hoja(titulo: 'Datos de la tienda', nota: 'Salen en tus comprobantes y en tu web.', hijo: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
     Campos([
       CampoTexto('Nombre comercial', nombre, max: 80), CampoTexto('Dirección web', slug, max: 40, ayuda: 'Si la cambias, el enlace anterior deja de funcionar'),
-      CampoTexto('RUC', ruc, teclado: TextInputType.number, max: 11, formatos: soloDigitos, activo: s.beta, ayuda: s.beta ? null : 'Ya emites con este RUC', error: ruc.text.length == 11 && !rucValido(ruc.text) ? 'Ese RUC no existe' : null, alCambiar: (v) { setState(() => nota = ''); if (v.length == 11 && rucValido(v)) intentar(context, _buscar); }), Align(alignment: Alignment.centerLeft, child: BotonEspera('Traer datos de SUNAT', tenue: true, icono: Icons.manage_search, alTocar: ruc.text.length == 11 && s.beta ? _buscar : null)),
-      if (nota.isNotEmpty) Ancho(Aviso(nota, clase: 'info')), Ancho(CampoTexto('Razón social', razon, max: 200)), Ancho(CampoTexto('Dirección', direccion, max: 200, pista: 'Jr. Gamarra 740, interior 12')),
+      CampoTexto(s.personal ? 'RUC (cuando lo tengas)' : 'RUC', ruc, teclado: TextInputType.number, max: 11, formatos: soloDigitos, activo: _editable, ayuda: !_editable ? 'Ya emites con este RUC' : s.personal && ruc.text.isEmpty ? 'Vendes con tu DNI ${s.tienda!['dni']}. Con RUC podrás dar boletas y facturas.' : rucPorCompletar(ruc.text) != null ? 'Falta el último dígito' : faltanDigitos(ruc.text, 11).isEmpty ? null : faltanDigitos(ruc.text, 11), sufijo: _editable ? completarRuc(ruc, (_) { setState(() => nota = ''); intentar(context, _buscar); }) : null, error: ruc.text.length == 11 && !rucValido(ruc.text) ? 'Ese RUC no existe' : null, alCambiar: (v) { setState(() => nota = ''); if (v.length == 11 && rucValido(v)) intentar(context, _buscar); }), Align(alignment: Alignment.centerLeft, child: BotonEspera('Traer datos de SUNAT', tenue: true, icono: Icons.manage_search, alTocar: ruc.text.length == 11 && _editable ? _buscar : null)),
+      if (nota.isNotEmpty) Ancho(Aviso(nota, clase: 'info')), Ancho(CampoTexto(s.personal && ruc.text.isEmpty ? 'Nombre completo' : 'Razón social', razon, max: 200)), Ancho(CampoTexto('Dirección', direccion, max: 200, pista: 'Jr. Gamarra 740, interior 12')),
       Ancho(CampoDistrito(distrito, (c, d) => setState(() { ubigeo = c; distrito = d; }))), CampoTexto('Teléfono', telefono, teclado: TextInputType.phone, max: 30), CampoTexto('Correo', correo, teclado: TextInputType.emailAddress, max: 120),
     ], minimo: 300), const SizedBox(height: 20),
     Align(alignment: Alignment.centerLeft, child: BotonEspera('Guardar datos', alTocar: () async {
       if (nombre.text.trim().length < 2) throw ErrorServidor('Escribe el nombre de la tienda.');
       if (ruc.text.isNotEmpty && !rucValido(ruc.text)) throw ErrorServidor('Ese RUC no existe: revisa los números.');
       if (!RegExp(r'^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$').hasMatch(slug.text.trim())) throw ErrorServidor('La dirección web usa minúsculas, números y guiones, de 3 a 40.');
+      if (s.personal && ruc.text.isNotEmpty && !await confirmar(context, titulo: '¿Registrar el RUC?', si: 'Registrar RUC',
+        texto: 'Empezarás en el entorno de pruebas de SUNAT, para practicar con boletas y facturas. Las ventas que ya hiciste vuelven a verse cuando pases a producción.')) { return; }
       try { await s.guardarTienda({'nombre': nombre.text.trim(), 'slug': slug.text.trim(), 'ruc': _n(ruc), 'razon_social': _n(razon), 'direccion': _n(direccion), 'ubigeo': ubigeo, 'telefono': _n(telefono), 'correo': _n(correo)}); }
       on ErrorServidor catch (e) { throw e.mensaje.startsWith('Ya existe') ? ErrorServidor('Esa dirección web ya la usa otra tienda.') : e; }
       if (context.mounted) avisar(context, 'Datos guardados');
@@ -144,6 +147,10 @@ class _SunatState extends State<_Sunat> {
     if (await intentar(context, () => s.s.rpc('fijar_entorno', {'p_tienda': s.id, 'p_entorno': real ? 'produccion' : 'beta'}), listo: real ? 'Ya emites comprobantes con valor tributario' : 'Estás en el entorno de pruebas')) { await s.refrescarTienda(); if (mounted) setState(() => vuelta++); }
   }
 
+  Widget _series(List<Mapa> l, Sesion s) => Hoja(titulo: 'Series y numeración', relleno: 0, hijo: Padding(padding: const EdgeInsets.only(top: 10), child: Column(children: [
+          for (final x in l) Fila(celdas: [Dos(x['tipo'] == '07' ? 'Nota de crédito de ${nombresTipo['${x['afecta']}']!.toLowerCase()}s' : nombresTipo['${x['tipo']}']!, null), Text('${x['serie']}', style: const TextStyle(fontWeight: FontWeight.w600)), Text(entero(x['correlativo']) == 0 ? 'Empieza en 1' : 'Último: ${x['correlativo']}', style: const TextStyle(color: Tinte.tenue))], despues: s.activa ? TextButton(onPressed: () => _serie(x), child: const Text('Cambiar')) : null),
+        ])));
+
   Future<void> _serie(Mapa x) async {
     final s = Alcance.leer(context), serie = TextEditingController(text: '${x['serie']}'), n = TextEditingController(text: '${x['correlativo']}');
     final ok = await abrirPanel<bool>(context, titulo: 'Numeración', ancho: 420, cuerpo: (_) => Builder(builder: (c) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -161,6 +168,14 @@ class _SunatState extends State<_Sunat> {
       final r = await Future.wait([s.s.leer('sunat_credenciales', iguales: {'tienda_id': s.id}), s.s.leer('series', iguales: {'tienda_id': s.id, 'entorno': s.tienda!['sunat_entorno']}, orden: 'tipo')]);
       return (r[0].firstOrNull, r[1]);
     }, ver: (_, d, _) {
+      if (s.personal) {
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 18, children: [
+          Hoja(titulo: 'Tienda personal, sin RUC', hijo: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('Vendes con notas de venta. Son un control interno: no van a SUNAT ni reemplazan a una boleta. Cuando tengas tu RUC, regístralo en Datos de la tienda para dar boletas y facturas.', style: TextStyle(color: Tinte.tenue)), const SizedBox(height: 14),
+          ])),
+          _series([for (final x in d.$2) if (x['tipo'] == 'NV') x], s),
+        ]);
+      }
       final c = d.$1, vence = c?['cert_vence'] == null ? null : DateTime.parse('${c!['cert_vence']}T00:00:00Z'), dias = vence?.difference(hoyLima()).inDays;
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 18, children: [
         Hoja(titulo: s.beta ? 'Entorno de pruebas' : 'Emites comprobantes reales', accion: Estado(s.beta ? 'Pruebas' : 'Producción', s.beta ? 'alerta' : 'bien'), hijo: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -172,9 +187,7 @@ class _SunatState extends State<_Sunat> {
           else ...[Renglon('Titular', '${c['cert_titular'] ?? ''}'), Renglon('RUC del certificado', '${c['cert_ruc'] ?? 'No lo indica'}'), Renglon('Vence', vence == null ? '' : fecha(vence)), Renglon('Usuario SOL', '${c['sol_usuario']}'), if (dias != null && dias < 45) Padding(padding: const EdgeInsets.only(top: 8), child: Aviso(dias < 0 ? 'El certificado ya venció: SUNAT rechazará tus comprobantes.' : 'El certificado vence en $dias días. Renuévalo con tiempo.', clase: dias < 0 ? 'mal' : 'alerta'))],
           const SizedBox(height: 14), Align(alignment: Alignment.centerLeft, child: OutlinedButton(onPressed: !s.activa ? null : (t['ruc'] == null ? () => avisar(context, 'Primero registra el RUC en Datos de la tienda.', mal: true) : () => _certificado(c != null)), child: Text(c == null ? 'Cargar certificado' : 'Cambiar'))),
         ])),
-        Hoja(titulo: 'Series y numeración', relleno: 0, hijo: Padding(padding: const EdgeInsets.only(top: 10), child: Column(children: [
-          for (final x in d.$2) Fila(celdas: [Dos(x['tipo'] == '07' ? 'Nota de crédito de ${nombresTipo['${x['afecta']}']!.toLowerCase()}s' : nombresTipo['${x['tipo']}']!, null), Text('${x['serie']}', style: const TextStyle(fontWeight: FontWeight.w600)), Text(entero(x['correlativo']) == 0 ? 'Empieza en 1' : 'Último: ${x['correlativo']}', style: const TextStyle(color: Tinte.tenue))], despues: s.activa ? TextButton(onPressed: () => _serie(x), child: const Text('Cambiar')) : null),
-        ]))),
+        _series(d.$2, s),
         Hoja(titulo: 'Envío e impuestos', hijo: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Interruptor('Enviar a SUNAT apenas vendo', t['sunat_envio_automatico'] != false, (v) => intentar(context, () => s.guardarTienda({'sunat_envio_automatico': v})), nota: 'Si algo falla, se vuelve a intentar solo'), const SizedBox(height: 10),
           Elegir('Impuesto de tus prendas', '${t['afectacion_igv']}', const {'10': 'Gravadas con IGV de 18 %', '20': 'Exoneradas (zona de Amazonía)'}, (v) => intentar(context, () => s.guardarTienda({'afectacion_igv': v}), listo: 'Impuesto guardado'), ayuda: 'Consulta a tu contador antes de cambiarlo'),

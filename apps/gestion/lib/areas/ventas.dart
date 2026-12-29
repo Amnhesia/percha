@@ -50,7 +50,7 @@ class _PantallaVentasState extends State<PantallaVentas> {
         SizedBox(width: 178, child: CampoFecha('Hasta', hasta, (d) => setState(() { hasta = d; vuelta++; }), quitar: true, vacio: 'Hoy')),
       ]),
       const SizedBox(height: 12),
-      Opciones(ver, const {'todos': 'Todos', '03': 'Boletas', '01': 'Facturas', '07': 'Notas de crédito', 'NV': 'Notas de venta', 'emitido': 'Por enviar', 'rechazado': 'Rechazados', 'anulado': 'Anulados'}, (v) => setState(() { ver = v; vuelta++; })),
+      Opciones(ver, s.personal ? const {'todos': 'Todos', 'anulado': 'Anulados'} : const {'todos': 'Todos', '03': 'Boletas', '01': 'Facturas', '07': 'Notas de crédito', 'NV': 'Notas de venta', 'emitido': 'Por enviar', 'rechazado': 'Rechazados', 'anulado': 'Anulados'}, (v) => setState(() { ver = v; vuelta++; })),
       const SizedBox(height: 14),
       Leer<List<Mapa>>(vuelta: vuelta, que: _leer, ver: (_, todos, otra) {
         final l = [for (final c in todos.take(cuantas)) if (coincide('${numeroComprobante(c['serie'], c['numero'])} ${c['serie']}-${c['numero']} ${c['cliente_nombre']} ${c['cliente_num_doc']}', busca)) c];

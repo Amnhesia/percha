@@ -77,6 +77,15 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
+  testWidgets('una tienda personal no ofrece boleta, factura ni buscar comprobantes', (t) async {
+    final x = Tienda(), d = Mapa.from(dato('tienda'));
+    x.respuestas['tienda_publica'] = {...d, 'tienda': {...Mapa.from(d['tienda'] as Map), 'ruc': null, 'personal': true}};
+    await abrir(t, '/retama/bolsa', tienda: x, bolsa: {varianteConStock['id'] as String: 2});
+    for (final n in ['Boleta', 'Factura', 'Busca tu comprobante', 'Obligatorio si tu compra pasa de S/ 700']) { expect(find.text(n, skipOffstage: false), findsNothing, reason: n); }
+    expect(find.text('DNI (opcional)', skipOffstage: false), findsWidgets);
+    expect(t.takeException(), isNull);
+  });
+
   testWidgets('hacer un pedido manda solo lo necesario y vacía la bolsa', (t) async {
     final (c, x) = await abrir(t, '/retama/bolsa', bolsa: {varianteConStock['id'] as String: 2});
     await tocar(t, find.text('Hacer pedido'));

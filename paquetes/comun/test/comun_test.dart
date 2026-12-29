@@ -91,21 +91,27 @@ void main() {
   test('PDF de cada tipo en A4 y ticket', () async {
     ByteData f(String n) => ByteData.sublistView(File('lib/letras/$n').readAsBytesSync());
     final l = LetrasPdf(f('Archivo-Regular.ttf'), f('Archivo-Bold.ttf'));
-    for (final tipo in ['01', '03', '07', 'NV']) {
+    for (final (tipo, ruc) in [('01', true), ('03', true), ('07', true), ('NV', true), ('NV', false)]) {
       for (final n in [1, 60]) {
         final d = {
           'comprobante': {'tipo': tipo, 'serie': 'B001', 'numero': 12, 'entorno': 'beta', 'estado': 'aceptado', 'fecha_emision': '2026-12-28', 'hora_emision': '14:05:00', 'total': 298.3, 'total_igv': 45.43, 'total_gravado': 252.37, 'total_icbper': .5,
             'cliente_tipo_doc': '1', 'cliente_num_doc': '45678912', 'cliente_nombre': 'Rosa Ñahui', 'hash': 'abc=', 'ref_tipo': '03', 'ref_serie': 'B001', 'ref_numero': 3, 'motivo': 'Cambio de talla'},
           'items': [for (var i = 0; i < n; i++) {'cantidad': 2, 'descripcion': 'Jean recto índigo talla 30', 'codigo': 'P1-IND-30', 'precio': 129.9, 'descuento': i.isEven ? 5 : 0, 'total': 259.8, 'icbper': 0}],
-          'pagos': [{'medio': 'yape', 'monto': 298.3}], 'emisor': {'nombre': 'Retama', 'razon_social': 'RETAMA S.A.C.', 'ruc': '20000000001', 'direccion': 'Jr. Gamarra 123', 'pie': 'Gracias por tu compra'},
+          'pagos': [{'medio': 'yape', 'monto': 298.3}], 'emisor': {'nombre': 'Retama', 'razon_social': 'RETAMA S.A.C.', 'ruc': ruc ? '20000000001' : null, 'direccion': 'Jr. Gamarra 123', 'pie': 'Gracias por tu compra'},
         };
         for (final tk in [true, false]) {
           final b = await comprobantePdf(d, ticket: tk, letras: l);
           expect(b.length, greaterThan(5000));
           final dir = Platform.environment['GUARDAR_PDF'];
-          if (dir != null && n == 1) File('$dir/$tipo-${tk ? 'ticket' : 'a4'}.pdf').writeAsBytesSync(b);
+          if (dir != null && n == 1) File('$dir/$tipo${ruc ? '' : '-personal'}-${tk ? 'ticket' : 'a4'}.pdf').writeAsBytesSync(b);
         }
       }
     }
+  });
+
+  test('último dígito del RUC y dígitos que faltan', () {
+    for (final r in ['20131312955', '20100047218', '20100070970', '20000000001']) { expect(rucPorCompletar(r.substring(0, 10)), r); expect(rucValido(r), isTrue); }
+    for (final v in ['', '2013131295512', '3013131295', '201313129']) { expect(rucPorCompletar(v), isNull); }
+    expect([faltanDigitos('', 8), faltanDigitos('1', 8), faltanDigitos('1234567', 8), faltanDigitos('12345678', 8)], ['', 'Faltan 7 dígitos', 'Falta 1 dígito', '']);
   });
 }
