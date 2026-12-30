@@ -80,11 +80,13 @@ Lo primero que ves al entrar: cuánto se vendió, qué falta atender (pedidos, e
 Los pedidos nuevos aparecen solos y suenan. Las prendas quedan guardadas para ese cliente; si no paga a tiempo, vuelven solas a la venta.
 
 1. **Pago.** Con Percha Cobros se confirma solo. Sin la app, toca **Confirmar pago** cuando veas el dinero. Si pagó una parte, toca **Anotar una parte**.
-2. **Comprobante.** Sale solo cuando el pago está completo. Antes no se emite nada.
+2. **Ticket y comprobante.** Cuando se completa el pago, el cliente puede descargar el **Ticket de pago** desde el enlace del pedido. En **Mi web → Entregas y pagos**, la casilla **Emitir la boleta o factura al completar el pago** viene marcada. Si la desmarcas y guardas, el cliente verá **Comprobante pendiente de emisión**. Revisa los datos y toca **Emitir comprobante** en el pedido. El pago ya está registrado.
 3. **Preparar y entregar.** Avanza el pedido con sus botones. Cada paso abre un mensaje de WhatsApp ya escrito para avisar al cliente.
 4. **Envío por Shalom.** Sigue la guía de [envíos por Shalom](envios-shalom.md).
 
-El cliente tiene un enlace propio, sin crear cuenta, donde ve lo pagado, lo que falta, su comprobante y cada paso con su hora.
+El cliente tiene un enlace propio, sin crear cuenta, donde ve lo pagado, lo que falta y cada paso del envío. En ambos modos, **Ver comprobante** aparece en ese enlace en cuanto se emite. El ticket de pago no sustituye la boleta o factura.
+
+Para compartir el documento, toca **Comprobante por WhatsApp** en el pedido. Revisa el número del comprador y el mensaje con el enlace. Toca **Abrir WhatsApp** y confirma el envío en el chat. El cliente puede ver el comprobante aunque no envíes el mensaje.
 
 <img src="imagenes/tienda-pedido.webp" width="300" alt="El pedido como lo ve el cliente en su celular">
 

@@ -94,6 +94,7 @@ class _WebEntregasState extends State<WebEntregas> {
   late final yape = _c(s, 'yape'), plin = _c(s, 'plin'), titular_ = _c(s, 'titular_pago'), cuenta = _c(s, 'cuenta_bancaria');
   late final gratis = TextEditingController(text: s.web['envio_gratis_desde'] == null ? '' : numero2(decimal(s.web['envio_gratis_desde'])));
   late int horas = entero(s.web['horas_reserva'] ?? 24);
+  late bool emitir = s.web['emision_automatica'] != false;
   late String? localWeb = s.web['local_id'] as String? ?? s.locales.where((l) => l['principal'] == true).firstOrNull?['id'] as String?;
   late bool recojo = s.web['recojo'] != false, contraentrega = s.web['contraentrega'] == true, shalom = s.web['shalom'] == true, shalomCobra = s.web['shalom_costo'] != null;
   late final shalomCosto = TextEditingController(text: s.web['shalom_costo'] == null ? '' : numero2(decimal(s.web['shalom_costo']))), shalomPlazo = _c(s, 'shalom_plazo');
@@ -105,7 +106,8 @@ class _WebEntregasState extends State<WebEntregas> {
     if (z.map((x) => '${x['nombre']}'.toLowerCase()).toSet().length != z.length) return avisar(context, 'Hay dos zonas con el mismo nombre.', mal: true);
     if (!recojo && z.isEmpty && !shalom) return avisar(context, 'Deja al menos una forma de entrega: recojo, una zona de envío o Shalom.', mal: true);
     if (shalom && shalomCobra && leerMonto(shalomCosto.text) == null) return avisar(context, 'Escribe cuánto cobras por el envío de Shalom. Si es gratis, pon 0.', mal: true);
-    await s.guardarWeb({'yape': _n(yape), 'plin': _n(plin), 'titular_pago': _n(titular_), 'cuenta_bancaria': _n(cuenta), 'recojo': recojo, 'contraentrega': contraentrega, 'horas_reserva': horas, 'local_id': localWeb, 'zonas_envio': z, 'shalom': shalom, 'shalom_costo': shalom && shalomCobra ? leerMonto(shalomCosto.text) : null, 'shalom_plazo': _n(shalomPlazo), 'envio_gratis_desde': (leerMonto(gratis.text) ?? 0) > 0 ? leerMonto(gratis.text) : null});
+    await s.guardarWeb({if (s.web.containsKey('emision_automatica')) 'emision_automatica': emitir,
+      'yape': _n(yape), 'plin': _n(plin), 'titular_pago': _n(titular_), 'cuenta_bancaria': _n(cuenta), 'recojo': recojo, 'contraentrega': contraentrega, 'horas_reserva': horas, 'local_id': localWeb, 'zonas_envio': z, 'shalom': shalom, 'shalom_costo': shalom && shalomCobra ? leerMonto(shalomCosto.text) : null, 'shalom_plazo': _n(shalomPlazo), 'envio_gratis_desde': (leerMonto(gratis.text) ?? 0) > 0 ? leerMonto(gratis.text) : null});
     if (shalom) s.s.funcion('agencias', const {}).ignore();          // trae la lista de agencias si todavía no está
     if (mounted) avisar(context, 'Entregas y pagos guardados');
   }
@@ -147,6 +149,15 @@ class _WebEntregasState extends State<WebEntregas> {
         Wrap(spacing: 18, runSpacing: 14, children: [for (final m in const ['yape', 'plin']) _Qr(m)]), const SizedBox(height: 12),
         if (s.web['yape_qr'] != null || s.web['plin_qr'] != null || s.web['yape'] != null) Align(alignment: Alignment.centerLeft, child: TextButton.icon(onPressed: () => context.go('/ventas/pagos'), icon: const Icon(Icons.phonelink_ring_outlined, size: 20), label: const Text('Hacer que los pagos se confirmen solos'))),
         Interruptor('Pago al recibir', contraentrega, (v) => setState(() => contraentrega = v), nota: 'El cliente paga cuando recibe o recoge'),
+        const Divider(height: 24),
+        CheckboxListTile(
+          contentPadding: EdgeInsets.zero, controlAffinity: ListTileControlAffinity.leading, value: emitir,
+          onChanged: s.esAdmin && s.activa && s.web.containsKey('emision_automatica') ? (v) => setState(() => emitir = v!) : null,
+          title: Text(s.personal ? 'Emitir la nota de venta al completar el pago' : 'Emitir la boleta o factura al completar el pago'),
+          subtitle: Text(!s.web.containsKey('emision_automatica') ? 'La emisión automática está activa. Actualiza el servidor para poder desmarcarla.'
+            : emitir ? 'El comprobante aparece en el pedido al completar el pago. Tú decides cuándo enviarlo por WhatsApp.'
+            : 'El pago queda registrado. En Pedidos, toca Emitir comprobante cuando hayas revisado los datos.'),
+        ),
       ])),
       const SizedBox(height: 18), const _Culqi(),
     ]);

@@ -107,6 +107,21 @@ void main() {
     expect(SeguimientoShalom({'estado': 'enviado', 'rastreo': 'problema'}).aviso, contains('revisando'));
   });
 
+  test('ticket de pago antes y después de emitir el comprobante', () async {
+    ByteData f(String n) => ByteData.sublistView(File('lib/letras/$n').readAsBytesSync());
+    final l = LetrasPdf(f('Archivo-Regular.ttf'), f('Archivo-Bold.ttf'));
+    final p = <String, dynamic>{'numero': 73, 'pagado': true, 'total': 80, 'pago_at': '2026-12-30T14:00:00Z', 'courier': 'shalom', 'estado': 'enviado',
+      'items': [{'cantidad': 2, 'descripcion': 'Polo pima', 'talla': 'M', 'color': 'Azul', 'total': 80}],
+      'abonos': [{'medio': 'yape', 'monto': 30}, {'medio': 'plin', 'monto': 50}], 'pasos': {'enviado': '2026-12-30T17:00:00Z'}};
+    final b = await ticketPagoPdf(p, 'Retama', letras: l);
+    expect(b.length, greaterThan(5000));
+    final dir = Platform.environment['GUARDAR_PDF'];
+    if (dir != null) File('$dir/ticket-pago.pdf').writeAsBytesSync(b);
+    p['comprobante'] = {'tipo': '03', 'serie': 'B001', 'numero': 12};
+    expect((await ticketPagoPdf(p, 'Retama', letras: l)).length, greaterThan(5000));
+    await expectLater(ticketPagoPdf({...p, 'pagado': false}, 'Retama', letras: l), throwsStateError);
+  });
+
   test('PDF de cada tipo en A4 y ticket', () async {
     ByteData f(String n) => ByteData.sublistView(File('lib/letras/$n').readAsBytesSync());
     final l = LetrasPdf(f('Archivo-Regular.ttf'), f('Archivo-Bold.ttf'));

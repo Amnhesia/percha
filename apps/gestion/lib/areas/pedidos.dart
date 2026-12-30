@@ -225,13 +225,14 @@ class _Pedido extends StatelessWidget {
   }
 
   /// Una parte que llegó por otro lado: efectivo, transferencia, o un Yape que el celular no avisó.
-  Future<void> _parte(BuildContext c) async {
+  Future<void> _parte(BuildContext c, {bool completo = false}) async {
     final s = Alcance.leer(c), monto = TextEditingController(), ref = TextEditingController(text: '${p['operacion'] ?? ''}');
     var medio = const {'contraentrega': 'efectivo', 'en_linea': 'tarjeta'}[p['metodo_pago']] ?? '${p['metodo_pago']}';
     if (p['parte'] != null) monto.text = numero2(decimal(p['parte']));
+    if (completo) monto.text = numero2(_falta);
     Mapa? comp;
     final hecho = await abrirPanel<bool>(c, titulo: 'Anotar un pago del pedido ${p['numero']}', ancho: 460, cuerpo: (_) => StatefulBuilder(builder: (c, pintar) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text('Faltan ${soles(_falta)} de ${soles(decimal(p['total']))}. El comprobante sale solo cuando se complete.', style: const TextStyle(color: Tinte.tenue)), const SizedBox(height: 14),
+      Text('Faltan ${soles(_falta)} de ${soles(decimal(p['total']))}. ${s.web['emision_automatica'] == false ? 'Al completar el pago, podrás emitir el comprobante desde el pedido.' : 'El comprobante sale solo cuando se complete.'}', style: const TextStyle(color: Tinte.tenue)), const SizedBox(height: 14),
       CampoTexto('Cuánto pagó', monto, foco: true, prefijo: 'S/ ', teclado: const TextInputType.numberWithOptions(decimal: true)), const SizedBox(height: 14),
       Opciones(medio, {for (final m in const ['efectivo', 'yape', 'plin', 'transferencia', 'tarjeta']) m: nombresMedio[m]!}, (m) => pintar(() => medio = m)), const SizedBox(height: 14),
       if (medio != 'efectivo') Padding(padding: const EdgeInsets.only(bottom: 14), child: CampoTexto(medio == 'yape' || medio == 'plin' ? 'Código de seguridad' : 'Número de operación', ref, max: 40, ayuda: 'El cliente lo verá en su pedido.')),
@@ -258,6 +259,7 @@ class _Pedido extends StatelessWidget {
   /// Confirma el pago: emite boleta o factura con lo que se pidió.
   Future<void> _cobrar(BuildContext c) async {
     final s = Alcance.leer(c);
+    if (p['pago_at'] == null && s.web['emision_automatica'] == false) return _parte(c, completo: true);
     var tipo = s.personal ? 'NV' : '${p['tipo_doc']}' == '6' ? '01' : '03';
     var cliente = <String, dynamic>{'tipo_doc': '${p['tipo_doc']}', 'num_doc': p['num_doc'] == '-' ? '' : p['num_doc'], 'nombre': p['razon_social'] ?? p['nombre'], 'telefono': p['telefono'], 'correo': p['correo']};
     final sigue = await abrirPanel<bool>(c, titulo: 'Comprobante del pedido ${p['numero']}', ancho: 480, cuerpo: (_) => StatefulBuilder(builder: (c, pintar) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -283,6 +285,21 @@ class _Pedido extends StatelessWidget {
     await mostrarEmitido(c, r.$1, vuelto: r.$2, celular: '${p['telefono']}', titulo: 'Pago confirmado');
     if (c.mounted) await _wa(c, 'pedido_confirmado', 'Confirmar el pago al cliente');
     otra();
+  }
+
+  Future<void> _compartirComprobante(BuildContext c) async {
+    final s = Alcance.leer(c);
+    await intentar(c, () async {
+      final docs = await s.s.leer('comprobantes',
+        campos: 'id,pedido_id,tienda_id,tipo,serie,numero,total,estado,cliente_nombre,cliente_tipo_doc,token',
+        iguales: {'id': p['comprobante_id'], 'tienda_id': s.id, 'pedido_id': p['id']}, limite: 1);
+      final doc = docs.firstOrNull;
+      if (doc == null || doc['token'] == null || !const ['registrado', 'emitido', 'aceptado'].contains(doc['estado'])) {
+        if (c.mounted) avisar(c, 'El comprobante no está disponible para enviar. Actualiza el pedido.', mal: true);
+        return;
+      }
+      if (c.mounted) await enviarComprobante(c, doc, celular: p['telefono'] as String?);
+    });
   }
 
   Widget _ficha(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -320,6 +337,9 @@ class _Pedido extends StatelessWidget {
       else if (p['pago_at'] == null) Aviso('${p['metodo_pago'] == 'contraentrega' ? 'Paga al recibir' : 'Paga con ${nombresMedio[p['metodo_pago']]}'}. ${'${p['operacion'] ?? ''}'.isEmpty ? (p['metodo_pago'] == 'contraentrega' ? '' : _abonado > 0 ? 'Espera el resto.' : 'Aún no informa su pago.') : 'Informó ${p['parte'] == null ? '' : '${soles(decimal(p['parte']))} con '}la operación ${p['operacion']}.'}', clase: '${p['operacion'] ?? ''}'.isEmpty ? 'alerta' : 'info'),
       const SizedBox(height: 14),
       Wrap(spacing: 8, runSpacing: 8, children: [
+        if (pagado && estado != 'cancelado') OutlinedButton.icon(
+          onPressed: () => _compartirComprobante(context), icon: const IconoWhatsapp(t: 19, color: Color(0xFF1B7F4B)),
+          label: const Text('Comprobante por WhatsApp')),
         if (s.activa && !cerrado) ...[
           if (!pagado) FilledButton(onPressed: () => _cobrar(context), child: Text(p['pago_at'] != null ? 'Emitir comprobante' : _abonado > 0 ? 'Cobrar ${soles(_falta)}' : 'Confirmar pago')),
           if (!pagado && p['pago_at'] == null) OutlinedButton(onPressed: () => _parte(context), child: const Text('Anotar una parte')),

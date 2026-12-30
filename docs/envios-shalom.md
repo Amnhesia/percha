@@ -33,7 +33,7 @@ El cliente ve la **clave de recojo solo cuando su pago está completo**. Sin ell
 
 ## Seguimiento en el ticket pagado
 
-Después del pago, el cliente puede seguir el envío desde su pedido y desde **Ver comprobante**. El avance continúa visible después de la entrega.
+Al completar el pago, el cliente puede descargar el **Ticket de pago** y seguir el envío en su pedido. Si la tienda emite manualmente, verá **Comprobante pendiente de emisión** hasta que esté listo. En ambos modos aparecerá **Ver comprobante** al emitirlo, aunque la tienda nunca lo envíe por WhatsApp. El avance continúa visible después de la entrega.
 
 | Etapa | Cuándo aparece |
 |---|---|
@@ -43,6 +43,8 @@ Después del pago, el cliente puede seguir el envío desde su pedido y desde **V
 | Entregado | Se confirmó la entrega por rastreo, en la tienda o con **Ya lo recogí**. |
 
 **Actualizar envío** consulta el último estado guardado por Percha. El comprobante abierto lo consulta también cada 20 segundos hasta la entrega. Los cambios dependen de los avisos que reciba la tienda o de lo que marque el equipo. Una fecha estimada nunca confirma la llegada.
+
+Con Percha Cobros puedes registrar envíos y consultar sus estados sin un cupo por pedido. Cada consulta vuelve a leer lo guardado en Percha. Si el celular pierde la conexión, reintenta enviar los avisos pendientes al recuperarla. Si Shalom no envía un aviso o el celular no lo recibe, el último estado puede quedar desactualizado.
 
 El comprobante muestra las etapas y sus fechas. El ticket impreso y el PDF conservan el avance disponible al generarse. Los códigos, la clave y los movimientos detallados se consultan en el enlace privado del pedido.
 

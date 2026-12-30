@@ -19,6 +19,36 @@ class LetrasPdf {
   pw.ThemeData get tema => pw.ThemeData.withFont(base: pw.Font.ttf(normal), bold: pw.Font.ttf(negrita));
 }
 
+/// Constancia del pago confirmado, disponible aunque todavía falte emitir la boleta.
+Future<Uint8List> ticketPagoPdf(Mapa pedido, String tienda, {required LetrasPdf letras}) async {
+  if (pedido['pagado'] != true || pedido['estado'] == 'cancelado') throw StateError('Pago sin confirmar');
+  final titulo = 'Pedido N.° ${pedido['numero']}';
+  final doc = pw.Document(title: titulo, theme: letras.tema);
+  final comp = pedido['comprobante'] as Map?;
+  pw.Widget centro(String texto, double t) => pw.Text(texto, textAlign: pw.TextAlign.center, style: pw.TextStyle(fontSize: t, fontWeight: pw.FontWeight.bold));
+  pw.Widget fila(String concepto, Object? monto) => pw.Padding(padding: const pw.EdgeInsets.symmetric(vertical: 2), child: pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+    pw.Expanded(child: pw.Text(concepto)), pw.SizedBox(width: 5), pw.Text(soles(decimal(monto))),
+  ]));
+  doc.addPage(pw.Page(pageFormat: const PdfPageFormat(80 * PdfPageFormat.mm, double.infinity, marginAll: 4.5 * PdfPageFormat.mm),
+    build: (_) => pw.DefaultTextStyle(style: const pw.TextStyle(fontSize: 9), child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, mainAxisSize: pw.MainAxisSize.min, children: [
+      centro(tienda, 14), pw.SizedBox(height: 6), centro('TICKET DE PAGO', 11), centro(titulo, 10),
+      if (pedido['pago_at'] != null) pw.Text(momento(pedido['pago_at']), textAlign: pw.TextAlign.center),
+      pw.Divider(),
+      for (final i in listaDe(pedido['items'])) fila([ '${i['cantidad']} × ${i['descripcion']}', i['talla'], i['color'] ].nonNulls.join(' · '), i['total']),
+      if (decimal(pedido['costo_envio']) > 0) fila('Envío', pedido['costo_envio']),
+      if (pedido['flete_destino'] == true) pw.Text('Flete por pagar en agencia'),
+      if (decimal(pedido['descuento']) > 0) fila('Descuento incluido', pedido['descuento']),
+      pw.Divider(),
+      for (final a in listaDe(pedido['abonos'])) fila(nombresMedio[a['medio']] ?? 'Abono', a['monto']),
+      centro('Total pagado   ${soles(decimal(pedido['total']))}', 12),
+      pw.SizedBox(height: 8),
+      centro(comp == null ? 'Comprobante pendiente de emisión' : '${nombresTipo[comp['tipo']] ?? 'Comprobante'} ${numeroComprobante(comp['serie'], comp['numero'])}', 9),
+      if (pedido['courier'] == 'shalom') ...[pw.Divider(), pw.Text(SeguimientoShalom.pedido(pedido).paraImprimir)],
+      pw.Divider(), pw.Text('Constancia de pago. No sustituye la boleta o factura.', textAlign: pw.TextAlign.center),
+    ]))));
+  return doc.save();
+}
+
 /// [datos] = respuesta de comprobante_publico: {comprobante, items, pagos, emisor}
 Future<Uint8List> comprobantePdf(Mapa datos, {required bool ticket, required LetrasPdf letras, Uint8List? logo}) async {
   final c = Mapa.from(datos['comprobante'] as Map), e = Mapa.from(datos['emisor'] as Map), items = listaDe(datos['items']), pagos = listaDe(datos['pagos']);

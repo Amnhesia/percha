@@ -45,6 +45,29 @@ void main() {
     });
   }
 
+  testWidgets('la tienda puede dejar la emisión para después del pago', (t) async {
+    final f = ServidorFalso();
+    f.tablas['tienda_web']!.first['emision_automatica'] = true;
+    await abrir(t, '/web/entregas', servidor: f, tamano: const Size(390, 3000));
+    await tocar(t, find.text('Emitir la boleta o factura al completar el pago'));
+    expect(find.textContaining('El pago queda registrado.'), findsOneWidget);
+    await tocar(t, find.text('Guardar'));
+    expect(f.tablas['tienda_web']!.first['emision_automatica'], isFalse);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('WhatsApp abre el comprobante del pedido con el celular del cliente', (t) async {
+    final f = ServidorFalso();
+    f.tablas['pedidos'] = [pedido(f, {'id': 'o1', 'comprobante_id': 'f1', 'telefono': '+51 987 654 321', 'pagado': 100, 'pago_at': '2026-12-29T15:00:00Z'})];
+    f.tablas['comprobantes']!.first['pedido_id'] = 'o1';
+    await abrir(t, '/ventas/pedidos', servidor: f, tamano: const Size(390, 1700));
+    await tocar(t, find.text('Comprobante por WhatsApp'));
+    expect(find.text('987654321'), findsOneWidget);
+    expect(find.textContaining('cpe/tok1'), findsOneWidget);
+    expect(find.text('Abrir WhatsApp'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
   testWidgets('sin clave se pregunta antes de seguir', (t) async {
     final f = ServidorFalso();
     f.tablas['pedidos'] = [pedido(f)];

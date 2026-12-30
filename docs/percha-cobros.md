@@ -7,6 +7,12 @@ La app de Android para el celular de la tienda. Lee los avisos de pago y los de 
 - **Qué necesitas:** Android 8 o más nuevo, en el celular donde llegan los avisos de Yape o Plin. En iPhone no funciona, porque Apple no deja que una app vea los avisos de otra.
 - **Qué lee:** Yape, BBVA, Interbank, Scotiabank y BanBif. Si activas el rastreo, también los avisos de Shalom.
 
+## Una tienda por instalación
+
+Desde la versión 1.3, vincula el celular con el QR de la tienda. Cada instalación conserva su identificador al desconectarse. Para cambiar de tienda, la administración anterior debe quitar el celular en **Yape y Plin**. Si cambias de equipo o borras los datos de la app, quita también la vinculación anterior.
+
+Usa un celular que reciba únicamente los avisos de las cuentas de esa tienda. Percha asocia los pagos y envíos a los pedidos de la tienda vinculada. No comprueba la titularidad de la cuenta bancaria o de Shalom. Los avisos anteriores a la vinculación se omiten. Si un envío no tiene una orden o código reconocible, revísalo en la tienda.
+
 ## Instalar
 
 La app no está en Google Play. Play Protect bloquea las apps que leen avisos y no vienen de ahí, porque los estafadores usan ese mismo permiso. Por eso se pausa **solo mientras la instalas**.
@@ -68,6 +74,8 @@ Pausa Play Protect, descarga la app de nuevo y toca **Actualizar**. **No borres 
 ## Publicar una versión nueva
 
 Para quien mantiene el código.
+
+Antes de distribuir la versión 1.3, aplica la migración `20261231000000_celular_tienda.sql` junto con sus predecesoras. Los celulares de la versión 1.2 mantienen su vinculación al actualizarse.
 
 1. Sube `versionCode` y `versionName` en `apps/cobros/app/build.gradle.kts` y manda los cambios. GitHub la prueba en un celular virtual y deja el APK sin firmar en la rama `salida-cobros`.
 2. Firma el APK. La llave está en la bóveda de Supabase (`vault.decrypted_secrets`, nombre `percha_cobros_firma`: `p12` en base64 y `clave`).

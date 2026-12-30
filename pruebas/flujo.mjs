@@ -503,6 +503,42 @@ try {
     await falla('el vendedor no vincula celulares', ve.rpc('vincular_telefono', { p_tienda: Q, p_nombre: 'Mío' }), /administra|dueño|permiso/i); const co = debe(await du.rpc('vincular_telefono', { p_tienda: Q, p_nombre: 'Celular de caja' })); await falla('un código inventado no sirve', anon.rpc('telefono_vincular', { p_codigo: 'AAAAAAAA' }), /no existe o ya venció/);
     const ll = debe(await anon.rpc('telefono_vincular', { p_codigo: co.codigo.slice(0, 4).toLowerCase() + '-' + co.codigo.slice(4), p_modelo: 'Prueba' })); ok('el celular se vincula con el código', ll.tienda === 'Cobra con QR' && ll.llave.length === 64); await falla('el código sirve una sola vez', anon.rpc('telefono_vincular', { p_codigo: co.codigo }), /no existe o ya venció/); await falla('sin la llave nadie manda pagos', anon.rpc('telefono_pagos', { p_llave: 'x', p_pagos: [{ clave: 'a', app: 'yape', monto: 50 }] }), /ya no está vinculado/); await falla('la llave no se puede leer', du.from('telefonos_pago').select('llave_hash'), /permission/);
     let n = 0; const paga = async (monto, nombre, codigo, x = {}) => debe(await anon.rpc('telefono_pagos', { p_llave: ll.llave, p_pagos: [{ clave: `k${++n}`, app: 'yape', monto, nombre, codigo, fecha: new Date().toISOString(), ...x }] }))[0];
+    {
+      const instalacion = crypto.randomUUID(), otra = crypto.randomUUID();
+      debe(await plat.rpc('plataforma_editar_tienda', { p_tienda: T, p_datos: { activa: true } }));
+      const codigo = async (db, tienda) => debe(await db.rpc('vincular_telefono', { p_tienda: tienda, p_nombre: 'App exclusiva' }));
+      const a = await codigo(du, Q), b = await codigo(dueno, T);
+      const activar = (c) => anon.rpc('telefono_activar', { p_instalacion: instalacion, p_codigo: c.codigo });
+      const app = debe(await activar(a));
+      ok('el QR asocia la instalación a una tienda', app.tienda_id === Q && app.desde > 0);
+      await falla('no puede cambiar de tienda con otro QR', activar(b), /otra tienda/);
+      await falla('la llave no se puede clonar en otra instalación', anon.rpc('telefono_activar', { p_instalacion: otra, p_llave: app.llave }), /no está vinculado/);
+      const sincronizar = (datos) => anon.rpc('telefono_sincronizar', { p_instalacion: instalacion, p_llave: app.llave, ...datos });
+      await falla('la instalación es obligatoria para enviar pagos', anon.rpc('telefono_pagos', { p_llave: app.llave }), /no está vinculado/);
+      await falla('la instalación es obligatoria para enviar avisos', anon.rpc('telefono_avisos', { p_llave: app.llave }), /no está vinculado/);
+      await falla('la llave de otra instalación no sirve', sincronizar({ p_instalacion: otra, p_pagos: [] }), /no está vinculado/);
+      const antes = new Date(app.desde - 10000).toISOString(), ahora = new Date().toISOString();
+      ok('ningún aviso anterior al QR cambia la tienda', !debe(await sincronizar({ p_pagos: [{ clave: 'anterior', app: 'yape', monto: 50, fecha: antes }] })).length &&
+        !debe(await sincronizar({ p_avisos: [{ clave: 'otro', fuente: 'app', texto: 'Orden 80000055 entregada', fecha: antes }] })).avisos.length);
+      const aviso = debe(await sincronizar({ p_lee: true, p_avisos: [{ clave: 'cruce', fuente: 'app', texto: 'Orden 80000055 entregada', fecha: ahora, tienda_id: T }] }));
+      ok('una orden de otra tienda no se aplica', aviso.avisos[0].estado === 'por_reconocer' && !debe(await dueno.from('avisos_envio').select('id').eq('clave','cruce')).length);
+      debe(await du.from('tienda_web').update({ emision_automatica: false }).eq('tienda_id', Q).select());
+      ok('cada tienda elige la emisión por separado', debe(await dueno.from('tienda_web').select('emision_automatica').eq('tienda_id', T).single()).emision_automatica);
+      const pedido = await pide(v50);
+      const pago = debe(await sincronizar({ p_pagos: [{ clave: 'pago-propio', app: 'yape', nombre: 'Rosa Quispe', monto: 50, codigo: '591', fecha: new Date().toISOString(), tienda_id: T }] }));
+      const fila = await pedido.fila(), pendiente = await pedido.ver();
+      ok('manual conserva el pago sin emitir ni pedir otro cobro', pago[0].estado === 'asignado' && pendiente.pagado && pendiente.comprobante_espera && !pendiente.comprobante_token && !pendiente.pago && !!fila.pago_at, pendiente);
+      const emitir = () => du.rpc('cobrar_pedido', { p_id: fila.id, p_datos: { tipo: '03', cliente: { tipo_doc: '0' } }, p_pagos: [] });
+      const doc = debe(await emitir());
+      ok('al emitir aparece el comprobante en el pedido', (await pedido.ver()).comprobante_token === doc.token && !((await pedido.ver()).comprobante_espera));
+      ok('reintentar la emisión devuelve el mismo comprobante', debe(await emitir()).id === doc.id && !!doc.id);
+      debe(await du.from('tienda_web').update({ emision_automatica: true }).eq('tienda_id', Q).select());
+      debe(await du.rpc('quitar_telefono', { p_id: a.id }));
+      await falla('al retirarlo se revocan los avisos', sincronizar({ p_avisos: [] }), /no está vinculado/);
+      ok('el QR rechazado no se gastó y la administración liberó el celular', debe(await activar(b)).tienda_id === T);
+      debe(await dueno.rpc('quitar_telefono', { p_id: b.id }));
+      debe(await plat.rpc('plataforma_editar_tienda', { p_tienda: T, p_datos: { activa: false } }));
+    }
 
     const p1 = await pide(v50); ok('el cliente ve el QR y que se confirma solo', (await p1.ver()).pago.qr === 'x/qr.png' && (await p1.ver()).automatico === true); let e = await paga(50, 'Rosa Qui*', '111'); let f = await p1.fila(); ok('monto y nombre coinciden: pedido pagado con su boleta', e.estado === 'asignado' && !!f.comprobante_id && f.estado === 'preparando' && f.pago_de === 'Rosa Qui*', [e, f.pago_aviso]);
     const cp = debe(await du.from('comprobante_pagos').select('medio, monto, referencia').eq('comprobante_id', f.comprobante_id)); ok('la boleta dice quién pagó', cp[0].medio === 'yape' && /Rosa Qui\*, cód\. 111/.test(cp[0].referencia), cp); ok('el cliente lo ve pagado', (await p1.ver()).pagado === true && !(await p1.ver()).pago);

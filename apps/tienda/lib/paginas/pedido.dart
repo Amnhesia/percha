@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:comun/comun.dart';
+import 'package:comun/comprobante_pdf.dart' deferred as pdf;
+import 'package:comun/descarga.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -36,7 +38,7 @@ class _PaginaPedidoState extends State<PaginaPedido> {
     var n = 0;
     reloj = Timer.periodic(const Duration(seconds: 5), (_) {
       if (_leyendo || WidgetsBinding.instance.lifecycleState == AppLifecycleState.hidden) return;
-      if (!_pendiente && p?['courier'] == 'shalom' && p?['estado'] == 'entregado') return;
+      if (!_pendiente && p?['comprobante'] != null && p?['courier'] == 'shalom' && p?['estado'] == 'entregado') return;
       if (_pendiente || ++n % 4 == 0) leer();
     });
     vuelve = AppLifecycleListener(onResume: leer);          // al volver de Yape se mira al instante
@@ -262,10 +264,11 @@ class _Pasos extends StatelessWidget {
           Text('${soles(abonado)} de ${soles(total)}. Faltan ${soles(total - abonado)}.', style: s.cuerpo(t: 15, peso: 700)),
         ],
         for (final a in abonos) Padding(padding: const EdgeInsets.only(top: 6), child: Text(_lineaPago(a), style: s.cuerpo(t: 15, color: s.tenue))),
+        if (pagado && !cancelado) _TicketPago(x, d.nombre),
       ])),
-      _Paso(comp == null && pagado ? '$documento en camino' : documento, hecho: comp != null, medio: pagado, cuando: comp?['cuando'], hijo: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      _Paso(comp == null && pagado ? 'Comprobante pendiente de emisión' : documento, hecho: comp != null, medio: pagado, cuando: comp?['cuando'], hijo: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text([
-          if (comp == null) pagado ? (x['comprobante_espera'] == true ? 'La tienda está revisando tus datos para dártela.' : 'Sale sola en unos segundos.') : 'Sale sola cuando el pago esté completo.',
+          if (comp == null && !cancelado) pagado ? 'Verás tu ${documento.toLowerCase()} aquí en cuanto la tienda la emita.' : 'Podrás consultar tu comprobante aquí después del pago.',
           if (sunat != null) '$sunat${comp?['prueba'] == true ? ' (de prueba, sin valor tributario)' : ''}.',
           if (x['tipo_doc'] == '6') 'A nombre de ${x['nombre']}, RUC ${x['documento']}.' else if (x['documento'] != null) 'Con tu DNI ${x['documento']}.',
         ].join(' '), style: s.cuerpo(t: 15, color: s.tenue)),
@@ -289,6 +292,38 @@ class _Pasos extends StatelessWidget {
     final ultimo = lista.lastIndexWhere((e) => e.hecho);
     return Column(children: [for (final (i, e) in lista.indexed) e.dibujar(s, fin: i == lista.length - 1, fuerte: i == ultimo, sigue: i < lista.length - 1 && lista[i + 1].hecho)]);
   }
+}
+
+class _TicketPago extends StatefulWidget {
+  const _TicketPago(this.pedido, this.tienda);
+  final Mapa pedido;
+  final String tienda;
+  @override
+  State<_TicketPago> createState() => _TicketPagoState();
+}
+
+class _TicketPagoState extends State<_TicketPago> {
+  bool preparando = false;
+  Future<void> _descargar() async {
+    setState(() => preparando = true);
+    try {
+      await pdf.loadLibrary();
+      final normal = await rootBundle.load('packages/comun/letras/Archivo-Regular.ttf');
+      final negrita = await rootBundle.load('packages/comun/letras/Archivo-Bold.ttf');
+      if (!mounted) return;
+      final pedido = widget.pedido;
+      final b = await pdf.ticketPagoPdf(pedido, widget.tienda, letras: pdf.LetrasPdf(normal, negrita));
+      if (mounted) descargar(b, 'ticket-${pedido['numero']}.pdf', 'application/pdf');
+    } catch (_) {
+      if (mounted) avisar(context, 'No se pudo preparar el ticket. Intenta de nuevo.');
+    } finally {
+      if (mounted) setState(() => preparando = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(padding: const EdgeInsets.only(top: 8), child: OutlinedButton.icon(
+    onPressed: preparando ? null : _descargar, icon: const Icon(Icons.download_outlined, size: 20), label: Text(preparando ? 'Preparando ticket' : 'Ticket de pago')));
 }
 
 class _Paso {
@@ -355,7 +390,7 @@ class _CuadroPagoState extends State<_CuadroPago> {
       if (enParte) Padding(padding: const EdgeInsets.only(bottom: 10), child: Wrap(spacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [Text('Es una parte: después te faltarán ${soles(widget.falta - widget.ahora)}.', style: s.cuerpo(t: 15)), TextButton(onPressed: ocupado ? null : () => _partir(c, null), child: const Text('Pagar todo'))]))
       else if (!eligiendo) Align(alignment: Alignment.centerLeft, child: TextButton.icon(style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4)), onPressed: () => setState(() => eligiendo = true), icon: const Icon(Icons.pie_chart_outline, size: 19), label: const Text('Pagar por partes'))),
       if (eligiendo && !enParte) Padding(padding: const EdgeInsets.symmetric(vertical: 10), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('Elige cuánto pagas ahora. Tu comprobante sale cuando completes el total.', style: s.cuerpo(t: 15)), const SizedBox(height: 10),
+        Text('Elige cuánto pagas ahora. Al completar el total podrás descargar tu ticket de pago.', style: s.cuerpo(t: 15)), const SizedBox(height: 10),
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Expanded(child: TextField(controller: parte, autofocus: true, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Pago ahora', prefixText: 'S/ ', isDense: true))), const SizedBox(width: 10),
           FilledButton(onPressed: ocupado ? null : () { final m = leerMonto(parte.text); m == null ? setState(() => error = 'Escribe cuánto vas a pagar ahora') : _partir(c, m); }, child: const Text('Usar este monto')),

@@ -208,7 +208,8 @@ void main() {
       await abrir(t, '/retama/pedido/abc', tamano: tam, tienda: x);
       expect(x.de(consulta), {'pedido': 'abc'}, reason: 'la razón social se revisa antes de que llegue el pago');
       expect(find.text('Gracias. Pedido N.° 1'), findsOneWidget, reason: 'a una empresa no se le dice «EMPRESA»');
-      expect(find.textContaining('Sale sola cuando el pago esté completo'), findsOneWidget);
+      expect(find.textContaining('Podrás consultar tu comprobante aquí'), findsOneWidget);
+      expect(find.text('Ticket de pago'), findsNothing);
       expect(find.text('Paga S/ 50.00 con Yape'), findsOneWidget);
 
       await tocar(t, find.text('Pagar por partes'));
@@ -243,7 +244,7 @@ void main() {
         'comprobante': {'tipo': '01', 'serie': 'F001', 'numero': 7, 'estado': 'aceptado', 'prueba': true, 'cuando': '2026-12-29T23:10:01Z'}, 'comprobante_token': 'tok'};
       await t.pump(const Duration(seconds: 5));
       await asentar(t);
-      for (final n in ['Pago confirmado', 'Factura F001-00000007', 'Ver comprobante', 'Enlace de tu compra', 'Copiar enlace', 'Listo para recoger']) { expect(find.text(n), findsOneWidget, reason: n); }
+      for (final n in ['Pago confirmado', 'Ticket de pago', 'Factura F001-00000007', 'Ver comprobante', 'Enlace de tu compra', 'Copiar enlace', 'Listo para recoger']) { expect(find.text(n), findsOneWidget, reason: n); }
       for (final n in ['Código de seguridad 123', 'Código de seguridad 456', 'Aceptada por SUNAT (de prueba, sin valor tributario)', 'RUC 20131312955']) { expect(find.textContaining(n), findsOneWidget, reason: n); }
       expect(find.textContaining('Paga S/'), findsNothing);
       expect(t.takeException(), isNull);
@@ -255,11 +256,21 @@ void main() {
     x.respuestas['pedido_publico'] = d;
     await abrir(t, '/retama/pedido/abc', tienda: x);
     expect(find.textContaining('no figura en SUNAT. Escríbenos'), findsOneWidget);
-    expect(find.textContaining('La tienda está revisando tus datos'), findsOneWidget);
+    expect(find.text('Comprobante pendiente de emisión'), findsOneWidget);
+    expect(find.text('Ticket de pago'), findsOneWidget);
+    expect(find.text('Ver comprobante'), findsNothing);
+    x.respuestas['pedido_publico'] = {...d, 'ruc_existe': true, 'comprobante_espera': false, 'comprobante_token': 'tok',
+      'comprobante': {'tipo': '01', 'serie': 'F001', 'numero': 7, 'estado': 'aceptado'}};
+    for (var i = 0; i < 4; i++) { await t.pump(const Duration(seconds: 5)); }
+    await asentar(t);
+    expect(find.text('Ticket de pago'), findsOneWidget);
+    expect(find.text('Ver comprobante'), findsOneWidget);
+    expect(find.text('Comprobante pendiente de emisión'), findsNothing);
     x.respuestas['pedido_publico'] = {...d, 'estado': 'cancelado', 'pagado': false, 'motivo_cancelacion': 'Sin stock', 'abonado': 20, 'falta': 119.9};
-    await t.pump(const Duration(seconds: 20));
+    for (var i = 0; i < 4; i++) { await t.pump(const Duration(seconds: 5)); }
     await asentar(t);
     expect(find.textContaining('Habías pagado S/ 20.00'), findsOneWidget);
+    expect(find.text('Ticket de pago'), findsNothing);
     expect(t.takeException(), isNull);
   });
 

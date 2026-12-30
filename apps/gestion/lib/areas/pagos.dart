@@ -71,7 +71,7 @@ class _PantallaPagosState extends State<PantallaPagos> {
             if (telefonos.any((f) => !_vivo(f))) const Padding(padding: EdgeInsets.only(top: 8), child: Aviso('Un celular dejó de avisar. Revisa que esté encendido, con internet y con Percha Cobros sin ahorro de batería.')),
             const Divider(height: 28),
             Interruptor('Aprobar los pedidos solo', solo, (v) => intentar(context, () => s.guardarWeb({'aprueba_solo': v}), listo: v ? 'Los pedidos se aprueban solos' : 'Tú confirmas cada pago'), nota: solo ? 'Si el monto es exacto, el pedido se aprueba aunque yapee otra persona. Queda anotado quién pagó.' : 'Percha te dice de quién parece ser y tú lo confirmas con un toque'),
-            Interruptor('Aceptar pagos por partes', s.web['pago_partes'] != false, (v) => intentar(context, () => s.guardarWeb({'pago_partes': v}), listo: v ? 'Los clientes pueden pagar por partes' : 'Solo se acepta el pago completo'), nota: 'Cada parte se anota con su monto y su código. El comprobante sale solo cuando se completa el total. Las prendas se guardan ${s.tienda?['separa_dias'] ?? 15} días.'),
+            Interruptor('Aceptar pagos por partes', s.web['pago_partes'] != false, (v) => intentar(context, () => s.guardarWeb({'pago_partes': v}), listo: v ? 'Los clientes pueden pagar por partes' : 'Solo se acepta el pago completo'), nota: 'Cada parte se anota con su monto y su código. La emisión se configura en Entregas y pagos. Las prendas se guardan ${s.tienda?['separa_dias'] ?? 15} días.'),
           ])),
           if (faltan.isNotEmpty) Hoja(titulo: 'Por reconocer', nota: 'Pagos que llegaron y no se sabe de quién son. Se borran solos en 7 días.', relleno: 0, hijo: Padding(padding: const EdgeInsets.only(top: 10), child: Column(children: [
             for (final g in faltan) Fila(celdas: [Dos(soles(decimal(g['monto'])), '${'${g['nombre']}'.isEmpty ? 'Sin nombre' : g['nombre']}, ${_app(g['app'])}, ${momento(g['recibido_at'])}'), Text('${g['motivo'] ?? ''}', style: const TextStyle(color: Tinte.tenue)),
@@ -91,7 +91,7 @@ Future<void> vincularCelular(BuildContext c) async {
   final s = Alcance.leer(c), nombre = TextEditingController(text: 'Celular de caja');
   Mapa? r;
   final si = await abrirPanel<bool>(c, titulo: 'Vincular celular', ancho: 460, cuerpo: (_) => Builder(builder: (c) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-    const Text('Para reconocerlo después.', style: TextStyle(color: Tinte.tenue)), const SizedBox(height: 12), CampoTexto('Nombre del celular', nombre, foco: true, max: 40), const SizedBox(height: 18),
+    Text('Los pagos y avisos de Shalom de este celular se revisarán solo en ${s.tienda!['nombre']}. Usa las cuentas de esta tienda en el celular.', style: const TextStyle(color: Tinte.tenue)), const SizedBox(height: 12), CampoTexto('Nombre del celular', nombre, foco: true, max: 40), const SizedBox(height: 18),
     BotonEspera('Continuar', alTocar: () async { r = Mapa.from(await s.s.rpc('vincular_telefono', {'p_tienda': s.id, 'p_nombre': nombre.text.trim()}) as Map); if (c.mounted) Navigator.pop(c, true); }),
   ])));
   if (si != true || r == null || !c.mounted) return;
