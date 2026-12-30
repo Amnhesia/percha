@@ -37,6 +37,9 @@ export function interpretar(info: J, desde: string, ahora = Date.now()): Omit<Le
   const ultimo = eventos[0], estado = String(info?.latest_status?.status ?? "NotFound"), cuando = ultimo?.cuando ?? null, base = { eventos, cuando, aviso: null }, dias = (ahora - Date.parse(desde)) / 864e5;
   // Los números se reutilizan y también se escriben mal: un movimiento muy anterior al envío es de otro paquete.
   if (cuando && Date.parse(cuando) < Date.parse(desde) - 3 * 864e5) return { rastreo: "problema", eventos: [], cuando: null, aviso: "Ese número de orden es de un envío anterior. Revísalo en tu ticket" };
+  if (estado === "Delivered" && (!cuando || Date.parse(cuando) > ahora + 600000 || Date.parse(cuando) < Date.parse(desde) - 600000)) {
+    return { rastreo: "problema", eventos: [], cuando: null, aviso: "La fecha de entrega no coincide con el envío. Verifica la orden en Shalom" };
+  }
   if (estado === "Delivered") return { rastreo: "entregado", ...base };
   if (estado === "AvailableForPickup") return { rastreo: "llego", ...base };
   if (estado === "Exception" || estado === "DeliveryFailure") return { rastreo: "problema", ...base, aviso: `Shalom informa un problema${ultimo ? `: ${ultimo.texto}` : ""}` };
@@ -48,7 +51,7 @@ export function interpretar(info: J, desde: string, ahora = Date.now()): Omit<Le
 const deA = <T>(l: T[], n: number) => Array.from({ length: Math.ceil(l.length / n) }, (_, i) => l.slice(i * n, i * n + n));
 
 /** Registra lo nuevo, lee lo demás y anota en los pedidos lo que diga. */
-export async function revisar(dep: Dep, t: { tienda: string; llave: string; pedidos: Pendiente[] | null }): Promise<void> {
+export async function revisar(dep: Dep, t: { tienda: string; llave: string; pedidos: Pendiente[] | null }): Promise<boolean> {
   const pedidos = t.pedidos ?? [], lista: Lectura[] = [], de = (n: string) => pedidos.filter((p) => p.orden === n), otras = (n: string, x: Omit<Lectura, "id" | "orden">) => { for (const p of de(n)) lista.push({ id: p.id, orden: n, ...x }); };
   const vacio = { eventos: null, aviso: null, cuando: null }, unicos = (l: Pendiente[]) => [...new Set(l.map((p) => p.orden))];
   let error: string | null = null, quedan: number | null = null;
@@ -56,8 +59,17 @@ export async function revisar(dep: Dep, t: { tienda: string; llave: string; pedi
     const nuevos = new Set(unicos(pedidos.filter((p) => !p.registrado)));
     for (const g of deA(unicos(pedidos.filter((p) => p.registrado)).filter((n) => !nuevos.has(n)), 40)) {
       const d = await pedir(dep.red, t.llave, "gettrackinfo", g.map((number) => ({ number, carrier: SHALOM })));
-      for (const a of d.accepted ?? []) if (de(String(a.number)).length) otras(String(a.number), interpretar(a.track_info, de(String(a.number))[0].desde));
-      for (const r of d.rejected ?? []) if (r.error?.code === -18019902) nuevos.add(String(r.number));          // se borró en su cuenta: se registra otra vez
+      const pendientes = new Set(g);
+      for (const a of d.accepted ?? []) {
+        const orden = String(a.number);
+        if (Number(a.carrier) !== SHALOM || !pendientes.delete(orden)) continue;
+        for (const p of de(orden)) lista.push({ id: p.id, orden, ...interpretar(a.track_info, p.desde) });
+      }
+      for (const r of d.rejected ?? []) {
+        const orden = String(r.number);
+        if (r.error?.code === -18019902 && pendientes.delete(orden)) nuevos.add(orden);
+      }
+      if (pendientes.size) error = "17TRACK no confirmó todos los envíos de Shalom. Se volverá a consultar";
     }
     for (const g of deA([...nuevos], 40)) {
       const d = await pedir(dep.red, t.llave, "register", g.map((number) => ({ number, carrier: SHALOM })));
@@ -73,4 +85,5 @@ export async function revisar(dep: Dep, t: { tienda: string; llave: string; pedi
   } catch (e) { if (!(e instanceof ErrorRastreo)) throw e; error = e.status === 422 ? e.message : `${e.message}. Se vuelve a intentar solo`; }
   const r = await dep.rpc("rastreo_anotar", { p_tienda: t.tienda, p_lista: lista, p_restantes: quedan, p_error: error });
   if (r.error) throw new Error(r.error.message);
+  return error === null;
 }

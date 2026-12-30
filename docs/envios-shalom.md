@@ -84,11 +84,17 @@ Los avisos con varias órdenes o con una fecha inválida quedan para revisar. Us
 
 ## 17TRACK, opcional
 
-Es un servicio externo que también rastrea Shalom. Trae [200 envíos gratis una sola vez](https://plus.17track.net/docs/guides/quickstart) y después se paga. Con el celular no hace falta. Se conecta en la misma tarjeta, con **Usar 17TRACK**. Solo recibe el número de orden, sin datos del cliente.
+Para contrastar los avisos del celular, entra a **Mi web → Entregas y pagos → Usar 17TRACK** y conecta la cuenta de esa tienda. El [cupo de 17TRACK](https://help.17track.net/hc/en-us/articles/37575217580825-Plan-Details) se usa al registrar un número. Solo se envían el número de orden y el identificador del transportista.
+
+Supabase programa la revisión cada media hora, en los minutos 09 y 39. GitHub Actions pide una revisión de respaldo en los minutos 24 y 54. Percha omite la tienda si ya tomó un turno en los últimos 25 minutos. El horario de GitHub puede retrasarse. Si no hay envíos pendientes o la tienda no tiene cuenta conectada, no se consulta a 17TRACK. El repositorio no recibe órdenes, clientes ni credenciales.
+
+Con la migración `20261231010000_verificar_shalom.sql`, se revisan hasta 200 pedidos por turno y tienda, dando prioridad a los que llevan más tiempo sin consulta. Solo participan envíos activos de los últimos 30 días. Los despachos más antiguos requieren comprobar el estado en la agencia o en Shalom. Después de aplicar las migraciones, actualiza también la función `percha-rastreo` con el instalador de Percha para que el respaldo informe errores de proveedor y omita los correos de llegada.
+
+Desde esa migración, los SMS, WhatsApp, las preguntas y los mensajes ambiguos quedan para revisar. La app de Shalom debe aportar una orden que identifique un solo paquete de la tienda para cerrar una entrega automáticamente. La coincidencia del nombre de un contacto no acredita el origen del aviso.
 
 ## Lo que no hace
 
-- **No se conecta directamente con Shalom.** Shalom no publica una API para terceros. Su página de rastreo pide un captcha, y Percha no lo salta ni pide tus claves de Shalom Pro.
+- **No se conecta directamente con Shalom.** El respaldo usa la API de 17TRACK. Percha no automatiza el CAPTCHA del sitio de Shalom ni pide tus claves de Shalom Pro.
 - **No registra el paquete por ti.** Eso se hace en Shalom.
-- **No puede avisar lo que Shalom no avisa.** Si la app de Shalom no muestra una notificación, Percha no se entera.
+- **Puede faltar un movimiento.** Si no hay un aviso ni confirmación del proveedor, se conserva el último estado. Comprueba la orden antes de marcar una llegada o entrega.
 - Los textos de Shalom pueden cambiar. Se ajustan en el servidor (`percha_privado.leer_shalom`), casi siempre sin reinstalar la app.

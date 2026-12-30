@@ -17,6 +17,9 @@ Deno.test("los movimientos salen del más nuevo al más viejo, limpios", () => {
   assertEquals(r.eventos, [{ cuando: "2026-12-30T03:00:00.000Z", texto: "En tránsito", lugar: "Chimbote" }, { cuando: "2026-12-29T16:00:00.000Z", texto: "Recibido en origen", lugar: "Lima" }]); assertEquals(r.cuando, "2026-12-30T03:00:00.000Z");
 });
 Deno.test("sin noticias no se inventa nada, y un paquete viejo no cuenta", () => {
+  for (const fecha of ["", "2026-12-29T13:00:00Z", "2026-12-31T11:00:00Z"]) {
+    assertEquals(paso("Delivered", [fecha, "Entregado"]).rastreo, "problema");
+  }
   assertEquals(paso("NotFound"), { rastreo: "registrado", eventos: [], cuando: null, aviso: null }); assertEquals(interpretar(null, desde, ahora).rastreo, "registrado");
   assertEquals(/todavía no encuentra/.test(interpretar(info("NotFound"), desde, ahora + 2 * 864e5).aviso!), true);
   const v = paso("Delivered", ["2026-08-02T03:00:00Z", "Entregado"]); assertEquals([v.rastreo, v.eventos, /envío anterior/.test(v.aviso!)], ["problema", [], true]);
@@ -37,10 +40,17 @@ Deno.test("lo nuevo se registra, lo demás se lee, y dos pedidos en un paquete c
   await revisar(f.dep, { tienda: "t", llave: "llave", pedidos: [p("a", "11111111"), p("b", "11111111"), p("c", "22222222"), p("d", "33333333", true), p("e", "44444444", true), p("f", "55555555", true)] });
   assertEquals(f.pedidas.map((x) => x[0]), ["gettrackinfo", "register", "getquota"]);
   assertEquals(f.pedidas[1][1], ["11111111", "22222222", "44444444"].map((number) => ({ number, carrier: SHALOM })), "a 17TRACK solo va el número");
-  const l = f.notas[0].p_lista as { id: string; rastreo: string }[]; assertEquals(Object.fromEntries(l.map((x) => [x.id, x.rastreo])), { a: "registrado", b: "registrado", c: "registrado", d: "llego", e: "registrado" }); assertEquals([f.notas[0].p_restantes, f.notas[0].p_error], [197, null]);
+  const l = f.notas[0].p_lista as { id: string; rastreo: string }[]; assertEquals(Object.fromEntries(l.map((x) => [x.id, x.rastreo])), { a: "registrado", b: "registrado", c: "registrado", d: "llego", e: "registrado" }); assertEquals(f.notas[0].p_restantes, 197);
+  assertEquals(/no confirmó/.test(String(f.notas[0].p_error)), true);
+});
+Deno.test("otro courier o una orden fuera del lote no actualizan el pedido", async () => {
+  const track_info = info("Delivered", [new Date().toISOString(), "Entregado"]);
+  const f = falso({ gettrackinfo: () => ({ accepted: [{ number: "11111111", carrier: 999, track_info }, { number: "22222222", carrier: SHALOM, track_info }] }) });
+  assertEquals(await revisar(f.dep, { tienda: "t", llave: "llave", pedidos: [p("a", "11111111", true)] }), false);
+  assertEquals(f.notas[0].p_lista, []);
 });
 Deno.test("los fallos se explican y lo ya leído no se pierde", async () => {
-  let f = falso({ register: () => ({ accepted: [], rejected: [{ number: "11111111", error: { code: -18019908, message: "quota" } }] }), getquota: () => ({ quota_remain: 0 }), gettrackinfo: () => ({ accepted: [{ number: "33333333", track_info: info("Delivered", [new Date().toISOString(), "Entregado"]) }] }) });
+  let f = falso({ register: () => ({ accepted: [], rejected: [{ number: "11111111", error: { code: -18019908, message: "quota" } }] }), getquota: () => ({ quota_remain: 0 }), gettrackinfo: () => ({ accepted: [{ number: "33333333", carrier: SHALOM, track_info: info("Delivered", [new Date().toISOString(), "Entregado"]) }] }) });
   await revisar(f.dep, { tienda: "t", llave: "llave", pedidos: [p("a", "11111111"), p("d", "33333333", true)] }); assertEquals(/Se acabaron/.test(String(f.notas[0].p_error)), true); assertEquals((f.notas[0].p_lista as { rastreo: string }[]).map((x) => x.rastreo), ["entregado"]);
   const mala = () => new Response(JSON.stringify({ code: 401, data: { errors: [{ code: -18010002, message: "Access token is invalid." }] } }), { status: 401 });
   f = falso({ register: mala, getquota: mala }); await revisar(f.dep, { tienda: "t", llave: "llave", pedidos: [p("a", "11111111")] }); assertEquals(/no reconoce la llave/.test(String(f.notas[0].p_error)), true);

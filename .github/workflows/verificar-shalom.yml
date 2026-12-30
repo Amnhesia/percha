@@ -1,0 +1,36 @@
+name: Verificar envíos de Shalom
+
+on:
+  schedule:
+    # Supabase lo intenta en los minutos 09 y 39. Este turno cubre una ejecución perdida.
+    - cron: '24,54 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+concurrency:
+  group: percha-verificar-shalom
+  cancel-in-progress: false
+
+jobs:
+  comprobar:
+    if: github.repository == 'Amnhesia/percha' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Solicitar la revisión de envíos pendientes a Percha
+        shell: bash
+        run: |
+          node --input-type=module <<'JS'
+          // Sin checkout, credenciales, números de orden ni datos personales en GitHub.
+          const url = 'https://ewcstjhcxzolmgvanybz.supabase.co/functions/v1/percha-rastreo';
+          const respuesta = await fetch(url, {
+            method: 'POST', redirect: 'error', signal: AbortSignal.timeout(150000),
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ accion: 'cola', solo_rastreo: true })
+          });
+          if (!respuesta.ok) throw new Error('Percha no respondió correctamente. HTTP ' + respuesta.status);
+          const { revisadas, fallos } = await respuesta.json();
+          if (!Number.isSafeInteger(revisadas) || revisadas < 0) throw new Error('Respuesta de rastreo inesperada');
+          if (fallos) throw new Error('Falló alguna consulta. Revisar el panel de rastreo de Percha');
+          console.log('Turno de rastreo procesado');
+          JS

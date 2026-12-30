@@ -213,7 +213,7 @@ class _RastreoState extends State<_Rastreo> {
   Future<void> _conectar() async {
     final s = Alcance.leer(context), llave = TextEditingController();
     final ok = await abrirPanel<bool>(context, titulo: 'Rastrear con 17TRACK', ancho: 500, cuerpo: (_) => Builder(builder: (c) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      const Text('Crea tu cuenta en 17TRACK. Una cuenta nueva trae 200 envíos gratis y, cuando se acaban, se compran allí mismo.'), const SizedBox(height: 10),
+      const Text('Conecta tu cuenta de 17TRACK para verificar los envíos aunque falten avisos del celular. Revisa el cupo disponible antes de activar el servicio.'), const SizedBox(height: 10),
       Align(alignment: Alignment.centerLeft, child: OutlinedButton.icon(onPressed: () => s.abrir(Uri.parse('https://api.17track.net/')), icon: const Icon(Icons.open_in_new, size: 18), label: const Text('Abrir 17TRACK'))), const SizedBox(height: 14),
       const Text('Dentro de tu cuenta entra a Settings (Configuración), copia tu llave de seguridad y pégala aquí.'), const SizedBox(height: 14),
       CampoClave('Llave de 17TRACK', llave), const SizedBox(height: 8),
@@ -242,7 +242,7 @@ class _RastreoState extends State<_Rastreo> {
 
   /// La otra forma, con un servicio externo que después se paga.
   Widget _conCuenta(BuildContext context, Sesion s, Mapa? r) {
-    if (r == null) return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('También puedes usar 17TRACK, un servicio externo que trae 200 envíos gratis una sola vez y después se paga. Con tu celular no hace falta.', style: TextStyle(fontSize: 14, color: Tinte.tenue)), TextButton(style: TextButton.styleFrom(padding: EdgeInsets.zero), onPressed: s.activa ? _conectar : null, child: const Text('Usar 17TRACK'))]);
+    if (r == null) return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('17TRACK puede verificar los pedidos en camino cada media hora, incluso si el celular pierde un aviso. Es opcional y usa el cupo de tu cuenta.', style: TextStyle(fontSize: 14, color: Tinte.tenue)), TextButton(style: TextButton.styleFrom(padding: EdgeInsets.zero), onPressed: s.activa ? _conectar : null, child: const Text('Usar 17TRACK'))]);
     final quedan = r['restantes'] == null ? null : entero(r['restantes']);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Aviso(r['error'] != null ? '${r['error']}.' : '17TRACK activado. Se revisa cada media hora${r['leido_at'] == null ? '' : '; la última, el ${momento(r['leido_at'])}'}.', clase: r['error'] != null ? 'alerta' : 'bien'),

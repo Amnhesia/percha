@@ -36,10 +36,12 @@ servir(async (req, c) => {
   const { data, error } = await admin.rpc("rastreo_turno", { p_tienda: tienda }); if (error) throw new Error(error.message);
   const l = data as { tienda: string; llave: string; pedidos: Pendiente[] }[];
   // Una tienda con problemas no detiene a las demás.
-  await Promise.all(l.map(async (t) => { try { await revisar(dep, t); } catch (e) { console.error("rastreo", t.tienda, texto(e)); } }));
-  if (hayCorreo()) {          // si no hay correo configurado, no se marcan como avisados
+  const resultados = await Promise.allSettled(l.map((t) => revisar(dep, t)));
+  const fallos = resultados.filter((r) => r.status === "rejected" || !r.value).length;
+  if (fallos) console.error("No se pudo completar el rastreo de todas las tiendas");
+  if (c.solo_rastreo !== true && hayCorreo()) {
     const r = await admin.rpc("llegadas_por_avisar"); if (r.error) throw new Error(r.error.message);
     await Promise.all((r.data as Record<string, unknown>[]).map((x) => avisar(x).catch((e) => console.error("correo", texto(e)))));
   }
-  return json({ revisadas: l.length });
+  return json(c.solo_rastreo === true ? { revisadas: l.length, fallos } : { revisadas: l.length });
 });

@@ -297,6 +297,7 @@ try {
       debe(await srv.rpc('rastreo_conectar', { p_tienda: T, p_llave: llave, p_restantes: 200 })); ok('el dueño ve su rastreo, el vendedor no', debe(await dueno.from('rastreos').select('restantes'))[0]?.restantes === 200 && debe(await vend.from('rastreos').select('restantes')).length === 0);
       const x = await envia('70000099'); let t = debe(await srv.rpc('rastreo_turno', { p_tienda: T }));
       ok('se pide lo que está en camino, con su llave', t.length === 1 && t[0].llave === llave && t[0].pedidos.some((y) => y.id === x.id && y.orden === '70000099' && !y.registrado) && !/45678912|Juan/.test(JSON.stringify(t)), t); ok('y no dos veces seguidas', debe(await srv.rpc('rastreo_turno', { p_tienda: T })).length === 0);
+      ok('el respaldo no duplica el turno que acaba de tomar el servidor', !debe(await srv.rpc('rastreo_turno', {})).some((z) => z.tienda === T));
       const ev = [{ cuando: new Date().toISOString(), texto: 'En destino', lugar: 'Trujillo' }], llegan = async () => debe(await srv.rpc('llegadas_por_avisar')).filter((n) => n.slug === slug); await llegan(); debe(await srv.from('pedidos').update({ correo: 'comprador@example.com' }).eq('id', x.id).select());
       debe(await anotar(x.id, '70000099', { rastreo: 'llego', eventos: ev, cuando: ev[0].cuando })); const nuevos = await llegan(); ok('al llegar se escribe al comprador una vez', nuevos.length === 1 && nuevos[0].numero === x.numero && nuevos[0].pagado === false && (await llegan()).length === 0, nuevos);
       await falla('la lista de correos es solo del servidor', dueno.rpc('llegadas_por_avisar'), /permission/);
@@ -316,7 +317,16 @@ try {
       z = await manda('Tu envío 80000011 llegó a la agencia Prueba. Recógelo con tu DNI.'); y = await a.ver(); ok('llegó a la agencia, sin contarle al comprador el texto original', z.estado === 'aplicado' && !!y.envio.llego_at && y.envio.estimado === null && y.envio.eventos.map((e) => e.texto).join() === 'Llegó a la agencia,En camino' && !JSON.stringify(y).includes('Recógelo con tu DNI'), y.envio);
       await manda('Tu envío 80000011 está en camino', { fecha: hace(1) }); ok('un aviso atrasado no lo devuelve al camino', (await a.ver()).envio.eventos[0].texto === 'Llegó a la agencia');
       z = await manda('Tu envío llegó a destino'); ok('sin número y recién enviado, no se adivina', z.estado === 'por_reconocer' && !(await b.ver()).envio.llego_at, z); const c = await envia('80000033'); await atras(b, 30); await atras(c, 30);
-      z = await manda('Tu envío llegó a destino.'); ok('sin número y con dos en camino, tampoco', z.estado === 'por_reconocer', z); debe(await dueno.rpc('envio_llego', { p_id: c.id })); z = await manda('¡Tu envío ya llegó a destino!'); ok('sin número pero con uno solo en camino, sí', z.detalle === `Pedido ${b.numero}: llegó a la agencia` && !!(await b.ver()).envio.llego_at, z);
+      z = await manda('Tu envío llegó a destino.'); ok('sin número y con dos en camino, tampoco', z.estado === 'por_reconocer', z); debe(await dueno.rpc('envio_llego', { p_id: c.id })); z = await manda('¡Tu envío ya llegó a destino!'); ok('sin número tampoco se adivina con un único envío', z.estado === 'por_reconocer' && !(await b.ver()).envio.llego_at, z);
+      for (const [fuente, texto] of [
+        ['sms', 'Orden 80000022 entregada'], ['whatsapp', 'Tu envío 80000022 ha sido entregado'],
+        ['app', '¿Tu envío 80000022 fue entregado?'], ['app', 'Si tu pedido 80000022 fue entregado, avísanos'],
+        ['app', 'Tu envío 80000022 todavía no está listo para recoger'],
+        ['app', 'Orden 80000022 pendiente de entrega'], ['app', 'Orden 80000022 será entregada mañana'],
+      ]) {
+        const aviso = await manda(texto, { fuente });
+        ok('se revisa sin avanzar: ' + fuente + ' ' + texto, aviso.estado === 'por_reconocer' && !(await b.ver()).envio.llego_at, aviso);
+      }
       z = await manda('Tu paquete fue entregado'); ok('una entrega sin número nunca se da por hecha', z.estado === 'por_reconocer', z); await b.paga(); z = await manda('Tu envío N° 080000022 fue entregado con éxito'); ok('con número, el pedido pagado se cierra solo', z.estado === 'aplicado' && (await b.ver()).estado === 'entregado', z);
       const final = await ticket((await b.ver()).comprobante_token);
       ok('el aviso automático actualiza el ticket pagado', final?.estado === 'entregado' && final.rastreo === 'entregado' && !!final.entregado && !final.estimado, final);
@@ -360,7 +370,10 @@ try {
       const n = '7' + String(Date.now() % 1e7).padStart(7, '0').slice(0, 6) + '1', a1 = await envia(n), a2 = await envia(n.slice(0, -1) + '0'), revisa = async () => { debe(await srv.from('rastreos').update({ intento_at: null }).eq('tienda_id', T).select()); return fn(vend, 'rastreo', { accion: 'revisar', tienda_id: T }); }, va = async () => (await a1.ver()).envio.rastreo;
       await revisa(); ok('al anotar el envío queda registrado', await va() === 'registrado'); ok('y se ve cuántos quedan', debe(await dueno.from('rastreos').select('restantes'))[0].restantes < 200); await a1.paga(); const visto = []; for (let i = 0; i < 4; i++) { await revisa(); visto.push(await va()); }
       const y = await a1.ver(); ok('avanza solo hasta entregado', visto.join() === 'en_camino,en_camino,llego,entregado' && y.estado === 'entregado' && y.envio.eventos.length === 4 && !!y.pasos.entregado, visto); ok('lo que no aparece sigue esperando', (await a2.ver()).envio.rastreo === 'registrado');
-      debe(await srv.from('rastreos').update({ intento_at: null }).eq('tienda_id', T).select()); r = await fn(anon, 'rastreo', { accion: 'cola' }); ok('la tarea de cada media hora no devuelve nada privado', Object.keys(r).join() === 'revisadas', r); debe(await dueno.rpc('rastreo_desconectar', { p_tienda: T }));
+      debe(await srv.from('rastreos').update({ intento_at: null }).eq('tienda_id', T).select()); r = await fn(anon, 'rastreo', { accion: 'cola' }); ok('la tarea de cada media hora no devuelve nada privado', Object.keys(r).join() === 'revisadas', r);
+      const respaldo = await fn(anon, 'rastreo', { accion: 'cola', solo_rastreo: true });
+      ok('el respaldo de GitHub solo recibe contadores y omite el turno reciente', Object.keys(respaldo).sort().join() === 'fallos,revisadas' && respaldo.revisadas === 0 && respaldo.fallos === 0, respaldo);
+      debe(await dueno.rpc('rastreo_desconectar', { p_tienda: T }));
     }
     debe(await dueno.from('tienda_web').update({ shalom: false, shalom_costo: null, envio_gratis_desde: null, contraentrega: false }).eq('tienda_id', T).select());
   }
