@@ -26,6 +26,8 @@ Después escribe la dirección y la clave **pública** del proyecto en `publico.
 
 **Para actualizar** se usan los mismos dos comandos: `npm run revisar` y `npm run instalar`. Solo se aplica lo nuevo.
 
+Para la actualización de Shalom y Percha Cobros 1.3, consulta [las cuatro migraciones y el SQL consolidado](actualizaciones/20261231-shalom.md).
+
 ## Cómo conviven Percha y ROM Systems
 
 | | Percha | ROM Systems |
