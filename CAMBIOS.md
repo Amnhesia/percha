@@ -4,6 +4,10 @@ Lo más nuevo, primero.
 
 ## 30 de diciembre de 2026
 
+- **Percha Cobros 1.3.** Cada celular queda unido a una sola tienda y no se toman avisos anteriores a la vinculación. Los celulares con la 1.2 siguen vinculados al actualizarse.
+- **Avisos de Shalom más estrictos.** Solo la app de Shalom, con el número de orden o el código, mueve un pedido sola. Los SMS, los WhatsApp y los avisos dudosos quedan por reconocer.
+- El avance del envío también se ve en el comprobante y en su PDF.
+- Cada tienda puede apagar la emisión automática del comprobante.
 - **Documentación completa** en la carpeta `docs`, con capturas de cada parte.
 - **Rastreo propio y gratuito de Shalom.** Percha Cobros 1.2 lee los avisos de Shalom y el pedido avanza solo. Avisos por reconocer, fecha estimada de llegada y botón «Ya lo recogí» para el comprador.
 - **Rastreo con 17TRACK**, opcional, con la cuenta de cada tienda.

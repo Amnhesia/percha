@@ -75,7 +75,7 @@ Pausa Play Protect, descarga la app de nuevo y toca **Actualizar**. **No borres 
 
 Para quien mantiene el código.
 
-Antes de distribuir la versión 1.3, aplica la migración `20261231000000_celular_tienda.sql` junto con sus predecesoras. Los celulares de la versión 1.2 mantienen su vinculación al actualizarse.
+La versión 1.3 necesita en el servidor la migración `20261231000000_celular_tienda.sql` y las anteriores. Los celulares de la versión 1.2 mantienen su vinculación al actualizarse.
 
 1. Sube `versionCode` y `versionName` en `apps/cobros/app/build.gradle.kts` y manda los cambios. GitHub la prueba en un celular virtual y deja el APK sin firmar en la rama `salida-cobros`.
 2. Firma el APK. La llave está en la bóveda de Supabase (`vault.decrypted_secrets`, nombre `percha_cobros_firma`: `p12` en base64 y `clave`).

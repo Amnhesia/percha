@@ -33,7 +33,7 @@
 
 ## Envíos por Shalom
 
-**El rastreo dice «Falta activarlo».** Actualiza Percha Cobros a la versión 1.2, ábrela y toca **Activar el rastreo**.
+**El rastreo dice «Falta activarlo».** Actualiza Percha Cobros a la versión 1.3, ábrela y toca **Activar el rastreo**.
 
 **Está activado y el pedido no avanza.** Comprueba en orden:
 1. La app de Shalom está en ese celular, con la cuenta con la que registras tus envíos.
