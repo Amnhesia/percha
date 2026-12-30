@@ -3,9 +3,9 @@
   "private": true,
   "description": "Percha: gestión, facturación electrónica SUNAT y tienda web para negocios de ropa",
   "scripts": {
-    "supabase": "supabase",
-    "db:push": "supabase db push",
-    "functions:deploy": "supabase functions deploy --use-api"
+    "revisar": "node herramientas/instalar.mjs",
+    "instalar": "node herramientas/instalar.mjs --aplicar",
+    "probar": "node pruebas/demo.mjs"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.4",
