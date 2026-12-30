@@ -5,6 +5,8 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <!-- Para decir si falta instalar la app de Shalom. No da acceso a ella. -->
+    <queries><package android:name="pe.com.shalom.overskull" /></queries>
     <application android:label="Percha Cobros" android:icon="@mipmap/icono" android:allowBackup="false" android:dataExtractionRules="@xml/sin_copias" android:fullBackupContent="false" android:theme="@style/Tema">
         <activity android:name=".Principal" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize">
             <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>

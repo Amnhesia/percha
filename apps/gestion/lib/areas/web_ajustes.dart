@@ -13,6 +13,7 @@ import '../sesion.dart';
 import '../tema.dart';
 import 'constructor.dart' show FaltaGestion;
 import 'constructor_panel.dart' show cambiarLogo;
+import 'pagos.dart' show columnasTelefono, enContacto, paginaApp, vincularCelular;
 
 String? _n(TextEditingController t) => t.text.trim().isEmpty ? null : t.text.trim();
 TextEditingController _c(Sesion s, String k) => TextEditingController(text: s.web[k] == null ? '' : '${s.web[k]}');
@@ -200,31 +201,50 @@ class _RastreoState extends State<_Rastreo> {
 
   Future<void> _conectar() async {
     final s = Alcance.leer(context), llave = TextEditingController();
-    final ok = await abrirPanel<bool>(context, titulo: 'Activar el rastreo automático', ancho: 500, cuerpo: (_) => Builder(builder: (c) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      const Text('Crea tu cuenta en 17TRACK. Una cuenta nueva trae envíos gratis y, cuando se acaban, se compran allí mismo.'), const SizedBox(height: 10),
+    final ok = await abrirPanel<bool>(context, titulo: 'Rastrear con 17TRACK', ancho: 500, cuerpo: (_) => Builder(builder: (c) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const Text('Crea tu cuenta en 17TRACK. Una cuenta nueva trae 200 envíos gratis y, cuando se acaban, se compran allí mismo.'), const SizedBox(height: 10),
       Align(alignment: Alignment.centerLeft, child: OutlinedButton.icon(onPressed: () => s.abrir(Uri.parse('https://api.17track.net/')), icon: const Icon(Icons.open_in_new, size: 18), label: const Text('Abrir 17TRACK'))), const SizedBox(height: 14),
       const Text('Dentro de tu cuenta entra a Settings (Configuración), copia tu llave de seguridad y pégala aquí.'), const SizedBox(height: 14),
       CampoClave('Llave de 17TRACK', llave), const SizedBox(height: 8),
       const Text('Se guarda cifrada y nadie la vuelve a ver. A 17TRACK solo le llega el número de orden de Shalom, sin datos de tus clientes.', style: TextStyle(fontSize: 14, color: Tinte.tenue)), const SizedBox(height: 18),
       BotonEspera('Comprobar y activar', alTocar: () async { await s.s.funcion('rastreo', {'accion': 'conectar', 'tienda_id': s.id, 'llave': llave.text.trim()}); if (c.mounted) Navigator.pop(c, true); }),
     ])));
-    if (ok == true && mounted) { setState(() => vuelta++); avisar(context, 'Rastreo automático activado'); }
+    if (ok == true && mounted) { setState(() => vuelta++); avisar(context, '17TRACK activado'); }
+  }
+
+  void _otra() { if (mounted) setState(() => vuelta++); }
+
+  /// El camino gratuito: Percha Cobros lee los avisos que manda Shalom.
+  Widget _celular(Sesion s, List<Mapa> telefonos) {
+    final leen = [for (final f in telefonos) if (f['shalom_at'] != null) f];
+    if (telefonos.isEmpty) { return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const Text('Percha Cobros lee en tu celular los avisos que te manda Shalom y mueve cada pedido solo. No necesita otra cuenta ni se paga.'), const SizedBox(height: 12),
+      FilledButton.icon(onPressed: s.activa ? () async { await vincularCelular(context); _otra(); } : null, icon: const Icon(Icons.phonelink_ring_outlined, size: 20), label: const Text('Vincular celular')),
+    ]); }
+    if (leen.isEmpty) { return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text('Falta activarlo en ${telefonos.length == 1 ? '${telefonos.first['nombre']}' : 'uno de tus celulares'}:', style: const TextStyle(fontWeight: FontWeight.w600)), const SizedBox(height: 8),
+      for (final (i, t) in const ['Actualiza Percha Cobros a la versión 1.2.', 'Ábrela y toca «Activar el rastreo».', 'Ten ahí la app de Shalom, con la cuenta con la que registras tus envíos y sus notificaciones encendidas.'].indexed) Padding(padding: const EdgeInsets.only(bottom: 6), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [SizedBox(width: 24, child: Text('${i + 1}.')), Expanded(child: Text(t))])),
+      const SizedBox(height: 8), Wrap(spacing: 10, runSpacing: 10, children: [FilledButton.icon(onPressed: () => s.abrir(Uri.parse(paginaApp)), icon: const Icon(Icons.open_in_new, size: 18), label: const Text('Actualizar la app')), OutlinedButton(onPressed: _otra, child: const Text('Ya lo activé'))]),
+    ]); }
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 8, children: [for (final f in leen) enContacto(f['shalom_at']) ? Aviso('Activado en ${f['nombre']}. Último contacto: ${momento(f['shalom_at'])}.', clase: 'bien') : Aviso('${f['nombre']} dejó de leer los avisos de Shalom el ${momento(f['shalom_at'])}. Revisa que esté encendido, con internet y con Percha Cobros sin ahorro de batería.')]);
+  }
+
+  /// La otra forma, con un servicio externo que después se paga.
+  Widget _conCuenta(BuildContext context, Sesion s, Mapa? r) {
+    if (r == null) return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('También puedes usar 17TRACK, un servicio externo que trae 200 envíos gratis una sola vez y después se paga. Con tu celular no hace falta.', style: TextStyle(fontSize: 14, color: Tinte.tenue)), TextButton(style: TextButton.styleFrom(padding: EdgeInsets.zero), onPressed: s.activa ? _conectar : null, child: const Text('Usar 17TRACK'))]);
+    final quedan = r['restantes'] == null ? null : entero(r['restantes']);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Aviso(r['error'] != null ? '${r['error']}.' : '17TRACK activado. Se revisa cada media hora${r['leido_at'] == null ? '' : '; la última, el ${momento(r['leido_at'])}'}.', clase: r['error'] != null ? 'alerta' : 'bien'),
+      if (quedan != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text(quedan == 1 ? 'Te queda 1 envío en 17TRACK.' : 'Te quedan $quedan envíos en 17TRACK.', style: TextStyle(color: quedan < 10 ? Tinte.mal : Tinte.tenue))), const SizedBox(height: 14),
+      Wrap(spacing: 10, runSpacing: 10, children: [OutlinedButton(onPressed: _conectar, child: const Text('Cambiar llave')), TextButton(style: TextButton.styleFrom(foregroundColor: Tinte.mal), onPressed: () async { if (await confirmar(context, titulo: '¿Apagar 17TRACK?', texto: 'Seguirá el rastreo con tu celular, si lo tienes activado.', si: 'Apagar', peligro: true) && context.mounted && await intentar(context, () => s.s.rpc('rastreo_desconectar', {'p_tienda': s.id})) && mounted) setState(() => vuelta++); }, child: const Text('Apagar'))]),
+    ]);
   }
 
   @override
-  Widget build(BuildContext context) {
-    final s = Alcance.de(context);
-    return Hoja(titulo: 'Rastreo automático de Shalom', nota: 'El pedido cambia solo: en camino, en la agencia y entregado. El cliente lo ve en su enlace.', hijo: Leer<List<Mapa>>(vuelta: vuelta, alto: 60, que: (s) => s.s.leer('rastreos', campos: 'tienda_id,restantes,error,leido_at', iguales: {'tienda_id': s.id}), ver: (_, l, _) {
-      final r = l.firstOrNull;
-      if (r == null) return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('Sin activarlo, tú marcas en cada pedido cuándo llegó a la agencia.', style: TextStyle(color: Tinte.tenue)), const SizedBox(height: 12), OutlinedButton.icon(onPressed: s.activa ? _conectar : null, icon: const Icon(Icons.autorenew, size: 20), label: const Text('Activar el rastreo automático'))]);
-      final quedan = r['restantes'] == null ? null : entero(r['restantes']);
-      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Aviso(r['error'] != null ? '${r['error']}.' : 'Activado. Se revisa cada media hora${r['leido_at'] == null ? '' : '; la última, el ${momento(r['leido_at'])}'}.', clase: r['error'] != null ? 'alerta' : 'bien'),
-        if (quedan != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text(quedan == 1 ? 'Te queda 1 envío en 17TRACK.' : 'Te quedan $quedan envíos en 17TRACK.', style: TextStyle(color: quedan < 10 ? Tinte.mal : Tinte.tenue))), const SizedBox(height: 14),
-        Wrap(spacing: 10, runSpacing: 10, children: [OutlinedButton(onPressed: _conectar, child: const Text('Cambiar llave')), TextButton(style: TextButton.styleFrom(foregroundColor: Tinte.mal), onPressed: () async { if (await confirmar(context, titulo: '¿Apagar el rastreo automático?', texto: 'Volverás a marcar tú cuándo llega cada paquete.', si: 'Apagar', peligro: true) && context.mounted && await intentar(context, () => s.s.rpc('rastreo_desconectar', {'p_tienda': s.id})) && mounted) setState(() => vuelta++); }, child: const Text('Apagar'))]),
-      ]);
-    }));
-  }
+  Widget build(BuildContext context) => Hoja(titulo: 'Rastreo automático de Shalom', nota: 'El pedido cambia solo: en camino, en la agencia y entregado. El cliente lo ve en su enlace.', hijo: Leer<(List<Mapa>, List<Mapa>)>(vuelta: vuelta, alto: 60, que: (s) async {
+    final l = await Future.wait([s.s.leer('telefonos_pago', campos: columnasTelefono, iguales: {'tienda_id': s.id, 'activo': true}, orden: 'created_at'), s.s.leer('rastreos', campos: 'tienda_id,restantes,error,leido_at', iguales: {'tienda_id': s.id})]);
+    return ([for (final f in l[0]) if (f['vinculado_at'] != null) f], l[1]);
+  }, ver: (c, d, _) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [_celular(Alcance.de(c), d.$1), const Divider(height: 30), _conCuenta(c, Alcance.de(c), d.$2.firstOrNull)])));
 }
 
 /// El QR que descargas de tu Yape o de tu banco.

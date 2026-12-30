@@ -53,6 +53,16 @@ String fechaIso(DateTime d) => '${d.year}-${dosDigitos(d.month)}-${dosDigitos(d.
 /// "28 dic"
 String fechaCorta(DateTime d) => '${d.day} ${meses[d.month - 1]}';
 
+/// "el 2 ene" o "entre el 2 y el 4 ene", para decir cuándo debería llegar algo. Vacío si no hay fechas.
+String entreDias(Object? desde, Object? hasta) {
+  final a = DateTime.tryParse('$desde'), b = DateTime.tryParse('$hasta');
+  if (a == null || b == null) return '';
+  return a == b ? 'el ${fechaCorta(b)}' : 'entre el ${a.month == b.month ? a.day : fechaCorta(a)} y el ${fechaCorta(b)}';
+}
+
+/// Si ese día ya terminó en Perú.
+bool yaPaso(Object? dia) { final d = DateTime.tryParse('$dia'); return d != null && hoyLima().isAfter(DateTime.utc(d.year, d.month, d.day)); }
+
 /// "28 dic, 14:05" a partir de un instante de la base de datos.
 String momento(Object? iso) {
   final d = DateTime.tryParse('$iso');

@@ -88,7 +88,7 @@ class Principal : Activity() {
             escrito = campo.text.toString()
             if (escrito.count { it.isLetterOrDigit() } != 8) { falla = "El código tiene 8 letras o números."; pintar(true) } else unir(escrito)
         }.isEnabled = !uniendo
-        texto("Percha Cobros solo mira los avisos de Yape y de los bancos con Plin. De cada pago recibido manda a tu tienda el monto, el nombre y el código de seguridad. No lee tus mensajes ni guarda tus claves. La cámara solo se usa para el QR.", TENUE, 13.5f)
+        texto("Percha Cobros solo mira los avisos de Yape y de los bancos con Plin. De cada pago recibido manda a tu tienda el monto, el nombre y el código de seguridad. No lee tus mensajes ni guarda tus claves. Si activas el rastreo de envíos, también mira los avisos de Shalom. La cámara solo se usa para el QR.", TENUE, 13.5f)
     }
 
     private fun unir(codigo: String) {
@@ -142,6 +142,7 @@ class Principal : Activity() {
             tarjeta("Para que no se duerma", "Algunos celulares cierran las apps para ahorrar batería. Busca Percha Cobros y elige «Sin restricciones» o «No optimizar».")
             boton("Abrir ajustes de batería", false) { abrir(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
         }
+        if (a.usaShalom || a.shalom) shalom()
         val l = Cola.de(this).ultimos()
         subtitulo("Últimos pagos")
         if (l.isEmpty()) texto("Aquí saldrá cada Yape o Plin que recibas. Pide que te yapeen S/ 1 para probar.")
@@ -156,9 +157,35 @@ class Principal : Activity() {
         desvincular()
     }
 
+    // ---------- Shalom ----------
+    private fun shalom() {
+        if (!a.shalom) {
+            tarjeta("Rastrea tus envíos por Shalom, gratis", "Percha Cobros leerá los avisos de la app de Shalom, y los SMS y WhatsApp que te escriba Shalom, para que tus pedidos avancen solos. De los demás mensajes solo comprueba si son de Shalom; si no lo son, los ignora.")
+            boton("Activar el rastreo") { a.shalom = true; EscuchaPagos.repasar(); Servidor.enviar(this); pintar() }
+            return
+        }
+        subtitulo("Envíos por Shalom")
+        if (runCatching { packageManager.getPackageInfo(Envios.SHALOM, 0) }.isFailure) {
+            tarjeta("Falta la app de Shalom", "Instálala en este celular, entra con la cuenta con la que registras tus envíos y permite sus notificaciones.")
+            boton("Instalar la app de Shalom") { tienda(Envios.SHALOM) }
+        }
+        val l = Cola.de(this).ultimosEnvios()
+        if (l.isEmpty()) texto("Rastreo activado. Aquí saldrá cada aviso que mande Shalom. Deja encendidas las notificaciones de su app.")
+        l.forEach { f ->
+            val v = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = caja(Color.WHITE, 0xFFDDE4E0.toInt()); setPadding(dp(14), dp(11), dp(14), dp(11)) }
+            fun linea(t: String, s: Float, c: Int, fuerte: Boolean = false) = v.addView(TextView(this).apply { text = t; textSize = s; setTextColor(c); if (fuerte) typeface = Typeface.DEFAULT_BOLD })
+            linea(if (f.estado == "pendiente") "Por enviar a la tienda" else f.detalle.ifEmpty { "Recibido" }, 16f, TINTA, true)
+            linea(f.envio.texto, 14.5f, TENUE); linea(hora(f.fecha), 14.5f, TENUE)
+            poner(v, arriba = 8)
+        }
+        boton("Dejar de leer los avisos de Shalom", false) { a.shalom = false; Servidor.enviar(this); pintar() }
+    }
+
+    private fun tienda(paquete: String) = try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$paquete"))) } catch (_: Exception) { abrir(Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=$paquete"))) }
+
     private fun desvincular() = boton("Desvincular este celular", false) {
         AlertDialog.Builder(this).setTitle("¿Desvincular?").setMessage("Los pagos dejarán de confirmarse solos. También quítalo en Percha.").setNegativeButton("Cancelar", null)
-            .setPositiveButton("Desvincular") { _, _ -> a.llave = null; a.error = ""; Cola.de(this).vaciar(); Tarea.parar(this); pintar() }.show()
+            .setPositiveButton("Desvincular") { _, _ -> a.llave = null; a.error = ""; a.shalom = false; a.usaShalom = false; Cola.de(this).vaciar(); Tarea.parar(this); pintar() }.show()
     }
 
     // ---------- Piezas ----------

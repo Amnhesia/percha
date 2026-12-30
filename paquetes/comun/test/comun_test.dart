@@ -11,6 +11,14 @@ import 'package:material_ui/material_ui.dart';
 import 'ayuda.dart';
 
 void main() {
+  test('cuándo debería llegar un envío', () {
+    expect(entreDias('2027-01-02', '2027-01-04'), 'entre el 2 y el 4 ene');
+    expect(entreDias('2026-12-31', '2027-01-02'), 'entre el 31 dic y el 2 ene');
+    expect(entreDias('2027-01-02', '2027-01-02'), 'el 2 ene');
+    expect(entreDias(null, null), '');
+    expect((yaPaso(fechaIso(hoyLima())), yaPaso(fechaIso(hoyLima().subtract(const Duration(days: 1)))), yaPaso(null)), (false, true, false));
+  });
+
   test('montos', () {
     expect(soles(1234567.895), 'S/ 1,234,567.90');
     expect(soles(-0.001), 'S/ 0.00');

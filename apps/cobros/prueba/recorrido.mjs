@@ -1,5 +1,5 @@
 // Recorre la app en un emulador de Android con un "Yape" de mentira y un servidor de mentira.
-// Lo que importa: que mande el pago una sola vez, solo sus datos, y que no salga nada más del celular.
+// Lo que importa: que mande el pago una sola vez, solo sus datos, y que no salga nada más del celular. Lo mismo con los avisos de Shalom.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -13,15 +13,17 @@ const busca = async (re, seg = 12) => { for (let i = 0; i < seg; i++) { const l 
 const toca = async (re) => { const n = await busca(re); sh(`input tap ${n.x} ${n.y}`); await espera(700); };
 
 // ---------- Servidor de mentira ----------
-const pedidos = []; let encendido = true;
+const pedidos = []; let encendido = true, usa = false;
 const servidor = http.createServer((q, r) => { let c = ''; q.on('data', (d) => (c += d)); q.on('end', () => {
   if (!encendido) return q.socket.destroy();
   const d = JSON.parse(c || '{}'), f = q.url.split('/').pop(); pedidos.push({ f, d, perfil: q.headers['content-profile'] }); r.setHeader('Content-Type', 'application/json');
   if (f === 'telefono_vincular') { if (d.p_codigo.replace(/\W/g, '') !== 'ABCD2345') { r.statusCode = 400; return r.end(JSON.stringify({ message: 'El código no existe o ya venció. Pide otro en Percha' })); } return r.end(JSON.stringify({ llave: 'llave-de-prueba', tienda: 'Retama', nombre: 'Caja' })); }
+  if (f === 'telefono_avisos') return r.end(JSON.stringify({ usa, avisos: d.p_avisos.map((a) => ({ clave: a.clave, estado: 'aplicado', detalle: /llegó/.test(a.texto) ? 'Pedido 31: llegó a la agencia' : 'Pedido 31: en camino' })) }));
   r.end(JSON.stringify(d.p_pagos.map((p, i) => ({ clave: p.clave, estado: p.monto === '45.00' ? 'por_asignar' : 'asignado', detalle: p.monto === '45.00' ? 'Nadie tiene pendiente ese monto' : `Pedido ${20 + i}` })))); }); });
 await new Promise((r) => servidor.listen(8099, '0.0.0.0', r));
 const pagos = () => pedidos.filter((p) => p.f === 'telefono_pagos').flatMap((p) => p.d.p_pagos);
-const aviso = (id, texto, paquete = YAPE) => sh(`am broadcast -f 0x20 -n ${paquete}/pe.percha.falsa.Aviso --ei id ${id} --es texto '${texto}'`);
+const aviso = (id, texto, paquete = YAPE, titulo = '') => sh(`am broadcast -f 0x20 -n ${paquete}/pe.percha.falsa.Aviso --ei id ${id} --es texto '${texto}'${titulo ? ` --es titulo '${titulo}'` : ''}`);
+const envios = () => pedidos.filter((p) => p.f === 'telefono_avisos').flatMap((p) => p.d.p_avisos), lee = () => pedidos.filter((p) => p.f === 'telefono_avisos').at(-1)?.d.p_lee, llegan = async (n, seg = 25) => { for (let i = 0; i < seg && envios().length < n; i++) await espera(1000); return envios(); };
 const llega = async (n, seg = 25) => { for (let i = 0; i < seg && pagos().length < n; i++) await espera(1000); return pagos(); };
 
 try {
@@ -53,6 +55,21 @@ try {
   // Sin el permiso no debe decirle a la tienda que sigue escuchando; al recuperarlo, vuelve solo.
   const latidos = () => pedidos.filter((x) => x.f === 'telefono_pagos').length; sh(`cmd notification disallow_listener ${APP}/${APP}.EscuchaPagos`); await espera(4000); const antes = latidos(); try { sh(`cmd jobscheduler run -f ${APP} 1`); } catch { /* ya corría */ } await espera(6000);
   ok('sin permiso no dice que escucha', latidos() === antes, [antes, latidos()]); sh(`cmd notification allow_listener ${APP}/${APP}.EscuchaPagos`); for (let i = 0; i < 20 && latidos() === antes; i++) await espera(1000); ok('al recuperarlo avisa a la tienda', latidos() > antes); const van = pagos().length; aviso(10, 'LUZ VEGA te envió un pago por S/ 3. El cód. de seguridad es: 415'); p = await llega(van + 1); ok('y vuelve a leer pagos', p.at(-1)?.monto === '3.00', p.at(-1));
+
+  // ---------- Los avisos de Shalom: solo si la tienda lo usa y la persona lo activa ----------
+  const SHALOM = 'pe.com.shalom.overskull', WA = 'com.whatsapp', baja = async (re) => { for (let i = 0; i < 6; i++) { if (nodos().some((n) => re.test(n.texto))) return; sh('input swipe 540 1700 540 900 250'); await espera(600); } }, sube = () => sh('input swipe 540 700 540 2000 120');
+  ok('sin envíos por Shalom, la app ni lo menciona', lee() === false && !nodos().some((n) => /Shalom/.test(n.texto)), lee());
+  usa = true; sh('input keyevent KEYCODE_HOME'); await espera(800); sh(`am start -W -n ${APP}/.Principal`); await espera(3000); await baja(/^Activar el rastreo$/); await busca(/^Activar el rastreo$/); foto('8-shalom-activar');
+  ok('sin la app de Shalom instalada, igual se ofrece', true); await toca(/^Activar el rastreo$/); await baja(/^Instalar la app de Shalom$/); await busca(/^Instalar la app de Shalom$/); foto('9-falta-shalom'); ok('y dice que falta instalarla', true);
+  adb('install', '-g', `${S}/shalom-debug.apk`); await espera(2500); sh(`am start -W -n ${APP}/.Principal`); await toca(/^Dejar de leer los avisos de Shalom$/); await espera(2000); await baja(/^Activar el rastreo$/); await busca(/^Activar el rastreo$/); ok('se puede dejar de leer', lee() === false);
+  aviso(20, 'Tu envío 80000011 está en tránsito', SHALOM, 'Shalom'); await espera(5000); ok('apagado, un aviso de Shalom no sale del celular', envios().length === 0, envios());
+  await toca(/^Activar el rastreo$/); let v = await llegan(1); ok('al activarlo se lee también lo que estaba en la barra', v.length === 1 && v[0].fuente === 'app' && v[0].texto === 'Tu envío 80000011 está en tránsito' && lee() === true, [v, lee()]); ok('con lo justo', Object.keys(v[0]).sort().join() === 'clave,fecha,fuente,texto', v[0]);
+  aviso(21, 'Tu envío 80000011 llegó a la agencia. Clave de recojo: 4821', SHALOM, 'Shalom'); v = await llegan(2); ok('la clave de recojo se tapa antes de salir', v[1]?.texto === 'Tu envío 80000011 llegó a la agencia. Clave de recojo: ****', v);
+  aviso(22, 'Tu envío 80000011 llegó a la agencia. Clave de recojo: 4821', SHALOM, 'Shalom'); aviso(23, 'Tu código de verificación es 445566', SHALOM, 'Shalom'); aviso(24, 'Te mandé tu envío por Shalom, orden 80000099', WA, 'Rosa Quispe'); aviso(25, 'Tu envío 80000099 llegó', 'com.otra.app', 'Shalom'); await espera(6000);
+  ok('el repetido, los códigos de acceso, los amigos y otras apps no salen', envios().length === 2 && !/445566|80000099|Rosa/.test(JSON.stringify(pedidos)), envios());
+  aviso(26, 'Tu envío 80000011 ya salió hacia su destino', WA, 'Shalom Empresarial'); v = await llegan(3); ok('un WhatsApp de Shalom sobre un envío sí', v[2]?.fuente === 'whatsapp', v);
+  encendido = false; aviso(27, 'Tu envío 80000022 está en tránsito', SHALOM, 'Shalom'); await espera(5000); encendido = true; const pagosAntes = pagos().length; aviso(28, 'LUIS ROJAS te envió un pago por S/ 12. El cód. de seguridad es: 640'); await llega(pagosAntes + 1); v = await llegan(4); ok('sin conexión se guarda y sale después, sin estorbar a los pagos', v.length === 4 && /80000022/.test(v[3].texto) && pagos().length === pagosAntes + 1, [v, pagos().length]);
+  await espera(1500); sube(); await baja(/Pedido 31: llegó a la agencia/); await busca(/Pedido 31: llegó a la agencia/); foto('10-shalom'); ok('la pantalla dice qué pasó con cada aviso', true);
 } catch (e) { mal.push(`se detuvo: ${e.message}`); console.log(e.stack); try { foto('se-detuvo'); fs.writeFileSync(`${S}/registro.txt`, adb('logcat', '-d', '-t', '400')); } catch { /* sin emulador */ } }
 console.log(`\n${bien} correctas, ${mal.length} con problemas`); mal.forEach((m) => console.log(' -', m));
 fs.writeFileSync(`${S}/resultado.txt`, `${bien} correctas, ${mal.length} con problemas\n${mal.join('\n')}`);

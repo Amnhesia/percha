@@ -29,13 +29,47 @@ class _PantallaPedidosState extends State<PantallaPedidos> {
     final s = Alcance.de(context);
     return Pantalla(titulo: 'Pedidos de la web', nota: 'Los nuevos aparecen solos y suenan.', hijos: [
       Opciones(ver, const {'curso': 'En curso', 'entregado': 'Entregados', 'cancelado': 'Cancelados'}, (v) => setState(() { ver = v; vuelta++; })), const SizedBox(height: 16),
-      Leer<List<Mapa>>(vuelta: '$vuelta/${s.vueltaPedidos}', que: (s) => s.s.leer('pedidos', campos: '*,pedido_items(*),reservas(cantidad),pedido_pagos(*)', iguales: {'tienda_id': s.id, if (ver != 'curso') 'estado': ver}, filtros: [if (ver == 'curso') ('estado', 'in', '(nuevo,preparando,listo,enviado)')], orden: 'created_at', desc: ver != 'curso', limite: 200), ver: (_, l, _) {
+      Leer<(List<Mapa>, List<Mapa>)>(vuelta: '$vuelta/${s.vueltaPedidos}', que: (s) async { final r = await Future.wait([s.s.leer('pedidos', campos: '*,pedido_items(*),reservas(cantidad),pedido_pagos(*)', iguales: {'tienda_id': s.id, if (ver != 'curso') 'estado': ver}, filtros: [if (ver == 'curso') ('estado', 'in', '(nuevo,preparando,listo,enviado)')], orden: 'created_at', desc: ver != 'curso', limite: 200),
+        if (ver == 'curso' && s.web['shalom'] == true) s.s.leer('avisos_envio', campos: 'id,texto,lectura,recibido_at,pedido_id', iguales: {'tienda_id': s.id, 'estado': 'por_reconocer'}, orden: 'recibido_at', desc: true, limite: 20)]); return (r[0], r.length > 1 ? r[1] : <Mapa>[]); }, ver: (_, d, _) {
+        final l = d.$1;
         if (l.isEmpty) return Hoja(hijo: Vacio(silueta: 'vestido', texto: ver != 'curso' ? 'Aquí no hay pedidos todavía.' : (s.enLinea ? 'No hay pedidos en curso. Comparte el enlace de tu web para recibir el primero.' : 'Cuando publiques tu web, los pedidos llegarán aquí.'), accion: s.enLinea && ver == 'curso' ? OutlinedButton.icon(onPressed: () => copiar(context, s.enlaceWeb(), 'Enlace copiado'), icon: const Icon(Icons.copy, size: 19), label: const Text('Copiar el enlace de mi web')) : null));
         const orden = ['nuevo', 'preparando', 'listo', 'enviado', 'entregado', 'cancelado'];
         final x = [...l]; if (ver == 'curso') x.sort((a, b) => orden.indexOf('${a['estado']}').compareTo(orden.indexOf('${b['estado']}')));
-        return Campos([for (final p in x) _Pedido(p, _otra, key: ValueKey(p['id']))], minimo: 380, separa: 16);
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [if (d.$2.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 16), child: _AvisosShalom(d.$2, l, _otra)), Campos([for (final p in x) _Pedido(p, _otra, key: ValueKey(p['id']))], minimo: 380, separa: 16)]);
       }),
     ]);
+  }
+}
+
+/// Lo que avisó Shalom y no se supo de qué pedido era: se elige con un toque.
+class _AvisosShalom extends StatelessWidget {
+  const _AvisosShalom(this.avisos, this.pedidos, this.otra);
+  final List<Mapa> avisos, pedidos;
+  final VoidCallback otra;
+
+  Future<void> _elegir(BuildContext c, Mapa a) async {
+    final s = Alcance.leer(c), van = [for (final p in pedidos) if (p['courier'] == 'shalom' && p['estado'] == 'enviado' && p['envio_at'] != null) p]..sort((x, y) => (x['id'] == a['pedido_id'] ? 0 : 1) - (y['id'] == a['pedido_id'] ? 0 : 1));
+    var dice = a['lectura'] == 'registrado' ? 'en_camino' : a['lectura'] as String?;
+    final hecho = await abrirPanel<bool>(c, titulo: '¿De qué pedido es este aviso?', ancho: 500, cuerpo: (_) => StatefulBuilder(builder: (c, pintar) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text('«${a['texto']}»'), const SizedBox(height: 18), const Text('Qué dice', style: TextStyle(fontWeight: FontWeight.w600)), const SizedBox(height: 8),
+      Opciones<String?>(dice, const {'en_camino': 'Va en camino', 'llego': 'Llegó a la agencia', 'entregado': 'Ya se entregó', 'problema': 'Hay un problema'}, (v) => pintar(() => dice = v)), const SizedBox(height: 18),
+      Text(van.isEmpty ? 'No tienes pedidos enviados por Shalom.' : 'Toca el pedido', style: const TextStyle(fontWeight: FontWeight.w600)), const SizedBox(height: 8),
+      for (final p in van) Padding(padding: const EdgeInsets.only(bottom: 10), child: OutlinedButton(style: OutlinedButton.styleFrom(alignment: Alignment.centerLeft, padding: const EdgeInsets.all(14)), onPressed: () async {
+        if (dice == null) return avisar(c, 'Elige primero qué dice el aviso.', mal: true);
+        if (await intentar(c, () => s.s.rpc('resolver_aviso', {'p_id': a['id'], 'p_pedido': p['id'], 'p_lectura': dice})) && c.mounted) Navigator.pop(c, true);
+      }, child: Dos('Pedido ${p['numero']}, ${p['nombre']}', 'Orden ${p['envio_orden']}, agencia ${(p['agencia'] as Map?)?['nombre'] ?? ''}. Enviado el ${momento(p['envio_at'])}'))),
+    ])));
+    if (hecho == true && c.mounted) { avisar(c, 'Pedido actualizado'); otra(); }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = Alcance.leer(context);
+    return Hoja(titulo: 'Avisos de Shalom por reconocer', nota: 'Llegaron a tu celular y no se sabe de qué pedido son. Se borran solos en 7 días.', relleno: 0, hijo: Padding(padding: const EdgeInsets.only(top: 10), child: Column(children: [
+      for (final a in avisos) Fila(celdas: [Dos('${a['texto']}', momento(a['recibido_at'])), Wrap(spacing: 8, runSpacing: 4, children: [
+        FilledButton(onPressed: s.activa ? () => _elegir(context, a) : null, child: const Text('Elegir pedido')), TextButton(onPressed: () async { if (await intentar(context, () => s.s.rpc('resolver_aviso', {'p_id': a['id']}), listo: 'Aviso descartado')) otra(); }, child: const Text('Descartar')),
+      ])]),
+    ])));
   }
 }
 
@@ -102,6 +136,10 @@ class _Pedido extends StatelessWidget {
     if (p['envio_rastreo'] == 'registrado') return 'Rastreo automático activado, todavía sin movimientos.';
     return u == null ? null : 'Shalom: ${[u['texto'], if ('${u['lugar'] ?? ''}'.isNotEmpty) u['lugar'], if (u['cuando'] != null) momento(u['cuando'])].join(', ')}';
   }
+
+  /// Cuándo debería llegar, y si ya se pasó. Sin una fecha estimada, se avisa a los 5 días.
+  String? get _llegada => p['estado'] != 'enviado' || p['envio_llego_at'] != null || entreDias(p['envio_desde'], p['envio_hasta']).isEmpty ? null : 'Debería llegar ${entreDias(p['envio_desde'], p['envio_hasta'])}.';
+  bool get _demora => p['estado'] == 'enviado' && p['envio_at'] != null && p['envio_llego_at'] == null && p['envio_aviso'] == null && (p['envio_hasta'] != null ? yaPaso(p['envio_hasta']) : DateTime.now().difference(DateTime.parse('${p['envio_at']}')).inDays >= 5);
 
   /// Lo que pide el formulario de Shalom, listo para pegar.
   String get _paraShalom => [
@@ -223,6 +261,8 @@ class _Pedido extends StatelessWidget {
       Text('Recoge ${p['recibe_nombre']}, ${p['recibe_doc']}'),
       if (p['envio_at'] != null) Padding(padding: const EdgeInsets.only(top: 4), child: Text('Orden ${p['envio_orden']}, código ${p['envio_codigo']}${p['envio_clave'] == null ? '' : ', clave ${p['envio_clave']}'}${p['envio_llego_at'] == null ? '' : '. En la agencia desde el ${momento(p['envio_llego_at'])}'}', style: const TextStyle(fontWeight: FontWeight.w600))),
       if (_rastreo != null) Padding(padding: const EdgeInsets.only(top: 4), child: Text(_rastreo!, style: const TextStyle(fontSize: 14, color: Tinte.tenue))),
+      if (_llegada != null && !_demora) Padding(padding: const EdgeInsets.only(top: 4), child: Text(_llegada!, style: const TextStyle(fontSize: 14, color: Tinte.tenue))),
+      if (_demora) const Padding(padding: EdgeInsets.only(top: 8), child: Aviso('Ya debería haber llegado. Toca «Rastrear» para comprobarlo en Shalom.')),
       if (p['envio_aviso'] != null && p['estado'] == 'enviado') Padding(padding: const EdgeInsets.only(top: 8), child: Aviso('${p['envio_aviso']}.')),
       if (!const ['entregado', 'cancelado'].contains(p['estado'])) Wrap(children: [
         if (p['envio_at'] == null) TextButton(onPressed: () { Clipboard.setData(ClipboardData(text: _paraShalom)); avisar(context, 'Datos copiados'); }, child: const Text('Copiar datos para Shalom'))
@@ -260,7 +300,7 @@ class _Pedido extends StatelessWidget {
           ] else if (const ['nuevo', 'preparando'].contains(estado)) OutlinedButton(onPressed: () => _mover(context, envio ? 'enviado' : 'listo'), child: Text(envio ? 'Ya salió' : 'Está listo')),
           if (pagado) FilledButton(onPressed: () => _mover(context, 'entregado'), child: const Text('Entregado')),
         ],
-        OutlinedButton.icon(onPressed: () => _shalom && estado == 'enviado' && p['envio_at'] != null ? _waShalom(context, p, llego: p['envio_llego_at'] != null) : !pagado && !cerrado ? _wa(context, p['pago_at'] != null ? 'pedido_confirmado' : _abonado > 0 ? 'pedido_parte' : 'pedido_pendiente', 'Escribir al cliente') : _wa(context, const {'listo': 'pedido_listo', 'enviado': 'pedido_enviado', 'entregado': 'pedido_entregado'}[estado] ?? 'pedido_confirmado', 'Escribir al cliente'), icon: const IconoWhatsapp(t: 19, color: Color(0xFF1B7F4B)), label: const Text('WhatsApp')),
+        OutlinedButton.icon(onPressed: () => _shalom && estado == 'enviado' && p['envio_at'] != null ? _waShalom(context, p, llego: p['envio_llego_at'] != null) : !pagado && !cerrado ? _wa(context, p['pago_at'] != null ? 'pedido_confirmado' : _abonado > 0 ? 'pedido_parte' : 'pedido_pendiente', 'Escribir al cliente') : _wa(context, const {'listo': 'pedido_listo', 'enviado': 'pedido_enviado', 'entregado': 'pedido_entregado'}[estado] ?? 'pedido_confirmado', 'Escribir al cliente'), icon: const IconoWhatsapp(t: 19, color: Color(0xFF1B7F4B)), label: Text(_shalom && estado == 'enviado' && p['envio_llego_at'] != null ? 'Avisar que llegó' : 'WhatsApp')),
         if (envio && !_shalom && !cerrado) OutlinedButton(onPressed: () => s.abrir(Uri.parse('https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent('$direccion, Perú')}')), child: const Text('Mapa')),
         if (s.activa && !pagado && !cerrado) TextButton(style: TextButton.styleFrom(foregroundColor: Tinte.mal), onPressed: () async { final m = await pedirTexto(context, titulo: '¿Cancelar el pedido ${p['numero']}?', etiqueta: 'Motivo', si: 'Cancelar pedido', ayuda: 'El cliente lo verá en el seguimiento.${_abonado > 0 ? ' Ya pagó ${soles(_abonado)}: tendrás que devolverlos.' : ''}', peligro: true); if (m != null && context.mounted) await _mover(context, 'cancelado', motivo: m); }, child: const Text('Cancelar')),
       ]),

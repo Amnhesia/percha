@@ -14,8 +14,12 @@ import '../piezas/qr.dart';
 import '../sesion.dart';
 import '../tema.dart';
 
-const _columnasTelefono = 'id,nombre,modelo,activo,vinculado_at,visto_at,created_at';
-bool _vivo(Mapa f) => f['visto_at'] != null && DateTime.now().toUtc().difference(DateTime.parse('${f['visto_at']}').toUtc()).inMinutes < 45;
+const columnasTelefono = 'id,nombre,modelo,activo,vinculado_at,visto_at,shalom_at,created_at';
+/// La página para instalar o actualizar Percha Cobros.
+String get paginaApp => Config.tiendaWeb.replaceFirst(RegExp(r'tienda/$'), 'app/');
+/// La app avisa cada 15 minutos que sigue ahí.
+bool enContacto(Object? cuando) => cuando != null && DateTime.now().toUtc().difference(DateTime.parse('$cuando').toUtc()).inMinutes < 45;
+bool _vivo(Mapa f) => enContacto(f['visto_at']);
 String _app(Object? a) => nombresMedio[a] ?? '$a';
 
 class PantallaPagos extends StatefulWidget {
@@ -53,7 +57,7 @@ class _PantallaPagosState extends State<PantallaPagos> {
     final s = Alcance.de(context), solo = s.web['aprueba_solo'] != false;
     return Pantalla(titulo: 'Yape y Plin', nota: 'Tu celular avisa cuando llega un pago y el pedido se aprueba solo.', ancho: 980, hijos: [
       Leer<(List<Mapa>, List<Mapa>)>(vuelta: vuelta, que: (s) async {
-        final r = await Future.wait([s.s.leer('telefonos_pago', campos: _columnasTelefono, iguales: {'tienda_id': s.id}, orden: 'created_at'), s.s.leer('pagos_recibidos', campos: '*,pedidos!pagos_recibidos_pedido_id_fkey(numero,nombre)', iguales: {'tienda_id': s.id}, orden: 'recibido_at', desc: true, limite: 60)]);
+        final r = await Future.wait([s.s.leer('telefonos_pago', campos: columnasTelefono, iguales: {'tienda_id': s.id}, orden: 'created_at'), s.s.leer('pagos_recibidos', campos: '*,pedidos!pagos_recibidos_pedido_id_fkey(numero,nombre)', iguales: {'tienda_id': s.id}, orden: 'recibido_at', desc: true, limite: 60)]);
         return (r[0], r[1]);
       }, ver: (_, d, _) {
         final telefonos = [for (final f in d.$1) if (f['vinculado_at'] != null) f], faltan = [for (final g in d.$2) if (g['estado'] == 'por_asignar') g], hechos = [for (final g in d.$2) if (g['estado'] != 'por_asignar') g];
@@ -109,7 +113,7 @@ class _CodigoState extends State<_Codigo> {
     super.initState();
     reloj = Timer.periodic(const Duration(seconds: 3), (_) async {
       try {
-        final f = (await Alcance.leer(context).s.leer('telefonos_pago', campos: _columnasTelefono, iguales: {'id': widget.r['id']})).firstOrNull;
+        final f = (await Alcance.leer(context).s.leer('telefonos_pago', campos: columnasTelefono, iguales: {'id': widget.r['id']})).firstOrNull;
         if (mounted && f?['vinculado_at'] != null) { reloj?.cancel(); Navigator.pop(context, true); }
       } catch (_) {/* se vuelve a mirar en 3 segundos */}
     });
@@ -120,7 +124,7 @@ class _CodigoState extends State<_Codigo> {
   @override
   Widget build(BuildContext context) {
     // El código va después del #: esa parte de la dirección no se manda a ningún servidor.
-    final s = Alcance.leer(context), k = '${widget.r['codigo']}', enlace = '${Config.tiendaWeb.replaceFirst(RegExp(r'tienda/$'), 'app/')}#$k', codigo = '${k.substring(0, 4)} ${k.substring(4)}';
+    final s = Alcance.leer(context), k = '${widget.r['codigo']}', enlace = '$paginaApp#$k', codigo = '${k.substring(0, 4)} ${k.substring(4)}';
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       const Text('En el celular de la tienda, abre Percha Cobros y toca «Escanear el código QR».', style: TextStyle(fontSize: 16.5)), const SizedBox(height: 16),
       Center(child: CodigoQr(enlace, nombre: 'Código QR para vincular el celular')), const SizedBox(height: 14),

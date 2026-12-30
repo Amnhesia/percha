@@ -47,8 +47,8 @@ export function interpretar(info: J, desde: string, ahora = Date.now()): Omit<Le
 
 const deA = <T>(l: T[], n: number) => Array.from({ length: Math.ceil(l.length / n) }, (_, i) => l.slice(i * n, i * n + n));
 
-/** Registra lo nuevo y lee lo demás. Devuelve los pedidos que acaban de llegar a su agencia. */
-export async function revisar(dep: Dep, t: { tienda: string; llave: string; pedidos: Pendiente[] | null }): Promise<J[]> {
+/** Registra lo nuevo, lee lo demás y anota en los pedidos lo que diga. */
+export async function revisar(dep: Dep, t: { tienda: string; llave: string; pedidos: Pendiente[] | null }): Promise<void> {
   const pedidos = t.pedidos ?? [], lista: Lectura[] = [], de = (n: string) => pedidos.filter((p) => p.orden === n), otras = (n: string, x: Omit<Lectura, "id" | "orden">) => { for (const p of de(n)) lista.push({ id: p.id, orden: n, ...x }); };
   const vacio = { eventos: null, aviso: null, cuando: null }, unicos = (l: Pendiente[]) => [...new Set(l.map((p) => p.orden))];
   let error: string | null = null, quedan: number | null = null;
@@ -73,5 +73,4 @@ export async function revisar(dep: Dep, t: { tienda: string; llave: string; pedi
   } catch (e) { if (!(e instanceof ErrorRastreo)) throw e; error = e.status === 422 ? e.message : `${e.message}. Se vuelve a intentar solo`; }
   const r = await dep.rpc("rastreo_anotar", { p_tienda: t.tienda, p_lista: lista, p_restantes: quedan, p_error: error });
   if (r.error) throw new Error(r.error.message);
-  return (r.data as J[]) ?? [];
 }

@@ -86,7 +86,7 @@ class _PaginaPedidoState extends State<PaginaPedido> {
       if (!cancelado && !pagado && x['reservado'] != null) Padding(padding: const EdgeInsets.only(top: 18), child: _Nota(x['reservado'] == true ? 'Tus prendas están guardadas${estado == 'nuevo' && x['reserva_hasta'] != null ? ' hasta el ${momento(x['reserva_hasta'])}' : ''}.' : 'El tiempo para guardar tus prendas terminó. Escríbenos antes de pagar para confirmar que siguen disponibles.', x['reservado'] == true ? Icons.bookmark_added_outlined : Icons.info_outline)),
       if (empresa && x['ruc_existe'] == false && x['comprobante'] == null && !cancelado) Padding(padding: const EdgeInsets.only(top: 14), child: _Nota('El RUC ${x['documento']} no figura en SUNAT. Escríbenos el correcto para darte tu factura.', Icons.error_outline)),
       if (x['pago'] != null && metodo != 'contraentrega') _CuadroPago(token: widget.token, x: x, ahora: ahora, falta: falta, aviso: aviso, alCambiar: leer),
-      if (envioShalom != null && !cancelado && estado != 'entregado') _EnvioShalom(x: x, envio: envioShalom, falta: pagado ? 0 : falta),
+      if (envioShalom != null && !cancelado && estado != 'entregado') _EnvioShalom(token: widget.token, x: x, envio: envioShalom, falta: pagado ? 0 : falta, alCambiar: leer),
       _Enlace(enlace: enlace, numero: '${x['numero']}'),
       const SizedBox(height: 34), Semantics(header: true, child: Text('Estado de tu compra', style: s.titulo('S'))), const SizedBox(height: 16),
       _Pasos(x: x, d: d, cancelado: cancelado),
@@ -159,13 +159,25 @@ class _Enlace extends StatelessWidget {
 
 /// Los datos del ticket de Shalom: con el número y el código se rastrea; con la clave se recoge.
 class _EnvioShalom extends StatelessWidget {
-  const _EnvioShalom({required this.x, required this.envio, required this.falta});
+  const _EnvioShalom({required this.token, required this.x, required this.envio, required this.falta, required this.alCambiar});
+  final String token;
+  final Future<void> Function() alCambiar;
   final Mapa x;
   final Map envio;
   final double falta;
+
+  /// El pedido se cierra con su comprobante emitido, y cuando el paquete ya pudo llegar.
+  bool get _puedeCerrar { final salio = DateTime.tryParse('${(x['pasos'] as Map?)?['enviado']}'); return x['estado'] == 'enviado' && x['comprobante'] != null && (envio['llego_at'] != null || salio != null && DateTime.now().difference(salio).inHours >= 24); }
+
+  Future<void> _recogido(BuildContext context, Control c) async {
+    final si = await showDialog<bool>(context: context, builder: (d) => AlertDialog(backgroundColor: c.estilo.fondo, surfaceTintColor: Colors.transparent, shape: RoundedRectangleBorder(borderRadius: c.estilo.radio), title: Text('¿Ya tienes tu paquete?', style: c.estilo.titulo('S')), content: const Text('Confírmalo solo cuando lo tengas en tus manos. Tu pedido quedará como entregado.'), actions: [TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Todavía no')), FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Sí, lo tengo'))]));
+    if (si != true) return;
+    try { await c.rpc('pedido_recogido', {'p_token': token}); if (context.mounted) avisar(context, 'Gracias por avisarnos'); await alCambiar(); } on ErrorServidor catch (e) { if (context.mounted) avisar(context, e.mensaje); }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final c = Alcance.de(context), s = c.estilo, clave = envio['clave'], movimientos = listaDe(envio['eventos']);
+    final c = Alcance.de(context), s = c.estilo, clave = envio['clave'], movimientos = listaDe(envio['eventos']), estimado = envio['estimado'] as List? ?? const [];
     Widget dato(String n, String v, {bool grande = false}) => Padding(padding: const EdgeInsets.only(right: 28, top: 12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(n, style: s.cuerpo(t: 14, color: s.tenue)),
       Row(mainAxisSize: MainAxisSize.min, children: [Text(v, style: s.cuerpo(t: grande ? 30 : 22, peso: 700)), IconButton(tooltip: 'Copiar $n', onPressed: () { Clipboard.setData(ClipboardData(text: v)); avisar(context, 'Copiado'); }, icon: const Icon(Icons.copy, size: 18))]),
@@ -173,6 +185,7 @@ class _EnvioShalom extends StatelessWidget {
     return Container(margin: const EdgeInsets.only(top: 28), padding: const EdgeInsets.all(22), width: double.infinity, decoration: BoxDecoration(color: s.suave, borderRadius: s.radio), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text('Tu envío por Shalom', style: s.titulo('S')),
       Wrap(children: [dato('N.° de orden', '${envio['orden']}'), dato('Código de orden', '${envio['codigo']}')]),
+      if (estimado.length == 2) Padding(padding: const EdgeInsets.only(top: 14), child: Text(yaPaso(estimado[1]) ? 'Está demorando más de lo normal. Escríbenos si necesitas ayuda.' : 'Debería llegar ${entreDias(estimado[0], estimado[1])}.', style: s.cuerpo(peso: 600))),
       if (movimientos.isNotEmpty) ...[
         const SizedBox(height: 16), Text('Movimientos', style: s.cuerpo(peso: 700)),
         for (final (i, m) in movimientos.indexed) Padding(padding: const EdgeInsets.only(top: 8), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -181,7 +194,10 @@ class _EnvioShalom extends StatelessWidget {
         ])),
         const SizedBox(height: 6),
       ] else if (envio['rastreo'] == 'registrado') Padding(padding: const EdgeInsets.only(top: 12), child: Text('Aquí verás cada movimiento de tu paquete en cuanto Shalom lo informe.', style: s.cuerpo(t: 15, color: s.tenue))),
-      const SizedBox(height: 10), OutlinedButton.icon(onPressed: () => c.abrir(Uri.parse(rastreoShalom)), icon: const Icon(Icons.open_in_new, size: 18), label: const Text('Rastrear en la web de Shalom')),
+      const SizedBox(height: 10), Wrap(spacing: 10, runSpacing: 10, children: [
+        if (_puedeCerrar) FilledButton.icon(onPressed: () => _recogido(context, c), icon: const Icon(Icons.check, size: 20), label: const Text('Ya lo recogí')),
+        OutlinedButton.icon(onPressed: () => c.abrir(Uri.parse(rastreoShalom)), icon: const Icon(Icons.open_in_new, size: 18), label: const Text('Rastrear en la web de Shalom')),
+      ]),
       if (clave != null) ...[dato('Clave de recojo', '$clave', grande: true), Text('Dásela solo a quien va a recoger, y únicamente en la agencia.', style: s.cuerpo(t: 15))]
       else if (envio['con_clave'] == true) Padding(padding: const EdgeInsets.only(top: 14), child: _Nota('Te faltan ${soles(falta)}. Cuando completes el pago verás aquí tu clave de recojo: sin ella Shalom no entrega el paquete.', Icons.lock_outline)),
       if (x['flete_destino'] == true) Padding(padding: const EdgeInsets.only(top: 10), child: Text('El envío se lo pagas a Shalom al recoger.', style: s.cuerpo(t: 15))),

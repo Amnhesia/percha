@@ -452,6 +452,33 @@ void main() {
     });
   }
 
+  testWidgets('envío por Shalom: cuándo debería llegar y «Ya lo recogí»', (t) async {
+    String dia(int n) => fechaIso(hoyLima().add(Duration(days: n)));
+    String hace(int h) => DateTime.now().toUtc().subtract(Duration(hours: h)).toIso8601String();
+    final x = Tienda()..respuestas['pedido_recogido'] = null;
+    Mapa con(Mapa envio, {int horas = 2, Object? comprobante}) => {...dato('pedido'), 'estado': 'enviado', 'courier': 'shalom', 'flete_destino': true, 'costo_envio': 0, 'pagado': comprobante != null, 'abonos': <Object>[], 'pasos': {'enviado': hace(horas)}, 'pago': null, 'comprobante': comprobante, 'comprobante_token': null,
+      'recibe': {'nombre': 'Juan', 'documento': '•••••912'}, 'agencia': {'nombre': 'Av Tahuantinsuyo'}, 'envio': {'orden': '12345678', 'codigo': 'C7P9', 'llego_at': null, 'con_clave': false, 'clave': null, 'eventos': <Object>[], ...envio}};
+    final comprobante = {'tipo': '03', 'serie': 'B001', 'numero': 5, 'estado': 'aceptado', 'prueba': false, 'cuando': hace(3)};
+    x.respuestas['pedido_publico'] = con({'estimado': [dia(1), dia(3)]}, comprobante: comprobante);
+    await abrir(t, '/retama/pedido/abc', tamano: const Size(360, 740), tienda: x);
+    expect(find.text('Debería llegar ${entreDias(dia(1), dia(3))}.'), findsOneWidget);
+    expect(find.text('Ya lo recogí'), findsNothing, reason: 'acaba de salir');
+    Future<void> luego(Mapa p) async { x.respuestas['pedido_publico'] = p; await t.pump(const Duration(seconds: 20)); await asentar(t); }
+    await luego(con({'estimado': [dia(-3), dia(-1)]}, horas: 90));
+    expect(find.textContaining('Está demorando más de lo normal'), findsOneWidget);
+    expect(find.text('Ya lo recogí'), findsNothing, reason: 'sin pagar no se cierra');
+    await luego(con({'llego_at': hace(1)}, comprobante: comprobante));
+    await tocar(t, find.text('Ya lo recogí'));
+    await tocar(t, find.text('Todavía no'));
+    expect(x.llamadas.where((l) => l.$1 == 'pedido_recogido'), isEmpty);
+    await tocar(t, find.text('Ya lo recogí'));
+    x.respuestas['pedido_publico'] = {...con({'llego_at': hace(1)}, comprobante: comprobante), 'estado': 'entregado'};
+    await tocar(t, find.text('Sí, lo tengo'));
+    expect(x.llamadas.lastWhere((l) => l.$1 == 'pedido_recogido').$2, {'p_token': 'abc'});
+    expect(find.textContaining('Tu pedido fue entregado'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
   testWidgets('si otro comprador acaba de consultar, se insiste solo; y si ya escribe su nombre, no', (t) async {
     final x = Tienda()..respuestas[consulta] = {'fuente': null, 'ocupado': true};
     await abrir(t, '/retama/bolsa', tienda: x, bolsa: {varianteConStock['id'] as String: 1});

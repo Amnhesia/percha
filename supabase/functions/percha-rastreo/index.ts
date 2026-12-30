@@ -1,4 +1,5 @@
-// Los envíos por Shalom se actualizan solos, con la cuenta de 17TRACK de cada tienda.
+// Los envíos por Shalom: el correo de «ya llegó» y, si la tienda conectó su cuenta, el rastreo de 17TRACK.
+// El rastreo gratuito no pasa por aquí: lo manda Percha Cobros a percha.telefono_avisos.
 //   conectar { tienda_id, llave }   dueño o administrador
 //   revisar  { tienda_id }          el equipo, al anotar un envío
 //   cola                            la tarea de cada media hora. No recibe datos ni devuelve nada privado: la base decide a quién le toca.
@@ -11,7 +12,6 @@ const escapar = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<":
 
 // deno-lint-ignore no-explicit-any
 async function avisar(x: any) {
-  if (!x.correo || !hayCorreo()) return;
   const enlace = `${TIENDA}#/${x.slug}/pedido/${x.token}`, lineas = [`Hola, ${x.nombre}.`, `Tu pedido N.° ${x.numero} de ${x.tienda} ya está en la agencia ${x.agencia} de Shalom.`, x.direccion ?? "", "Quien recoge debe llevar su documento original. Hazlo dentro de 48 horas: después Shalom cobra por guardarlo.",
     x.pagado ? "Tu clave de recojo está en la página de tu pedido:" : "Cuando completes tu pago verás tu clave de recojo en la página de tu pedido:"].filter(Boolean);
   await enviarCorreo(x.correo, `Tu pedido de ${x.tienda} ya llegó a la agencia`, `${lineas.join("\n\n")}\n${enlace}`,
@@ -36,6 +36,10 @@ servir(async (req, c) => {
   const { data, error } = await admin.rpc("rastreo_turno", { p_tienda: tienda }); if (error) throw new Error(error.message);
   const l = data as { tienda: string; llave: string; pedidos: Pendiente[] }[];
   // Una tienda con problemas no detiene a las demás.
-  await Promise.all(l.map(async (t) => { try { for (const x of await revisar(dep, t)) await avisar(x).catch((e) => console.error("correo", texto(e))); } catch (e) { console.error("rastreo", t.tienda, texto(e)); } }));
+  await Promise.all(l.map(async (t) => { try { await revisar(dep, t); } catch (e) { console.error("rastreo", t.tienda, texto(e)); } }));
+  if (hayCorreo()) {          // si no hay correo configurado, no se marcan como avisados
+    const r = await admin.rpc("llegadas_por_avisar"); if (r.error) throw new Error(r.error.message);
+    await Promise.all((r.data as Record<string, unknown>[]).map((x) => avisar(x).catch((e) => console.error("correo", texto(e)))));
+  }
   return json({ revisadas: l.length });
 });
