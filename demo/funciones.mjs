@@ -7,6 +7,7 @@ import '../supabase/functions/percha-consulta-documento/index.ts';
 import '../supabase/functions/percha-acceso/index.ts';
 import '../supabase/functions/percha-culqi/index.ts';
 import '../supabase/functions/percha-agencias/index.ts';
+import '../supabase/functions/percha-rastreo/index.ts';
 
-const [sunat, equipo, archivo, consulta, acceso, culqi, agencias] = globalThis.Deno.registro;
-export default { 'percha-sunat': sunat, 'percha-equipo': equipo, 'percha-archivo-cpe': archivo, 'percha-consulta-documento': consulta, 'percha-acceso': acceso, 'percha-culqi': culqi, 'percha-agencias': agencias };
+const [sunat, equipo, archivo, consulta, acceso, culqi, agencias, rastreo] = globalThis.Deno.registro;
+export default { 'percha-sunat': sunat, 'percha-equipo': equipo, 'percha-archivo-cpe': archivo, 'percha-consulta-documento': consulta, 'percha-acceso': acceso, 'percha-culqi': culqi, 'percha-agencias': agencias, 'percha-rastreo': rastreo };

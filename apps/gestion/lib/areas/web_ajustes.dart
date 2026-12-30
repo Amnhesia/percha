@@ -129,6 +129,7 @@ class _WebEntregasState extends State<WebEntregas> {
         ],
         if (zonas.isNotEmpty || shalom && shalomCobra) Padding(padding: const EdgeInsets.only(top: 16), child: Align(alignment: Alignment.centerLeft, child: SizedBox(width: 280, child: CampoMonto('Envío gratis desde', gratis, ayuda: 'Vacío = siempre se cobra')))),
       ])),
+      if (shalom) ...const [SizedBox(height: 18), _Rastreo()],
       const SizedBox(height: 18),
       Hoja(titulo: 'Reserva de prendas', nota: 'Cuando entra un pedido, sus prendas se guardan y nadie más las puede comprar.', hijo: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         const Text('Se guardan mientras paga', style: TextStyle(fontWeight: FontWeight.w600)), const SizedBox(height: 8),
@@ -182,6 +183,45 @@ class _CulqiState extends State<_Culqi> {
         Aviso(pruebas ? 'Conectado en modo de pruebas: se paga con tarjetas de prueba y no se mueve dinero.' : 'Conectado. Tus clientes ya pueden pagar con tarjeta o Yape.', clase: pruebas ? 'alerta' : 'bien'), const SizedBox(height: 14),
         Text('Para que ningún pago se pierda si se corta el internet, crea en CulqiPanel un webhook de «charge.creation.succeeded» con esta dirección:', style: const TextStyle(color: Tinte.tenue)), const SizedBox(height: 4), SelectableText('${Config.url}/functions/v1/percha-culqi?accion=aviso', style: const TextStyle(fontWeight: FontWeight.w600)), const SizedBox(height: 14),
         Wrap(spacing: 10, runSpacing: 10, children: [OutlinedButton(onPressed: _conectar, child: Text(pruebas ? 'Pasar a producción' : 'Cambiar llaves')), TextButton(style: TextButton.styleFrom(foregroundColor: Tinte.mal), onPressed: () async { if (await confirmar(context, titulo: '¿Desconectar Culqi?', texto: 'Tu web dejará de ofrecer pago con tarjeta.', si: 'Desconectar', peligro: true) && context.mounted && await intentar(context, () => s.s.rpc('culqi_quitar', {'p_tienda': s.id})) && mounted) setState(() => vuelta++); }, child: const Text('Desconectar'))]),
+      ]);
+    }));
+  }
+}
+
+/// Los envíos de Shalom se actualizan solos con la cuenta de 17TRACK de la tienda.
+class _Rastreo extends StatefulWidget {
+  const _Rastreo();
+  @override
+  State<_Rastreo> createState() => _RastreoState();
+}
+
+class _RastreoState extends State<_Rastreo> {
+  int vuelta = 0;
+
+  Future<void> _conectar() async {
+    final s = Alcance.leer(context), llave = TextEditingController();
+    final ok = await abrirPanel<bool>(context, titulo: 'Activar el rastreo automático', ancho: 500, cuerpo: (_) => Builder(builder: (c) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const Text('Crea tu cuenta en 17TRACK. Una cuenta nueva trae envíos gratis y, cuando se acaban, se compran allí mismo.'), const SizedBox(height: 10),
+      Align(alignment: Alignment.centerLeft, child: OutlinedButton.icon(onPressed: () => s.abrir(Uri.parse('https://api.17track.net/')), icon: const Icon(Icons.open_in_new, size: 18), label: const Text('Abrir 17TRACK'))), const SizedBox(height: 14),
+      const Text('Dentro de tu cuenta entra a Settings (Configuración), copia tu llave de seguridad y pégala aquí.'), const SizedBox(height: 14),
+      CampoClave('Llave de 17TRACK', llave), const SizedBox(height: 8),
+      const Text('Se guarda cifrada y nadie la vuelve a ver. A 17TRACK solo le llega el número de orden de Shalom, sin datos de tus clientes.', style: TextStyle(fontSize: 14, color: Tinte.tenue)), const SizedBox(height: 18),
+      BotonEspera('Comprobar y activar', alTocar: () async { await s.s.funcion('rastreo', {'accion': 'conectar', 'tienda_id': s.id, 'llave': llave.text.trim()}); if (c.mounted) Navigator.pop(c, true); }),
+    ])));
+    if (ok == true && mounted) { setState(() => vuelta++); avisar(context, 'Rastreo automático activado'); }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = Alcance.de(context);
+    return Hoja(titulo: 'Rastreo automático de Shalom', nota: 'El pedido cambia solo: en camino, en la agencia y entregado. El cliente lo ve en su enlace.', hijo: Leer<List<Mapa>>(vuelta: vuelta, alto: 60, que: (s) => s.s.leer('rastreos', campos: 'tienda_id,restantes,error,leido_at', iguales: {'tienda_id': s.id}), ver: (_, l, _) {
+      final r = l.firstOrNull;
+      if (r == null) return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('Sin activarlo, tú marcas en cada pedido cuándo llegó a la agencia.', style: TextStyle(color: Tinte.tenue)), const SizedBox(height: 12), OutlinedButton.icon(onPressed: s.activa ? _conectar : null, icon: const Icon(Icons.autorenew, size: 20), label: const Text('Activar el rastreo automático'))]);
+      final quedan = r['restantes'] == null ? null : entero(r['restantes']);
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Aviso(r['error'] != null ? '${r['error']}.' : 'Activado. Se revisa cada media hora${r['leido_at'] == null ? '' : '; la última, el ${momento(r['leido_at'])}'}.', clase: r['error'] != null ? 'alerta' : 'bien'),
+        if (quedan != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text(quedan == 1 ? 'Te queda 1 envío en 17TRACK.' : 'Te quedan $quedan envíos en 17TRACK.', style: TextStyle(color: quedan < 10 ? Tinte.mal : Tinte.tenue))), const SizedBox(height: 14),
+        Wrap(spacing: 10, runSpacing: 10, children: [OutlinedButton(onPressed: _conectar, child: const Text('Cambiar llave')), TextButton(style: TextButton.styleFrom(foregroundColor: Tinte.mal), onPressed: () async { if (await confirmar(context, titulo: '¿Apagar el rastreo automático?', texto: 'Volverás a marcar tú cuándo llega cada paquete.', si: 'Apagar', peligro: true) && context.mounted && await intentar(context, () => s.s.rpc('rastreo_desconectar', {'p_tienda': s.id})) && mounted) setState(() => vuelta++); }, child: const Text('Apagar'))]),
       ]);
     }));
   }

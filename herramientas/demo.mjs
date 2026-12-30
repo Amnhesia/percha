@@ -13,7 +13,7 @@ fs.rmSync(destino, { recursive: true, force: true }); fs.mkdirSync(destino, { re
 
 // 1. Programas. La edición da nombre a la base de cada navegador: mientras no cambie, se conserva lo que alguien probó y solo
 // se le suman las migraciones nuevas. Cámbiala si cambia la tienda de muestra o una migración ya publicada.
-const EDICION = '3', partes = esquema();
+const EDICION = '4', partes = esquema();
 const comun = { bundle: true, format: 'esm', platform: 'browser', target: 'es2022', minify: true, logLevel: 'error', plugins: [deno], external: ['node:*'] };
 await Promise.all([['pagina', 'demo'], ['trabajador', 'trabajador'], ['funciones', 'funciones']].map(([de, a]) => build({ ...comun, entryPoints: [en('demo', `${de}.mjs`)], outfile: path.join(destino, `${a}.js`) })));
 fs.writeFileSync(path.join(destino, 'demo.js'), fs.readFileSync(path.join(destino, 'demo.js'), 'utf8').replace('__VERSION__', EDICION));

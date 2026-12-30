@@ -76,7 +76,7 @@ class _PaginaPedidoState extends State<PaginaPedido> {
     final total = decimal(x['total']), abonado = decimal(x['abonado']), falta = x['falta'] == null ? total : decimal(x['falta']), ahora = x['parte'] == null ? falta : decimal(x['parte']), enlace = c.enlace('pedido/${widget.token}');
     String aviso() => redactar('pago', {'tienda': d.nombre, 'cliente': '${x['nombre']}', 'total': soles(ahora), 'pedido': '${x['numero']}', 'enlace': enlace}, propios: d.mensajes);
     final llego = estado == 'enviado' && envioShalom?['llego_at'] != null;
-    final resumen = cancelado ? 'Motivo: ${x['motivo_cancelacion']}' : !pagado ? (abonado > 0 ? 'Recibimos ${soles(abonado)}. Te faltan ${soles(falta)}.' : shalom && estado == 'enviado' ? 'Tu pedido ya ${llego ? 'está en la agencia' : 'salió por Shalom'}. Falta tu pago.' : metodo == 'contraentrega' ? 'Pagas ${soles(total)} al recibirlo.' : 'Falta tu pago para confirmarlo.')
+    final resumen = cancelado ? 'Motivo: ${x['motivo_cancelacion']}' : !pagado ? (abonado > 0 ? 'Recibimos ${soles(abonado)}. Te faltan ${soles(falta)}.' : shalom && estado == 'enviado' ? '${envioShalom?['rastreo'] == 'entregado' ? 'Shalom ya entregó tu pedido' : 'Tu pedido ya ${llego ? 'está en la agencia' : 'salió por Shalom'}'}. Falta tu pago.' : metodo == 'contraentrega' ? 'Pagas ${soles(total)} al recibirlo.' : 'Falta tu pago para confirmarlo.')
         : llego ? 'Tu pedido ya está en la agencia. Recógelo con ${envioShalom!['clave'] == null ? 'el documento de quien recoge' : 'el documento de quien recoge y tu clave'}.'
         : switch (estado) { 'listo' => 'Tu pago está completo y tu pedido te espera en la tienda.', 'enviado' => 'Tu pago está completo y tu pedido va en camino.', 'entregado' => 'Tu pedido fue entregado. Gracias por tu compra.', _ => 'Tu pago está completo. Estamos preparando tu pedido.' };
     return MarcoWeb(titulo: 'Pedido ${x['numero']}', mensaje: aviso, hijo: Align(alignment: Alignment.topLeft, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 720), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -165,7 +165,7 @@ class _EnvioShalom extends StatelessWidget {
   final double falta;
   @override
   Widget build(BuildContext context) {
-    final c = Alcance.de(context), s = c.estilo, clave = envio['clave'];
+    final c = Alcance.de(context), s = c.estilo, clave = envio['clave'], movimientos = listaDe(envio['eventos']);
     Widget dato(String n, String v, {bool grande = false}) => Padding(padding: const EdgeInsets.only(right: 28, top: 12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(n, style: s.cuerpo(t: 14, color: s.tenue)),
       Row(mainAxisSize: MainAxisSize.min, children: [Text(v, style: s.cuerpo(t: grande ? 30 : 22, peso: 700)), IconButton(tooltip: 'Copiar $n', onPressed: () { Clipboard.setData(ClipboardData(text: v)); avisar(context, 'Copiado'); }, icon: const Icon(Icons.copy, size: 18))]),
@@ -173,6 +173,14 @@ class _EnvioShalom extends StatelessWidget {
     return Container(margin: const EdgeInsets.only(top: 28), padding: const EdgeInsets.all(22), width: double.infinity, decoration: BoxDecoration(color: s.suave, borderRadius: s.radio), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text('Tu envío por Shalom', style: s.titulo('S')),
       Wrap(children: [dato('N.° de orden', '${envio['orden']}'), dato('Código de orden', '${envio['codigo']}')]),
+      if (movimientos.isNotEmpty) ...[
+        const SizedBox(height: 16), Text('Movimientos', style: s.cuerpo(peso: 700)),
+        for (final (i, m) in movimientos.indexed) Padding(padding: const EdgeInsets.only(top: 8), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Container(width: 18, height: 24, margin: const EdgeInsets.only(right: 10), alignment: Alignment.center, child: Icon(i == 0 ? Icons.radio_button_checked : Icons.circle, size: i == 0 ? 18 : 8, color: i == 0 ? s.primario : s.tenue)),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('${m['texto']}', style: s.cuerpo(peso: i == 0 ? 600 : 400)), if ('${m['lugar'] ?? ''}'.isNotEmpty || m['cuando'] != null) Text([if ('${m['lugar'] ?? ''}'.isNotEmpty) '${m['lugar']}', if (m['cuando'] != null) momento(m['cuando'])].join(', '), style: s.cuerpo(t: 14, color: s.tenue))])),
+        ])),
+        const SizedBox(height: 6),
+      ] else if (envio['rastreo'] == 'registrado') Padding(padding: const EdgeInsets.only(top: 12), child: Text('Aquí verás cada movimiento de tu paquete en cuanto Shalom lo informe.', style: s.cuerpo(t: 15, color: s.tenue))),
       const SizedBox(height: 10), OutlinedButton.icon(onPressed: () => c.abrir(Uri.parse(rastreoShalom)), icon: const Icon(Icons.open_in_new, size: 18), label: const Text('Rastrear en la web de Shalom')),
       if (clave != null) ...[dato('Clave de recojo', '$clave', grande: true), Text('Dásela solo a quien va a recoger, y únicamente en la agencia.', style: s.cuerpo(t: 15))]
       else if (envio['con_clave'] == true) Padding(padding: const EdgeInsets.only(top: 14), child: _Nota('Te faltan ${soles(falta)}. Cuando completes el pago verás aquí tu clave de recojo: sin ella Shalom no entrega el paquete.', Icons.lock_outline)),

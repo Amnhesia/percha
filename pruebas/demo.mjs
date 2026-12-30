@@ -8,6 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { crearServidor, instalar } from '../demo/nucleo.mjs';
 import { sunatSimulada } from '../demo/sunat.mjs';
+import { rastreoFalso } from './rastreo_falso.mjs';
 import { deno, esquema, RAIZ } from '../herramientas/demo-piezas.mjs';
 
 const URL_ = 'http://localhost/demo', red = globalThis.fetch;
@@ -25,6 +26,7 @@ const atender = crearServidor({ pg, funciones: async () => funciones, archivos: 
 globalThis.fetch = async (a, b) => {
   const r = a instanceof Request && !b ? a : new Request(a, b);
   if (r.url.startsWith(URL_ + '/')) return atender(r, r.url.slice(URL_.length + 1));
+  if (r.url.startsWith('https://api.17track.net/')) return rastreoFalso(r.url, r.headers.get('17token'), await r.text());
   if (r.url.startsWith('https://api.datos.org.pe/')) { const dni = r.url.split('/').pop(); return Response.json({ dni, nombres: ['', 'UNO', 'DOS', 'TRES'][Number(dni)], apellido_paterno: 'PRUEBA', apellido_materno: '&Ntilde;AHUI' }); }
   if (/sunat\.gob\.pe/.test(r.url)) return sunatSimulada(r.url, await r.text());
   return red(r);

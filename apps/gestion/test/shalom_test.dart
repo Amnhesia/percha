@@ -91,4 +91,34 @@ void main() {
       expect(t.takeException(), isNull);
     });
   }
+
+  testWidgets('el rastreo automático: se activa con la llave y se ve cómo va', (t) async {
+    final f = ServidorFalso()..respuestas['rastreo'] = <String, dynamic>{'revisadas': 1};
+    f.tablas['tienda_web']!.first['shalom'] = true;
+    await abrir(t, '/web/entregas', servidor: f, tamano: const Size(390, 3000));
+    await tocar(t, find.text('Activar el rastreo automático'));
+    await t.enterText(find.widgetWithText(TextField, 'Llave de 17TRACK'), ' ABCDEF0123456789ABCDEF0123456789 ');
+    f.tablas['rastreos']!.add({'tienda_id': 't1', 'restantes': 200, 'error': null, 'leido_at': '2026-12-30T15:09:00Z'});
+    await tocar(t, find.text('Comprobar y activar'));
+    expect(f.llamadas.lastWhere((l) => l.$1 == 'rastreo').$2, {'accion': 'conectar', 'tienda_id': 't1', 'llave': 'ABCDEF0123456789ABCDEF0123456789'});
+    expect(find.textContaining('Activado. Se revisa cada media hora; la última, el'), findsOneWidget);
+    expect(find.text('Te quedan 200 envíos en 17TRACK.'), findsOneWidget);
+    f.tablas['rastreos'] = [];
+    await tocar(t, find.text('Apagar'));
+    await tocar(t, find.widgetWithText(FilledButton, 'Apagar'));
+    expect(f.llamadas.where((l) => l.$1 == 'rastreo_desconectar'), hasLength(1));
+    expect(find.text('Activar el rastreo automático'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('el pedido muestra lo que informa Shalom y lo que hay que revisar', (t) async {
+    final f = ServidorFalso(), base = {'estado': 'enviado', 'envio_orden': '12345678', 'envio_codigo': 'C7P9', 'envio_at': '2026-12-29T15:00:00Z'};
+    f.tablas['pedidos'] = [pedido(f, {...base, 'envio_rastreo': 'en_camino', 'envio_eventos': [{'cuando': '2026-12-30T08:00:00Z', 'texto': 'En tránsito', 'lugar': 'Chimbote'}]}), {...pedido(f, {...base, 'envio_rastreo': 'registrado', 'envio_eventos': <Object>[], 'envio_aviso': 'El rastreo todavía no encuentra este envío'}), 'id': 'o9', 'numero': 99}];
+    await abrir(t, '/ventas/pedidos', servidor: f, tamano: const Size(390, 3000));
+    expect(find.textContaining('Shalom: En tránsito, Chimbote, 30 dic'), findsOneWidget);
+    expect(find.text('Rastreo automático activado, todavía sin movimientos.'), findsOneWidget);
+    expect(find.text('El rastreo todavía no encuentra este envío.'), findsOneWidget);
+    expect(find.text('Llegó a la agencia'), findsNWidgets(2), reason: 'se puede marcar a mano igual');
+    expect(t.takeException(), isNull);
+  });
 }

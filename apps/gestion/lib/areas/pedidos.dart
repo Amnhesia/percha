@@ -96,6 +96,13 @@ class _Pedido extends StatelessWidget {
   String get _lugar => {for (final k in ['distrito', 'provincia', 'departamento']) if ('${_agencia[k] ?? ''}'.isNotEmpty) '${_agencia[k]}'}.join(', ');
   bool get _pagado => p['comprobante_id'] != null || p['pago_at'] != null;
 
+  /// Lo último que informó el rastreo automático.
+  String? get _rastreo {
+    final u = listaDe(p['envio_eventos']).firstOrNull;
+    if (p['envio_rastreo'] == 'registrado') return 'Rastreo automático activado, todavía sin movimientos.';
+    return u == null ? null : 'Shalom: ${[u['texto'], if ('${u['lugar'] ?? ''}'.isNotEmpty) u['lugar'], if (u['cuando'] != null) momento(u['cuando'])].join(', ')}';
+  }
+
   /// Lo que pide el formulario de Shalom, listo para pegar.
   String get _paraShalom => [
     'Agencia: ${_agencia['nombre']}${_lugar.isEmpty ? '' : ' ($_lugar)'}', if ('${_agencia['direccion'] ?? ''}'.isNotEmpty) 'Dirección: ${_agencia['direccion']}', 'Recoge: ${p['recibe_nombre']}', 'Documento: ${p['recibe_doc']}', 'Celular: ${p['telefono']}',
@@ -128,6 +135,7 @@ class _Pedido extends StatelessWidget {
     ])));
     if (hecho != true || !c.mounted) return;
     s.contarPedidos().ignore();
+    s.s.funcion('rastreo', {'accion': 'revisar', 'tienda_id': s.id}).ignore();          // si tiene rastreo automático, empieza ya
     if (primera) { await _waShalom(c, {'envio_orden': orden.text, 'envio_codigo': codigo.text.toUpperCase()}, llego: false); } else { avisar(c, 'Envío corregido'); }
     otra();
   }
@@ -214,6 +222,8 @@ class _Pedido extends StatelessWidget {
       Text('Shalom, agencia ${_agencia['nombre']}', style: const TextStyle(fontWeight: FontWeight.w600)), if (_lugar.isNotEmpty) Text(_lugar), if ('${_agencia['direccion'] ?? ''}'.isNotEmpty) Text('${_agencia['direccion']}', style: const TextStyle(color: Tinte.tenue, fontSize: 14)), const SizedBox(height: 4),
       Text('Recoge ${p['recibe_nombre']}, ${p['recibe_doc']}'),
       if (p['envio_at'] != null) Padding(padding: const EdgeInsets.only(top: 4), child: Text('Orden ${p['envio_orden']}, código ${p['envio_codigo']}${p['envio_clave'] == null ? '' : ', clave ${p['envio_clave']}'}${p['envio_llego_at'] == null ? '' : '. En la agencia desde el ${momento(p['envio_llego_at'])}'}', style: const TextStyle(fontWeight: FontWeight.w600))),
+      if (_rastreo != null) Padding(padding: const EdgeInsets.only(top: 4), child: Text(_rastreo!, style: const TextStyle(fontSize: 14, color: Tinte.tenue))),
+      if (p['envio_aviso'] != null && p['estado'] == 'enviado') Padding(padding: const EdgeInsets.only(top: 8), child: Aviso('${p['envio_aviso']}.')),
       if (!const ['entregado', 'cancelado'].contains(p['estado'])) Wrap(children: [
         if (p['envio_at'] == null) TextButton(onPressed: () { Clipboard.setData(ClipboardData(text: _paraShalom)); avisar(context, 'Datos copiados'); }, child: const Text('Copiar datos para Shalom'))
         else ...[TextButton(onPressed: () => _enviarShalom(context), child: const Text('Corregir envío')), TextButton(onPressed: () => Alcance.leer(context).abrir(Uri.parse('https://shalom.com.pe/rastrea')), child: const Text('Rastrear'))],

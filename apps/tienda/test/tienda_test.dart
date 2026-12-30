@@ -437,12 +437,17 @@ void main() {
       expect(find.textContaining('Te faltan S/ 40.00. Cuando completes el pago verás aquí tu clave'), findsOneWidget);
       expect(find.text('Clave de recojo'), findsNothing);
       expect(t.takeException(), isNull);
-      x.respuestas['pedido_publico'] = {...base, 'pagado': true, 'pago': null, 'abonado': 100, 'falta': 0, 'envio': {'orden': '12345678', 'codigo': 'C7P9', 'llego_at': '2026-12-30T15:00:00Z', 'con_clave': true, 'clave': '4821'}};
+      x.respuestas['pedido_publico'] = {...base, 'envio': {...base['envio'] as Map, 'rastreo': 'registrado', 'eventos': <Object>[]}};
+      await t.pump(const Duration(seconds: 20));
+      await asentar(t);
+      expect(find.textContaining('Aquí verás cada movimiento'), findsOneWidget);
+      x.respuestas['pedido_publico'] = {...base, 'pagado': true, 'pago': null, 'abonado': 100, 'falta': 0, 'envio': {'orden': '12345678', 'codigo': 'C7P9', 'llego_at': '2026-12-30T15:00:00Z', 'con_clave': true, 'clave': '4821', 'rastreo': 'llego', 'eventos': [{'cuando': '2026-12-30T15:00:00Z', 'texto': 'En destino', 'lugar': 'Trujillo'}, {'cuando': '2026-12-29T22:00:00Z', 'texto': 'En tránsito', 'lugar': ''}]}};
       await t.pump(const Duration(seconds: 20));
       await asentar(t);
       expect(find.text('4821'), findsOneWidget);
       expect(find.textContaining('Tu pedido ya está en la agencia'), findsOneWidget);
       expect(find.textContaining('dentro de 48 horas'), findsOneWidget);
+      expect((find.text('En destino').evaluate().length, find.textContaining('Trujillo, 30 dic').evaluate().length, find.text('En tránsito').evaluate().length), (1, 1, 1), reason: 'los movimientos, del más nuevo al más viejo');
       expect(t.takeException(), isNull);
     });
   }

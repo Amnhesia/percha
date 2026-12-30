@@ -428,3 +428,5 @@ verify_jwt = false
 verify_jwt = false
 [functions.percha-agencias]
 verify_jwt = false
+[functions.percha-rastreo]
+verify_jwt = false

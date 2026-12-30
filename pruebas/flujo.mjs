@@ -2,6 +2,7 @@
 //   SUPABASE_URL=... ANON=... SERVICE=... node pruebas/flujo.mjs
 // Envía boletas, facturas, notas de crédito y bajas a SUNAT BETA de verdad.
 import { createClient } from '@supabase/supabase-js';
+import { LLAVE } from './rastreo_falso.mjs';
 const URL_ = process.env.SUPABASE_URL, ANON = process.env.ANON, SERVICE = process.env.SERVICE;
 if (!/127\.0\.0\.1|localhost/.test(URL_ ?? '') && process.env.CONFIRMAR_REMOTO !== 'si') throw new Error('Solo en local, o con CONFIRMAR_REMOTO=si');
 const op = { db: { schema: 'percha' }, auth: { persistSession: false } };
@@ -277,6 +278,31 @@ try {
     debe(await dueno.from('tienda_web').update({ shalom_costo: 15, envio_gratis_desde: 100 }).eq('tienda_id', T).select()); const p2 = debe(await sh({ ...con, recibe_doc: 'ce1234567' })); f = await suyo(p2.token); ok('si la tienda cobra el envío, se suma', Number(p2.total) === 54.9 && !f.flete_destino && f.recibe_doc === 'CE1234567', f);
     const c2 = debe(await vend.rpc('cobrar_pedido', { p_id: f.id, p_datos: { tipo: 'NV' }, p_pagos: [{ medio: 'yape', monto: 54.9 }] })); ok('y sale en el comprobante', debe(await vend.from('comprobante_items').select('descripcion, total').eq('comprobante_id', c2.id)).some((i) => i.descripcion === 'Envío por Shalom' && Number(i.total) === 15));
     ok('gratis desde el monto de la tienda', Number(debe(await sh(con, 3)).total) === 119.7); const n = debe(await anon.rpc('crear_pedido', { p_clave: slug, p_datos: { ...base, telefono: tel() }, p_items: [{ variante_id: pima.id, cantidad: 1 }] })); ok('el envío por zona sigue igual', Number(n.total) === 49.9 && (await ver(n.token)).courier === null, n);
+    // rastreo automático
+    const llave = LLAVE, conecta = (quien, l = llave) => fn(quien, 'rastreo', { accion: 'conectar', tienda_id: T, llave: l });
+    ok('un vendedor no conecta el rastreo', /Solo el dueño/.test((await conecta(vend)).error ?? '')); ok('ni otra persona', /No tienes acceso|Inicia sesión|venció/.test((await conecta(anon)).error ?? '')); ok('una llave a medias se avisa', /Revisa la llave/.test((await conecta(dueno, 'corta')).error ?? ''));
+    await falla('las llaves no se piden desde fuera', dueno.rpc('rastreo_turno', { p_tienda: T }), /permission/); await falla('ni se anota un rastreo inventado', dueno.rpc('rastreo_anotar', { p_tienda: T, p_lista: [] }), /permission/); await falla('ni se lee dónde está guardada', dueno.from('rastreos').select('secreto_id'), /permission/);
+    const envia = async (orden) => { const p = debe(await sh(con)), g = await suyo(p.token); debe(await vend.rpc('registrar_envio', { p_id: g.id, p_orden: orden, p_codigo: 'C7P9', p_clave: '4821' })); return { ...g, ver: () => ver(p.token), paga: async () => debe(await vend.rpc('cobrar_pedido', { p_id: g.id, p_datos: { tipo: 'NV' }, p_pagos: [{ medio: 'yape', monto: Number(p.total) }] })) }; };
+    const anotar = (id, orden, x) => srv.rpc('rastreo_anotar', { p_tienda: T, p_lista: [{ id, orden, eventos: [], aviso: null, cuando: null, ...x }] });
+    {
+      debe(await srv.rpc('rastreo_conectar', { p_tienda: T, p_llave: llave, p_restantes: 200 })); ok('el dueño ve su rastreo, el vendedor no', debe(await dueno.from('rastreos').select('restantes'))[0]?.restantes === 200 && debe(await vend.from('rastreos').select('restantes')).length === 0);
+      const x = await envia('70000099'); let t = debe(await srv.rpc('rastreo_turno', { p_tienda: T }));
+      ok('se pide lo que está en camino, con su llave', t.length === 1 && t[0].llave === llave && t[0].pedidos.some((y) => y.id === x.id && y.orden === '70000099' && !y.registrado) && !/45678912|Juan/.test(JSON.stringify(t)), t); ok('y no dos veces seguidas', debe(await srv.rpc('rastreo_turno', { p_tienda: T })).length === 0);
+      const ev = [{ cuando: new Date().toISOString(), texto: 'En destino', lugar: 'Trujillo' }], nuevos = debe(await anotar(x.id, '70000099', { rastreo: 'llego', eventos: ev, cuando: ev[0].cuando }));
+      ok('al llegar se avisa una vez', nuevos.length === 1 && nuevos[0].numero === x.numero && nuevos[0].pagado === false && debe(await anotar(x.id, '70000099', { rastreo: 'llego', eventos: ev, cuando: ev[0].cuando })).length === 0, nuevos);
+      let y = await x.ver(); ok('el comprador ve que llegó y los movimientos', !!y.envio.llego_at && y.envio.rastreo === 'llego' && y.envio.eventos[0].texto === 'En destino' && y.estado === 'enviado' && y.envio.clave === null, y.envio);
+      debe(await anotar(x.id, '70000099', { rastreo: 'en_camino', eventos: ev })); ok('lo que llegó no vuelve atrás', (await x.ver()).envio.rastreo === 'llego'); debe(await anotar(x.id, '11111111', { rastreo: 'entregado' })); ok('lo leído de otro número no cuenta', (await x.ver()).envio.rastreo === 'llego');
+      debe(await anotar(x.id, '70000099', { rastreo: 'entregado', eventos: ev })); y = await x.ver(); ok('entregado sin cobrar sigue abierto', y.estado === 'enviado' && y.envio.rastreo === 'entregado'); await x.paga(); debe(await srv.rpc('rastreo_turno')); ok('y al cobrarlo se cierra solo', (await x.ver()).estado === 'entregado');
+      const z = await envia('70000098'); debe(await anotar(z.id, '70000098', { rastreo: 'problema', aviso: 'Revisa el número' })); debe(await vend.rpc('registrar_envio', { p_id: z.id, p_orden: '70000097', p_codigo: 'C7P9', p_clave: '4821' })); const g = debe(await vend.from('pedidos').select('envio_rastreo, envio_aviso, envio_eventos').eq('id', z.id).single()); ok('al corregir el número se empieza de nuevo', g.envio_rastreo === null && g.envio_aviso === null && g.envio_eventos.length === 0, g);
+      await falla('un vendedor no lo apaga', vend.rpc('rastreo_desconectar', { p_tienda: T }), /Solo el dueño/); debe(await dueno.rpc('rastreo_desconectar', { p_tienda: T })); ok('el dueño sí', debe(await dueno.from('rastreos').select('restantes')).length === 0);
+    }
+    if (process.env.DNI_SIMULADO) {          // con el 17TRACK de mentira del equipo de pruebas
+      ok('una llave falsa se rechaza', /no reconoce la llave/.test((await conecta(dueno, llave.replace('P', 'X'))).error ?? '')); r = await conecta(dueno); ok('se conecta con la llave buena', r.revisadas !== undefined && !r.error, r);
+      const n = '7' + String(Date.now() % 1e7).padStart(7, '0').slice(0, 6) + '1', a1 = await envia(n), a2 = await envia(n.slice(0, -1) + '0'), revisa = async () => { debe(await srv.from('rastreos').update({ intento_at: null }).eq('tienda_id', T).select()); return fn(vend, 'rastreo', { accion: 'revisar', tienda_id: T }); }, va = async () => (await a1.ver()).envio.rastreo;
+      await revisa(); ok('al anotar el envío queda registrado', await va() === 'registrado'); ok('y se ve cuántos quedan', debe(await dueno.from('rastreos').select('restantes'))[0].restantes < 200); await a1.paga(); const visto = []; for (let i = 0; i < 4; i++) { await revisa(); visto.push(await va()); }
+      const y = await a1.ver(); ok('avanza solo hasta entregado', visto.join() === 'en_camino,en_camino,llego,entregado' && y.estado === 'entregado' && y.envio.eventos.length === 4 && !!y.pasos.entregado, visto); ok('lo que no aparece sigue esperando', (await a2.ver()).envio.rastreo === 'registrado');
+      debe(await srv.from('rastreos').update({ intento_at: null }).eq('tienda_id', T).select()); r = await fn(anon, 'rastreo', { accion: 'cola' }); ok('la tarea de cada media hora no devuelve nada privado', Object.keys(r).join() === 'revisadas', r); debe(await dueno.rpc('rastreo_desconectar', { p_tienda: T }));
+    }
     debe(await dueno.from('tienda_web').update({ shalom: false, shalom_costo: null, envio_gratis_desde: null, contraentrega: false }).eq('tienda_id', T).select());
   }
 
