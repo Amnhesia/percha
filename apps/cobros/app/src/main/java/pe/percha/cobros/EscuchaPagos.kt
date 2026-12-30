@@ -28,6 +28,9 @@ class EscuchaPagos : NotificationListenerService() {
     private fun mirar(n: StatusBarNotification) {
         val a = Ajustes(this)
         if (a.llave == null) return
+        // Al volver a vincular, Android puede volver a publicar avisos de la tienda anterior.
+        val fecha = n.notification.`when`.takeIf { it > 0 } ?: n.postTime
+        if (fecha < a.desde || n.postTime < a.desde) return
         if (n.packageName in Lector.apps) pago(n)
         else if (a.shalom) Envios.fuente(n.packageName, runCatching { Telephony.Sms.getDefaultSmsPackage(this) }.getOrNull())?.let { envio(n, it) }
     }

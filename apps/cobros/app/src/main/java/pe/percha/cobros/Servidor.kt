@@ -15,6 +15,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import java.util.UUID
 import java.util.concurrent.Executors
 
 class ErrorPercha(m: String, val desvinculado: Boolean = false) : Exception(m)
@@ -22,6 +23,22 @@ class ErrorPercha(m: String, val desvinculado: Boolean = false) : Exception(m)
 /** Lo que se sabe de la vinculación. La llave solo vive en este celular. */
 class Ajustes(c: Context) {
     private val p = c.applicationContext.getSharedPreferences("percha", Context.MODE_PRIVATE)
+    // Se conserva al desvincular. Solo la tienda anterior puede liberar la instalación.
+    val instalacion: String get() = p.getString("instalacion", null) ?: UUID.randomUUID().toString().also {
+        check(p.edit().putString("instalacion", it).commit())
+    }
+    val desde: Long get() = p.getLong("desde", 0L)
+    fun activar(r: JSONObject, nueva: Boolean) {
+        val cambios = p.edit().putString("llave", r.getString("llave")).putString("tienda", r.getString("tienda"))
+            .putString("tiendaId", r.getString("tienda_id")).putLong("desde", r.getLong("desde"))
+            .putLong("ultimo", System.currentTimeMillis()).putString("error", "")
+        if (nueva) cambios.putBoolean("shalom", false).putBoolean("usaShalom", false)
+        check(cambios.commit())
+    }
+    fun desconectar() {
+        p.edit().remove("llave").remove("desde").remove("tiendaId").remove("tienda").remove("ultimo")
+            .putBoolean("shalom", false).putBoolean("usaShalom", false).apply()
+    }
     var llave: String? get() = p.getString("llave", null); set(v) = p.edit().putString("llave", v).apply()
     var tienda: String get() = p.getString("tienda", "") ?: ""; set(v) = p.edit().putString("tienda", v).apply()
     var ultimo: Long get() = p.getLong("ultimo", 0); set(v) = p.edit().putLong("ultimo", v).apply()
@@ -54,8 +71,11 @@ object Servidor {
 
     fun vincular(c: Context, codigo: String, listo: (String?) -> Unit) = hilo.execute {
         val error = try {
-            val r = JSONObject(rpc("telefono_vincular", JSONObject().put("p_codigo", codigo).put("p_modelo", "${Build.MANUFACTURER} ${Build.MODEL}")))
-            Ajustes(c).apply { llave = r.getString("llave"); tienda = r.getString("tienda"); ultimo = System.currentTimeMillis(); this.error = "" }
+            val a = Ajustes(c)
+            if (a.llave != null) throw ErrorPercha("El celular ya está vinculado a ${a.tienda}")
+            val r = JSONObject(rpc("telefono_activar", JSONObject().put("p_instalacion", a.instalacion).put("p_codigo", codigo).put("p_modelo", "${Build.MANUFACTURER} ${Build.MODEL}")))
+            Cola.de(c).vaciar()
+            a.activar(r, true)
             Tarea.programar(c)
             null
         } catch (e: ErrorPercha) { e.message } catch (_: Exception) { "No hay conexión. Revisa tu internet e intenta de nuevo." }
@@ -65,30 +85,38 @@ object Servidor {
     /** Manda lo pendiente. Vacío también sirve: le dice a la tienda que el celular sigue escuchando. */
     fun enviar(c: Context, listo: (Boolean) -> Unit = {}) = hilo.execute { listo(enviarAhora(c.applicationContext)) }
 
-    private fun iso(t: Long) = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }.format(Date(t))
+    private fun iso(t: Long) = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }.format(Date(t))
 
     /** Los avisos de Shalom. Si fallan se reintentan después, sin estorbar a los pagos. */
     private fun envios(a: Ajustes, llave: String, cola: Cola): Boolean = try {
         do {
             val l = if (a.shalom) cola.enviosPendientes() else emptyList()
             val lista = JSONArray(l.map { f -> JSONObject().put("clave", f.clave).put("fuente", f.envio.fuente).put("texto", f.envio.texto).put("fecha", iso(f.fecha)) })
-            val r = JSONObject(rpc("telefono_avisos", JSONObject().put("p_llave", llave).put("p_lee", a.shalom && EscuchaPagos.conectado).put("p_avisos", lista)))
+            val r = JSONObject(rpc("telefono_sincronizar", JSONObject().put("p_instalacion", a.instalacion).put("p_llave", llave).put("p_lee", a.shalom && EscuchaPagos.conectado).put("p_avisos", lista)))
             a.usaShalom = r.optBoolean("usa")
             val v = r.getJSONArray("avisos"); val dicho = (0 until v.length()).associate { v.getJSONObject(it).getString("clave") to v.getJSONObject(it) }
             l.forEach { f -> val x = dicho[f.clave]; cola.marcar(f.clave, x?.optString("estado") ?: "descartado", x?.takeUnless { it.isNull("detalle") }?.optString("detalle") ?: "", "envios") }
         } while (l.size == 40)
         true
+    } catch (e: ErrorPercha) {
+        if (e.desvinculado) throw e
+        !a.shalom || cola.enviosPendientes().isEmpty()
     } catch (_: Exception) { !a.shalom || cola.enviosPendientes().isEmpty() }
 
     private fun enviarAhora(c: Context): Boolean {
         val a = Ajustes(c); val llave = a.llave ?: return true; val cola = Cola.de(c)
         return try {
+            if (a.desde == 0L) {
+                val r = JSONObject(rpc("telefono_activar", JSONObject().put("p_instalacion", a.instalacion).put("p_llave", llave)))
+                if (a.llave != llave) return true
+                a.activar(r, false)
+            }
             do {
                 val l = cola.pendientes()
                 // Vacío significa «sigo escuchando»: si no es cierto, no se dice. Al reconectarse, el servicio manda el suyo.
                 if (l.isEmpty() && !EscuchaPagos.conectado) return envios(a, llave, cola)
                 val pagos = JSONArray(l.map { f -> JSONObject().put("clave", f.clave).put("app", f.pago.app).put("monto", f.pago.monto).put("nombre", f.pago.nombre).put("codigo", f.pago.codigo ?: "").put("fecha", iso(f.fecha)) })
-                val r = JSONArray(rpc("telefono_pagos", JSONObject().put("p_llave", llave).put("p_pagos", pagos)))
+                val r = JSONArray(rpc("telefono_sincronizar", JSONObject().put("p_instalacion", a.instalacion).put("p_llave", llave).put("p_pagos", pagos)))
                 val dicho = (0 until r.length()).associate { r.getJSONObject(it).getString("clave") to r.getJSONObject(it) }
                 l.forEach { f -> val x = dicho[f.clave]; cola.marcar(f.clave, x?.optString("estado") ?: "descartado", x?.takeUnless { it.isNull("detalle") }?.optString("detalle") ?: "") }
             } while (l.size == 40)
@@ -96,7 +124,7 @@ object Servidor {
             envios(a, llave, cola)
         } catch (e: ErrorPercha) {
             a.error = e.message ?: ""
-            if (e.desvinculado) a.llave = null
+            if (e.desvinculado && a.llave == llave) { a.desconectar(); cola.vaciar(); Tarea.parar(c) }
             e.desvinculado
         } catch (_: Exception) {
             a.error = "Sin conexión. Los pagos se guardan y se envían solos cuando vuelva."

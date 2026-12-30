@@ -94,7 +94,7 @@ class Principal : Activity() {
     private fun unir(codigo: String) {
         if (uniendo) return
         uniendo = true; falla = ""; pintar(true)
-        Servidor.vincular(this, codigo) { error -> ui.post { uniendo = false; if (error == null) { escrito = ""; Cola.de(this).vaciar() } else falla = error; if (!isDestroyed) pintar(true) } }
+        Servidor.vincular(this, codigo) { error -> ui.post { uniendo = false; if (error == null) { escrito = "" } else falla = error; if (!isDestroyed) pintar(true) } }
     }
 
     @Deprecated("Alcanza para volver del escáner") override fun onActivityResult(n: Int, r: Int, d: Intent?) {
@@ -106,7 +106,7 @@ class Principal : Activity() {
     private fun recibir(i: Intent?) {
         val codigo = Qr.codigo(i?.dataString) ?: return
         i?.data = null
-        if (a.llave != null) { AlertDialog.Builder(this).setTitle("Este celular ya está vinculado").setMessage("Manda sus pagos a ${a.tienda}. Para cambiar de tienda, primero desvincúlalo.").setPositiveButton("Entendido", null).show(); return }
+        if (a.llave != null) { AlertDialog.Builder(this).setTitle("Este celular ya está vinculado").setMessage("Manda sus pagos a ${a.tienda}. Para cambiar de tienda, la administración debe quitarlo en Yape y Plin.").setPositiveButton("Entendido", null).show(); return }
         AlertDialog.Builder(this).setTitle("¿Vincular este celular?").setMessage("Sus pagos de Yape y Plin se mandarán a la tienda que te dio el código ${codigo.chunked(4).joinToString(" ")}.").setNegativeButton("Cancelar", null).setPositiveButton("Vincular") { _, _ -> unir(codigo) }.show()
     }
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); recibir(i) }
@@ -184,8 +184,8 @@ class Principal : Activity() {
     private fun tienda(paquete: String) = try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$paquete"))) } catch (_: Exception) { abrir(Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=$paquete"))) }
 
     private fun desvincular() = boton("Desvincular este celular", false) {
-        AlertDialog.Builder(this).setTitle("¿Desvincular?").setMessage("Los pagos dejarán de confirmarse solos. También quítalo en Percha.").setNegativeButton("Cancelar", null)
-            .setPositiveButton("Desvincular") { _, _ -> a.llave = null; a.error = ""; a.shalom = false; a.usaShalom = false; Cola.de(this).vaciar(); Tarea.parar(this); pintar() }.show()
+        AlertDialog.Builder(this).setTitle("¿Desvincular?").setMessage("Se detendrán los pagos y el rastreo de Shalom. Para usar otra tienda, la administración debe quitar este celular en Yape y Plin.").setNegativeButton("Cancelar", null)
+            .setPositiveButton("Desvincular") { _, _ -> a.desconectar(); a.error = ""; Cola.de(this).vaciar(); Tarea.parar(this); pintar() }.show()
     }
 
     // ---------- Piezas ----------
