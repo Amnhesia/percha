@@ -27,12 +27,13 @@ object Envios {
 
     fun leer(fuente: String, titulo: String, cuerpo: String, grupo: Boolean = false): Envio? {
         val t = limpio(titulo); val c = limpio(cuerpo)
-        if (c.isEmpty() || acceso.containsMatchIn("$t $c")) return null
+        if (c.isEmpty()) return null
         // El sistema asegura que el aviso es de la app de Shalom. En los mensajes cualquiera puede escribir: debe firmar Shalom y hablar de un envío con su número.
         if (fuente != "app") {
             if (grupo || !(firma.containsMatchIn(t) || fuente == "sms" && empieza.containsMatchIn(c))) return null
             if (!deEnvio.containsMatchIn(c) || !numero.containsMatchIn(c)) return null
         }
+        if (acceso.containsMatchIn("$t $c")) return null
         val todo = if (fuente == "app" && t.isNotEmpty() && !t.equals("shalom", true) && !c.startsWith(t)) "$t. $c" else c
         return Envio(fuente, recojo.replace(todo) { "${it.groupValues[1]}****" }.take(400))
     }

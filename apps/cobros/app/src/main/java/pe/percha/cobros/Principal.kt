@@ -160,7 +160,7 @@ class Principal : Activity() {
     // ---------- Shalom ----------
     private fun shalom() {
         if (!a.shalom) {
-            tarjeta("Rastrea tus envíos por Shalom, gratis", "Percha Cobros leerá los avisos de la app de Shalom, y los SMS y WhatsApp que te escriba Shalom, para mover tus pedidos solo. De los demás mensajes solo mira quién los manda: si no es Shalom, los ignora.")
+            tarjeta("Rastrea tus envíos por Shalom, gratis", "Percha Cobros leerá los avisos de la app de Shalom, y los SMS y WhatsApp que te escriba Shalom, para que tus pedidos avancen solos. De los demás mensajes solo comprueba si son de Shalom; si no lo son, los ignora.")
             boton("Activar el rastreo") { a.shalom = true; EscuchaPagos.repasar(); Servidor.enviar(this); pintar() }
             return
         }
