@@ -1,6 +1,7 @@
 library;
 
 export 'src/formato.dart';
+export 'src/seguimiento_shalom.dart';
 export 'src/modelos.dart';
 export 'src/mapa.dart';
 export 'src/promos.dart';

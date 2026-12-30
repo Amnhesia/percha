@@ -4,6 +4,7 @@ Tu cliente elige una agencia de Shalom de todo el Perú y recoge ahí. Percha ra
 
 - [Activar los envíos](#activar-los-envíos)
 - [Despachar un pedido](#despachar-un-pedido)
+- [Seguimiento en el ticket pagado](#seguimiento-en-el-ticket-pagado)
 - [Rastreo automático y gratis](#rastreo-automático-y-gratis)
 - [Avisos por reconocer](#avisos-por-reconocer)
 - [Lo que no hace](#lo-que-no-hace)
@@ -29,6 +30,23 @@ Shalom se ofrece solo si tu tienda acepta algún pago por adelantado, como Yape,
 4. Envía el mensaje de WhatsApp que aparece listo.
 
 El cliente ve la **clave de recojo solo cuando su pago está completo**. Sin ella, Shalom no entrega el paquete.
+
+## Seguimiento en el ticket pagado
+
+Después del pago, el cliente puede seguir el envío desde su pedido y desde **Ver comprobante**. El avance continúa visible después de la entrega.
+
+| Etapa | Cuándo aparece |
+|---|---|
+| En preparación | Se confirmó el pago y falta registrar el despacho. |
+| En camino | La tienda registró el envío por Shalom. |
+| En la agencia | Se recibió un aviso de llegada o la tienda la confirmó. |
+| Entregado | Se confirmó la entrega por rastreo, en la tienda o con **Ya lo recogí**. |
+
+**Actualizar envío** consulta el último estado guardado por Percha. El comprobante abierto lo consulta también cada 20 segundos hasta la entrega. Los cambios dependen de los avisos que reciba la tienda o de lo que marque el equipo. Una fecha estimada nunca confirma la llegada.
+
+El comprobante muestra las etapas y sus fechas. El ticket impreso y el PDF conservan el avance disponible al generarse. Los códigos, la clave y los movimientos detallados se consultan en el enlace privado del pedido.
+
+Para que el seguimiento también aparezca al abrir directamente un comprobante de WhatsApp o correo, [actualiza el servidor](instalacion.md#en-tu-servidor) con la migración `20261230220000_ticket_shalom.sql`. Hasta entonces, abre el pedido pagado y toca **Ver comprobante** en la misma pestaña.
 
 ## Rastreo automático y gratis
 

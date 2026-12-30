@@ -427,6 +427,43 @@ void main() {
   });
 
   for (final (cual, tam) in const [('computadora', Size(1366, 1000)), ('celular', Size(360, 740))]) {
+    testWidgets('ticket Shalom pagado con actualización y recuperación de conexión ($cual)', (t) async {
+      final x = Tienda();
+      void estado(Mapa resumen) {
+        x.respuestas['comprobante_publico'] = {...dato('comprobante'), 'shalom': resumen};
+      }
+      estado({'estado': 'preparando', 'preparando': '2026-12-29T17:00:00Z'});
+      await abrir(t, '/cpe/ticket', tienda: x, tamano: tam);
+      expect(find.text('Tu envío por Shalom'), findsOneWidget);
+      expect(find.text('29 dic, 12:00'), findsOneWidget);
+      expect(find.textContaining('Cuando despachemos'), findsOneWidget);
+      expect(x.de('pedido_publico'), isNull);
+      estado({'estado': 'enviado', 'enviado': '2026-12-30T16:00:00Z'});
+      await tocar(t, find.text('Actualizar envío'));
+      expect(x.de('comprobante_publico'), {'p_token': 'ticket'});
+      expect(find.text('30 dic, 11:00'), findsOneWidget);
+      x.respuestas['comprobante_publico'] = ErrorServidor('Sin conexión');
+      Future<void> actualizar() async {
+        await t.pump(const Duration(seconds: 21));
+        await asentar(t);
+      }
+      await actualizar();
+      expect(find.textContaining('último estado disponible'), findsOneWidget);
+      expect(find.text('30 dic, 11:00'), findsOneWidget);
+      estado({'estado': 'enviado', 'llego_at': '2026-12-31T14:00:00Z'});
+      await actualizar();
+      expect(find.textContaining('último estado disponible'), findsNothing);
+      expect(find.text('31 dic, 09:00'), findsOneWidget);
+      estado({'estado': 'entregado', 'entregado': '2026-12-31T15:00:00Z'});
+      await actualizar();
+      expect(find.text('31 dic, 10:00'), findsOneWidget);
+      expect(find.text('Actualizar envío'), findsNothing);
+      final total = x.llamadas.length;
+      await actualizar();
+      expect(x.llamadas.length, total);
+      expect(t.takeException(), isNull);
+    });
+
     testWidgets('el estado de un envío por Shalom: orden, llegada y clave solo con el pago completo ($cual)', (t) async {
       final x = Tienda(), base = {...dato('pedido'), 'estado': 'enviado', 'courier': 'shalom', 'flete_destino': true, 'costo_envio': 0, 'total': 100, 'pagado': false, 'metodo_pago': 'yape', 'abonado': 60, 'falta': 40, 'comprobante_token': null, 'abonos': <Object>[], 'pasos': {'enviado': '2026-12-29T15:00:00Z'},
         'recibe': {'nombre': 'Juan', 'documento': '•••••912'}, 'agencia': {'nombre': 'Av Tahuantinsuyo', 'direccion': 'Av. Tahuantinsuyo N° 739', 'distrito': 'La Esperanza', 'provincia': 'Trujillo', 'departamento': 'La Libertad', 'horario': 'Lunes a sábados de 8:00 a 20:00', 'lat': -8.08, 'lng': -79.04},
@@ -445,12 +482,41 @@ void main() {
       await t.pump(const Duration(seconds: 20));
       await asentar(t);
       expect(find.text('4821'), findsOneWidget);
+      expect(find.text('3 de 4 · En la agencia'), findsOneWidget);
+      expect(find.text('Rastrear en la web de Shalom'), findsNothing);
       expect(find.textContaining('Tu pedido ya está en la agencia'), findsOneWidget);
       expect(find.textContaining('dentro de 48 horas'), findsOneWidget);
       expect((find.text('En destino').evaluate().length, find.textContaining('Trujillo, 30 dic').evaluate().length, find.text('En tránsito').evaluate().length), (1, 1, 1), reason: 'los movimientos, del más nuevo al más viejo');
+      x.respuestas['pedido_publico'] = {...x.respuestas['pedido_publico'] as Map, 'estado': 'entregado'};
+      await tocar(t, find.text('Actualizar envío'));
+      expect(find.text('4 de 4 · Entregado'), findsOneWidget);
+      expect(find.text('En destino'), findsOneWidget);
+      expect(find.text('4821'), findsNothing);
+      expect(find.text('Ya lo recogí'), findsNothing);
+      expect(find.text('Actualizar envío'), findsNothing);
       expect(t.takeException(), isNull);
     });
   }
+
+  testWidgets('Shalom desde Ver comprobante funciona también antes de migrar el servidor', (t) async {
+    final x = Tienda();
+    final p = {...dato('pedido'), 'entrega': 'envio', 'estado': 'enviado', 'courier': 'shalom',
+      'agencia': {'nombre': 'Trujillo'}, 'envio': {'orden': '12345678', 'codigo': 'C7P9', 'clave': '4821'},
+      'comprobante': dato('comprobante')['comprobante'], 'pasos': {'enviado': '2026-12-28T16:00:00Z'}};
+    x.respuestas['pedido_publico'] = p;
+    await abrir(t, '/retama/pedido/privado', tienda: x);
+    await tocar(t, find.text('Ver comprobante'));
+    expect(find.text('28 dic, 11:00'), findsOneWidget);
+    expect(find.text('4821'), findsNothing);
+    expect(find.text('C7P9'), findsNothing);
+    x.respuestas['pedido_publico'] = {...p, 'envio': {'llego_at': '2026-12-29T20:00:00Z'}};
+    await tocar(t, find.text('Actualizar envío'));
+    expect(find.text('29 dic, 15:00'), findsOneWidget);
+    x.respuestas['pedido_publico'] = {...p, 'comprobante_token': 'otro'};
+    await tocar(t, find.text('Actualizar envío'));
+    expect(find.text('Tu envío por Shalom'), findsNothing);
+    expect(t.takeException(), isNull);
+  });
 
   testWidgets('envío por Shalom: cuándo debería llegar y «Ya lo recogí»', (t) async {
     String dia(int n) => fechaIso(hoyLima().add(Duration(days: n)));
@@ -459,8 +525,13 @@ void main() {
     Mapa con(Mapa envio, {int horas = 2, Object? comprobante}) => {...dato('pedido'), 'estado': 'enviado', 'courier': 'shalom', 'flete_destino': true, 'costo_envio': 0, 'pagado': comprobante != null, 'abonos': <Object>[], 'pasos': {'enviado': hace(horas)}, 'pago': null, 'comprobante': comprobante, 'comprobante_token': null,
       'recibe': {'nombre': 'Juan', 'documento': '•••••912'}, 'agencia': {'nombre': 'Av Tahuantinsuyo'}, 'envio': {'orden': '12345678', 'codigo': 'C7P9', 'llego_at': null, 'con_clave': false, 'clave': null, 'eventos': <Object>[], ...envio}};
     final comprobante = {'tipo': '03', 'serie': 'B001', 'numero': 5, 'estado': 'aceptado', 'prueba': false, 'cuando': hace(3)};
-    x.respuestas['pedido_publico'] = con({'estimado': [dia(1), dia(3)]}, comprobante: comprobante);
+    x.respuestas['pedido_publico'] = {...con({}, comprobante: comprobante), 'estado': 'preparando', 'envio': null, 'pasos': {}};
     await abrir(t, '/retama/pedido/abc', tamano: const Size(360, 740), tienda: x);
+    expect(find.text('1 de 4 · En preparación'), findsOneWidget);
+    expect(find.text('N.° de orden'), findsNothing);
+    x.respuestas['pedido_publico'] = con({'estimado': [dia(1), dia(3)]}, comprobante: comprobante);
+    await tocar(t, find.text('Actualizar envío'));
+    expect(find.text('2 de 4 · En camino'), findsOneWidget);
     expect(find.text('Debería llegar ${entreDias(dia(1), dia(3))}.'), findsOneWidget);
     expect(find.text('Ya lo recogí'), findsNothing, reason: 'acaba de salir');
     Future<void> luego(Mapa p) async { x.respuestas['pedido_publico'] = p; await t.pump(const Duration(seconds: 20)); await asentar(t); }

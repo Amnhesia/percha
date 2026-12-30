@@ -9,6 +9,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'src/formato.dart';
 import 'src/importe_letras.dart';
 import 'src/modelos.dart';
+import 'src/seguimiento_shalom.dart';
 
 export 'src/importe_letras.dart' show importeEnLetras;
 
@@ -47,6 +48,7 @@ Future<Uint8List> comprobantePdf(Mapa datos, {required bool ticket, required Let
     if (tipo != '07' && datos['credito'] != null) 'Cuotas: ${[for (final q in listaDe((datos['credito'] as Map)['cuotas'])) '${soles(decimal(q['monto']))} el ${fecha(DateTime.parse('${q['vence']}T00:00:00Z'))}'].join(', ')}',
     if (tipo == '07') 'Modifica: ${nombresTipo['${c['ref_tipo']}']} ${numeroComprobante(c['ref_serie'], c['ref_numero'])}. Motivo: ${c['motivo']}',
     if ('${c['nota'] ?? ''}'.isNotEmpty) '${c['nota']}',
+    if (datos['shalom'] case final Mapa envio) SeguimientoShalom(envio).paraImprimir,
   ];
   final leyenda = sinRuc ? 'Documento interno. No es comprobante de pago.' : nv ? 'Documento interno. No es comprobante de pago: pide tu boleta o factura.' : 'Representación impresa de la ${nombre.toLowerCase()}. Consúltala en la web de la tienda.';
   final aviso = anulado ? 'ANULADO' : (beta && !nv ? 'PRUEBA SIN VALOR TRIBUTARIO' : null);

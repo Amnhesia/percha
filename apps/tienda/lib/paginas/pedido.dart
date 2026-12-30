@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../control.dart';
 import '../culqi_nulo.dart' if (dart.library.js_interop) '../culqi_web.dart';
 import '../marco_web.dart';
+import 'avance_shalom.dart';
 import 'shalom.dart';
 
 /// Seguimiento del pedido: cuánto se pagó, con qué código, el comprobante y dónde va. Se actualiza solo.
@@ -24,6 +25,7 @@ class _PaginaPedidoState extends State<PaginaPedido> {
   String? error;
   Timer? reloj;
   AppLifecycleListener? vuelve;
+  int _consulta = 0, _recibida = 0;
 
   @override
   void didChangeDependencies() {
@@ -48,10 +50,15 @@ class _PaginaPedidoState extends State<PaginaPedido> {
 
   Future<void> leer() async {
     final c = context.getInheritedWidgetOfExactType<Alcance>()!.notifier!;
+    final consulta = ++_consulta;
     try {
       final r = await c.rpc('pedido_publico', {'p_token': widget.token});
-      if (!mounted) return;
+      if (!mounted || consulta < _recibida) return;
+      _recibida = consulta;
       final antes = p, x = r == null ? null : Mapa.from(r as Map);
+      c.envioActual = x != null && x['courier'] == 'shalom' && x['pagado'] == true && x['estado'] != 'cancelado' && x['comprobante_token'] is String
+          ? (comprobante: x['comprobante_token'] as String, pedido: widget.token, resumen: SeguimientoShalom.pedido(x).datos)
+          : null;
       setState(() { p = x; cargando = false; error = null; });
       if (x == null) return;
       final llego = decimal(x['abonado']) - decimal(antes?['abonado']);
@@ -62,7 +69,7 @@ class _PaginaPedidoState extends State<PaginaPedido> {
         try { await c.funcion('percha-consulta-documento', {'pedido': widget.token}); if (mounted) await leer(); } catch (_) {/* sale con la que escribió el comprador */}
       }
     } on ErrorServidor catch (e) {
-      if (mounted) setState(() { cargando = false; if (p == null) error = e.mensaje; });
+      if (mounted && consulta == _consulta) setState(() { cargando = false; error = e.mensaje; });
     }
   }
 
@@ -75,8 +82,11 @@ class _PaginaPedidoState extends State<PaginaPedido> {
     final estado = '${x['estado']}', cancelado = estado == 'cancelado', pagado = x['pagado'] == true, metodo = '${x['metodo_pago']}', empresa = x['tipo_doc'] == '6', envio = x['entrega'] == 'envio', shalom = x['courier'] == 'shalom', envioShalom = x['envio'] as Map?;
     final total = decimal(x['total']), abonado = decimal(x['abonado']), falta = x['falta'] == null ? total : decimal(x['falta']), ahora = x['parte'] == null ? falta : decimal(x['parte']), enlace = c.enlace('pedido/${widget.token}');
     String aviso() => redactar('pago', {'tienda': d.nombre, 'cliente': '${x['nombre']}', 'total': soles(ahora), 'pedido': '${x['numero']}', 'enlace': enlace}, propios: d.mensajes);
-    final llego = estado == 'enviado' && envioShalom?['llego_at'] != null;
+    final seguimiento = shalom ? SeguimientoShalom.pedido(x) : null;
+    final llego = estado == 'enviado' && seguimiento?.paso == 2;
     final resumen = cancelado ? 'Motivo: ${x['motivo_cancelacion']}' : !pagado ? (abonado > 0 ? 'Recibimos ${soles(abonado)}. Te faltan ${soles(falta)}.' : shalom && estado == 'enviado' ? '${envioShalom?['rastreo'] == 'entregado' ? 'Shalom ya entregó tu pedido' : 'Tu pedido ya ${llego ? 'está en la agencia' : 'salió por Shalom'}'}. Falta tu pago.' : metodo == 'contraentrega' ? 'Pagas ${soles(total)} al recibirlo.' : 'Falta tu pago para confirmarlo.')
+        : seguimiento?.entregado == true ? 'Tu pedido fue entregado. Gracias por tu compra.'
+        : seguimiento?.incidencia == true ? 'Tu pago está completo. Estamos revisando tu envío.'
         : llego ? 'Tu pedido ya está en la agencia. Recógelo con ${envioShalom!['clave'] == null ? 'el documento de quien recoge' : 'el documento de quien recoge y tu clave'}.'
         : switch (estado) { 'listo' => 'Tu pago está completo y tu pedido te espera en la tienda.', 'enviado' => 'Tu pago está completo y tu pedido va en camino.', 'entregado' => 'Tu pedido fue entregado. Gracias por tu compra.', _ => 'Tu pago está completo. Estamos preparando tu pedido.' };
     return MarcoWeb(titulo: 'Pedido ${x['numero']}', mensaje: aviso, hijo: Align(alignment: Alignment.topLeft, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 720), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -86,18 +96,19 @@ class _PaginaPedidoState extends State<PaginaPedido> {
       if (!cancelado && !pagado && x['reservado'] != null) Padding(padding: const EdgeInsets.only(top: 18), child: _Nota(x['reservado'] == true ? 'Tus prendas están guardadas${estado == 'nuevo' && x['reserva_hasta'] != null ? ' hasta el ${momento(x['reserva_hasta'])}' : ''}.' : 'El tiempo para guardar tus prendas terminó. Escríbenos antes de pagar para confirmar que siguen disponibles.', x['reservado'] == true ? Icons.bookmark_added_outlined : Icons.info_outline)),
       if (empresa && x['ruc_existe'] == false && x['comprobante'] == null && !cancelado) Padding(padding: const EdgeInsets.only(top: 14), child: _Nota('El RUC ${x['documento']} no figura en SUNAT. Escríbenos el correcto para darte tu factura.', Icons.error_outline)),
       if (x['pago'] != null && metodo != 'contraentrega') _CuadroPago(token: widget.token, x: x, ahora: ahora, falta: falta, aviso: aviso, alCambiar: leer),
-      if (envioShalom != null && !cancelado && estado != 'entregado') _EnvioShalom(token: widget.token, x: x, envio: envioShalom, falta: pagado ? 0 : falta, alCambiar: leer),
+      if (seguimiento != null && !cancelado && (pagado || envioShalom != null))
+        _EnvioShalom(token: widget.token, x: x, seguimiento: seguimiento, sinConexion: error != null, alCambiar: leer),
       _Enlace(enlace: enlace, numero: '${x['numero']}'),
       const SizedBox(height: 34), Semantics(header: true, child: Text('Estado de tu compra', style: s.titulo('S'))), const SizedBox(height: 16),
       _Pasos(x: x, d: d, cancelado: cancelado),
       const SizedBox(height: 30), Semantics(header: true, child: Text('Lo que pediste', style: s.titulo('S'))), const SizedBox(height: 10),
       for (final i in listaDe(x['items'])) _Prenda(i, d),
-      if (shalom) _Fila('Envío por Shalom', x['flete_destino'] == true ? 'Lo pagas al recoger' : decimal(x['costo_envio']) > 0 ? soles(decimal(x['costo_envio'])) : 'Gratis')
+      if (shalom) _Fila('Envío por Shalom', x['flete_destino'] == true ? (seguimiento!.entregado ? 'Pago en agencia' : 'Lo pagas al recoger') : decimal(x['costo_envio']) > 0 ? soles(decimal(x['costo_envio'])) : 'Gratis')
       else if (envio) _Fila('Envío, ${x['zona']}', decimal(x['costo_envio']) > 0 ? soles(decimal(x['costo_envio'])) : 'Gratis'),
       if (decimal(x['descuento']) > 0) _Fila('Descuento ya incluido${[x['promocion'], if (x['cupon'] != null) 'cupón ${x['cupon']}'].nonNulls.map((n) => ', $n').join()}', '−${soles(decimal(x['descuento']))}'),
       const Divider(height: 22), Row(children: [Expanded(child: Text('Total', style: s.cuerpo(t: 18, peso: 700))), Text(soles(total), style: s.cuerpo(t: 20, peso: 700))]),
       const SizedBox(height: 18),
-      if (shalom) ...[Text('Lo recoge ${x['recibe']?['nombre'] ?? 'la persona que indicaste'}, con documento ${x['recibe']?['documento'] ?? ''}, en:', style: s.cuerpo(color: s.tenue)), const SizedBox(height: 8), FichaAgencia.pedido(x['agencia'] as Map)]
+      if (shalom) ...[Text(seguimiento!.entregado ? 'Agencia de entrega' : 'Lo recoge ${x['recibe']?['nombre'] ?? 'la persona que indicaste'}, con documento ${x['recibe']?['documento'] ?? ''}, en:', style: s.cuerpo(color: s.tenue)), const SizedBox(height: 8), FichaAgencia.pedido(x['agencia'] as Map)]
       else Text(envio ? 'Lo enviamos a ${x['direccion']}, ${x['distrito']}.' : 'Lo recoges en ${d.direccionCompleta}. ${d.web['horario'] ?? ''}', style: s.cuerpo(color: s.tenue)),
     ]))));
   }
@@ -159,12 +170,13 @@ class _Enlace extends StatelessWidget {
 
 /// Los datos del ticket de Shalom: con el número y el código se rastrea; con la clave se recoge.
 class _EnvioShalom extends StatelessWidget {
-  const _EnvioShalom({required this.token, required this.x, required this.envio, required this.falta, required this.alCambiar});
+  const _EnvioShalom({required this.token, required this.x, required this.seguimiento, required this.sinConexion, required this.alCambiar});
   final String token;
   final Future<void> Function() alCambiar;
   final Mapa x;
-  final Map envio;
-  final double falta;
+  final SeguimientoShalom seguimiento;
+  final bool sinConexion;
+  Map get envio => x['envio'] as Map? ?? const {};
 
   /// El pedido se cierra con su comprobante emitido, y cuando el paquete ya pudo llegar.
   bool get _puedeCerrar { final salio = DateTime.tryParse('${(x['pasos'] as Map?)?['enviado']}'); return x['estado'] == 'enviado' && x['comprobante'] != null && (envio['llego_at'] != null || salio != null && DateTime.now().difference(salio).inHours >= 24); }
@@ -177,15 +189,19 @@ class _EnvioShalom extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = Alcance.de(context), s = c.estilo, clave = envio['clave'], movimientos = listaDe(envio['eventos']), estimado = envio['estimado'] as List? ?? const [];
+    final c = Alcance.de(context), s = c.estilo, movimientos = listaDe(envio['eventos']);
+    final pagado = x['pagado'] == true, clave = pagado ? envio['clave'] : null;
+    final falta = decimal(x['falta'] ?? x['total']);
     Widget dato(String n, String v, {bool grande = false}) => Padding(padding: const EdgeInsets.only(right: 28, top: 12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(n, style: s.cuerpo(t: 14, color: s.tenue)),
       Row(mainAxisSize: MainAxisSize.min, children: [Text(v, style: s.cuerpo(t: grande ? 30 : 22, peso: 700)), IconButton(tooltip: 'Copiar $n', onPressed: () { Clipboard.setData(ClipboardData(text: v)); avisar(context, 'Copiado'); }, icon: const Icon(Icons.copy, size: 18))]),
     ]));
     return Container(margin: const EdgeInsets.only(top: 28), padding: const EdgeInsets.all(22), width: double.infinity, decoration: BoxDecoration(color: s.suave, borderRadius: s.radio), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text('Tu envío por Shalom', style: s.titulo('S')),
-      Wrap(children: [dato('N.° de orden', '${envio['orden']}'), dato('Código de orden', '${envio['codigo']}')]),
-      if (estimado.length == 2) Padding(padding: const EdgeInsets.only(top: 14), child: Text(yaPaso(estimado[1]) ? 'Está demorando más de lo normal. Escríbenos si necesitas ayuda.' : 'Debería llegar ${entreDias(estimado[0], estimado[1])}.', style: s.cuerpo(peso: 600))),
+      AvanceShalom(seguimiento, s, sinConexion: sinConexion),
+      if (!seguimiento.entregado && envio.isNotEmpty) Wrap(children: [
+        if (envio['orden'] != null) dato('N.° de orden', '${envio['orden']}'),
+        if (envio['codigo'] != null) dato('Código de orden', '${envio['codigo']}'),
+      ]),
       if (movimientos.isNotEmpty) ...[
         const SizedBox(height: 16), Text('Movimientos', style: s.cuerpo(peso: 700)),
         for (final (i, m) in movimientos.indexed) Padding(padding: const EdgeInsets.only(top: 8), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -193,14 +209,17 @@ class _EnvioShalom extends StatelessWidget {
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('${m['texto']}', style: s.cuerpo(peso: i == 0 ? 600 : 400)), if ('${m['lugar'] ?? ''}'.isNotEmpty || m['cuando'] != null) Text([if ('${m['lugar'] ?? ''}'.isNotEmpty) '${m['lugar']}', if (m['cuando'] != null) momento(m['cuando'])].join(', '), style: s.cuerpo(t: 14, color: s.tenue))])),
         ])),
         const SizedBox(height: 6),
-      ] else if (envio['rastreo'] == 'registrado') Padding(padding: const EdgeInsets.only(top: 12), child: Text('Aquí verás cada movimiento de tu paquete en cuanto Shalom lo informe.', style: s.cuerpo(t: 15, color: s.tenue))),
+      ] else if (!seguimiento.entregado && envio['rastreo'] == 'registrado') Padding(padding: const EdgeInsets.only(top: 12), child: Text('Aquí verás cada movimiento de tu paquete en cuanto Shalom lo informe.', style: s.cuerpo(t: 15, color: s.tenue))),
+      if (!seguimiento.entregado) ...[
       const SizedBox(height: 10), Wrap(spacing: 10, runSpacing: 10, children: [
         if (_puedeCerrar) FilledButton.icon(onPressed: () => _recogido(context, c), icon: const Icon(Icons.check, size: 20), label: const Text('Ya lo recogí')),
-        OutlinedButton.icon(onPressed: () => c.abrir(Uri.parse(rastreoShalom)), icon: const Icon(Icons.open_in_new, size: 18), label: const Text('Rastrear en la web de Shalom')),
+        if (pagado) OutlinedButton.icon(onPressed: alCambiar, icon: const Icon(Icons.refresh, size: 18), label: const Text('Actualizar envío'))
+        else OutlinedButton.icon(onPressed: () => c.abrir(Uri.parse(rastreoShalom)), icon: const Icon(Icons.open_in_new, size: 18), label: const Text('Rastrear en la web de Shalom')),
       ]),
       if (clave != null) ...[dato('Clave de recojo', '$clave', grande: true), Text('Dásela solo a quien va a recoger, y únicamente en la agencia.', style: s.cuerpo(t: 15))]
       else if (envio['con_clave'] == true) Padding(padding: const EdgeInsets.only(top: 14), child: _Nota('Te faltan ${soles(falta)}. Cuando completes el pago verás aquí tu clave de recojo: sin ella Shalom no entrega el paquete.', Icons.lock_outline)),
       if (x['flete_destino'] == true) Padding(padding: const EdgeInsets.only(top: 10), child: Text('El envío se lo pagas a Shalom al recoger.', style: s.cuerpo(t: 15))),
+      ],
     ]));
   }
 }
@@ -248,7 +267,7 @@ class _Pasos extends StatelessWidget {
         _Paso('En preparación', hecho: actual >= 1, cuando: pasos['preparando'], texto: actual == 1 ? 'Estamos separando tus prendas.' : null),
         if (x['courier'] == 'shalom') ...[
           _Paso('Enviado por Shalom', hecho: actual >= 2, cuando: pasos['enviado'], texto: actual == 2 && x['envio']?['llego_at'] == null ? 'Va a la agencia ${x['agencia']?['nombre']}. Te avisaremos cuando llegue.' : null),
-          _Paso('En la agencia', hecho: actual >= 3 || x['envio']?['llego_at'] != null, cuando: x['envio']?['llego_at'], texto: actual == 2 && x['envio']?['llego_at'] != null ? 'Recógelo dentro de 48 horas: después Shalom cobra por guardarlo.' : null),
+          _Paso('En la agencia', hecho: actual >= 3 || x['envio']?['llego_at'] != null, cuando: x['envio']?['llego_at'], texto: actual == 2 && x['envio']?['llego_at'] != null && !const ['entregado', 'problema'].contains(x['envio']?['rastreo']) ? 'Recógelo dentro de 48 horas: después Shalom cobra por guardarlo.' : null),
         ] else envio ? _Paso('En camino', hecho: actual >= 2, cuando: pasos['enviado'], texto: actual == 2 ? 'Va a ${x['direccion']}, ${x['distrito']}.' : null)
             : _Paso('Listo para recoger', hecho: actual >= 2, cuando: pasos['listo'], texto: actual == 2 ? 'En ${d.direccionCompleta}. ${d.web['horario'] ?? ''}'.trim() : null),
         if (alRecibir) ...pago,

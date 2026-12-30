@@ -225,6 +225,7 @@ try {
   debe(await vend.rpc('mover_pedido', { p_id: pid, p_estado: 'enviado' })); debe(await vend.rpc('mover_pedido', { p_id: pid, p_estado: 'entregado' }));
   pp = debe(await anon.rpc('pedido_publico', { p_token: ped.token })); ok('entregado, con comprobante y sin datos de pago', pp.estado === 'entregado' && !!pp.comprobante_token && pp.pago === null, pp);
   const cpub = debe(await anon.rpc('comprobante_publico', { p_token: pp.comprobante_token })); ok('comprobante público sin costos', cpub.items.length === 2 && !('costo_unitario' in cpub.items[0]));
+  ok('un comprobante sin Shalom no lleva seguimiento', !('shalom' in cpub));
   ok('consulta con los datos impresos', debe(await anon.rpc('buscar_comprobante', { p_clave: slug, p_tipo: '03', p_serie: 'B001', p_numero: cp.numero, p_fecha: cp.fecha_emision, p_total: 81.82 })) === cp.token);
 
   console.log('\n9b. El comprador escribe su DNI o RUC y se llenan sus datos');
@@ -274,9 +275,17 @@ try {
     debe(await anota(vend)); q = await ver(p1.token); ok('sale por Shalom, y sin pagar completo no se ve la clave', q.estado === 'enviado' && q.envio.orden === '12345678' && q.envio.codigo === 'C7P9' && q.envio.con_clave && q.envio.clave === null && !JSON.stringify(q).includes('4821'), q.envio);
     debe(await vend.rpc('envio_llego', { p_id: f.id })); ok('llegó a la agencia', !!(await ver(p1.token)).envio.llego_at);
     debe(await vend.rpc('cobrar_pedido', { p_id: f.id, p_datos: { tipo: 'NV' }, p_pagos: [{ medio: 'yape', monto: 39.9 }] })); q = await ver(p1.token); ok('con el pago completo aparece la clave y sigue enviado', q.envio.clave === '4821' && q.estado === 'enviado', q);
+    const ticket = async (token) => debe(await anon.rpc('comprobante_publico', { p_token: token }))?.shalom;
+    const agencia = await ticket(q.comprobante_token);
+    ok('ticket en agencia sin clave ni datos privados', !!agencia?.llego_at && !!agencia.enviado &&
+      Object.keys(agencia).sort().join() === 'entregado,enviado,estado,estimado,llego_at,preparando,rastreo', agencia);
+    ok('el token del pedido no sirve para buscar el comprobante', !await ticket(p1.token));
     debe(await anota(vend, { p_clave: '4822' })); ok('se puede corregir', (await ver(p1.token)).envio.clave === '4822'); debe(await vend.rpc('mover_pedido', { p_id: f.id, p_estado: 'entregado' })); await falla('entregado ya no se corrige', anota(vend), /ya está entregado/);
+    ok('la entrega manual queda en el ticket', !!(await ticket(q.comprobante_token))?.entregado);
     debe(await dueno.from('tienda_web').update({ shalom_costo: 15, envio_gratis_desde: 100 }).eq('tienda_id', T).select()); const p2 = debe(await sh({ ...con, recibe_doc: 'ce1234567' })); f = await suyo(p2.token); ok('si la tienda cobra el envío, se suma', Number(p2.total) === 54.9 && !f.flete_destino && f.recibe_doc === 'CE1234567', f);
     const c2 = debe(await vend.rpc('cobrar_pedido', { p_id: f.id, p_datos: { tipo: 'NV' }, p_pagos: [{ medio: 'yape', monto: 54.9 }] })); ok('y sale en el comprobante', debe(await vend.from('comprobante_items').select('descripcion, total').eq('comprobante_id', c2.id)).some((i) => i.descripcion === 'Envío por Shalom' && Number(i.total) === 15));
+    const inicio = await ticket(c2.token);
+    ok('ticket pagado antes del despacho', inicio?.estado === 'preparando' && !inicio.enviado && !inicio.estimado, inicio);
     ok('gratis desde el monto de la tienda', Number(debe(await sh(con, 3)).total) === 119.7); const n = debe(await anon.rpc('crear_pedido', { p_clave: slug, p_datos: { ...base, telefono: tel() }, p_items: [{ variante_id: pima.id, cantidad: 1 }] })); ok('el envío por zona sigue igual', Number(n.total) === 49.9 && (await ver(n.token)).courier === null, n);
     // rastreo automático
     const llave = LLAVE, conecta = (quien, l = llave) => fn(quien, 'rastreo', { accion: 'conectar', tienda_id: T, llave: l });
@@ -309,6 +318,8 @@ try {
       z = await manda('Tu envío llegó a destino'); ok('sin número y recién enviado, no se adivina', z.estado === 'por_reconocer' && !(await b.ver()).envio.llego_at, z); const c = await envia('80000033'); await atras(b, 30); await atras(c, 30);
       z = await manda('Tu envío llegó a destino.'); ok('sin número y con dos en camino, tampoco', z.estado === 'por_reconocer', z); debe(await dueno.rpc('envio_llego', { p_id: c.id })); z = await manda('¡Tu envío ya llegó a destino!'); ok('sin número pero con uno solo en camino, sí', z.detalle === `Pedido ${b.numero}: llegó a la agencia` && !!(await b.ver()).envio.llego_at, z);
       z = await manda('Tu paquete fue entregado'); ok('una entrega sin número nunca se da por hecha', z.estado === 'por_reconocer', z); await b.paga(); z = await manda('Tu envío N° 080000022 fue entregado con éxito'); ok('con número, el pedido pagado se cierra solo', z.estado === 'aplicado' && (await b.ver()).estado === 'entregado', z);
+      const final = await ticket((await b.ver()).comprobante_token);
+      ok('el aviso automático actualiza el ticket pagado', final?.estado === 'entregado' && final.rastreo === 'entregado' && !!final.entregado && !final.estimado, final);
       z = await manda('Envía con 20% de descuento a todo el Perú'); ok('la publicidad no molesta', z.estado === 'descartado', z); ok('y los códigos de acceso ni se guardan', (await manda('Tu código de verificación es 445566')) === undefined && !debe(await srv.from('avisos_envio').select('texto').eq('tienda_id', T)).some((q) => /445566/.test(q.texto)));
       const otro = debe(await anon.rpc('telefono_vincular', { p_codigo: debe(await dueno.rpc('vincular_telefono', { p_tienda: T, p_nombre: 'Segundo celular' })).codigo })), n0 = async () => debe(await srv.from('avisos_envio').select('id').eq('tienda_id', T)).length, antes = await n0();
       const uno = { p_lee: true, p_avisos: [{ clave: `${uid}-otro`, fuente: 'app', texto: 'Tu paquete fue entregado', fecha: new Date().toISOString() }] }; debe(await anon.rpc('telefono_avisos', { p_llave: otro.llave, ...uno })); ok('el mismo aviso en dos celulares es uno solo', await n0() === antes, [antes, await n0()]);

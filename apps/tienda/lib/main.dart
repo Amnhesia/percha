@@ -52,7 +52,7 @@ GoRouter crearRutas(Control c, {String? inicial}) {
     GoRoute(path: 'catalogo', pageBuilder: (_, s) => pagina(s, con(s, () => PaginaCatalogo(filtros: s.uri.queryParameters)))),
     GoRoute(path: 'prenda/:id', pageBuilder: (_, s) => pagina(s, con(s, () => PaginaPrenda(s.pathParameters['id']!, key: ValueKey(s.pathParameters['id']))))),
     GoRoute(path: 'bolsa', pageBuilder: (_, s) => pagina(s, con(s, () => const PaginaBolsa()))),
-    GoRoute(path: 'pedido/:token', pageBuilder: (_, s) => pagina(s, con(s, () => PaginaPedido(s.pathParameters['token']!)))),
+    GoRoute(path: 'pedido/:token', pageBuilder: (_, s) => pagina(s, con(s, () => PaginaPedido(s.pathParameters['token']!, key: ValueKey(s.pathParameters['token']))))),
     GoRoute(path: 'comprobante', pageBuilder: (_, s) => pagina(s, con(s, () => const PaginaBuscarComprobante()))),
     GoRoute(path: 'reclamos', pageBuilder: (_, s) => pagina(s, con(s, () => const PaginaReclamos()))),
     GoRoute(path: 'reclamo/:token', pageBuilder: (_, s) => pagina(s, con(s, () => PaginaReclamo(s.pathParameters['token']!)))),

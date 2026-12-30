@@ -80,6 +80,11 @@ class Control extends ChangeNotifier {
   Map<String, int> _bolsa = {};
   Mapa? cupon;
 
+  // Mientras el servidor se actualiza, un comprobante abierto desde un pedido
+  // puede consultar ese mismo pedido. Nunca se guarda la llave en el navegador
+  // ni se añade al enlace del comprobante.
+  ({String comprobante, String pedido, Mapa resumen})? envioActual;
+
   Future<void> cargar(String k) async {
     if (k == clave && (datos != null || cargando && clave.isNotEmpty)) return;
     clave = k;

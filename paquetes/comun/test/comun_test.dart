@@ -97,12 +97,23 @@ void main() {
     }
   });
 
+  test('seguimiento Shalom sin fechas inventadas ni claves en el ticket', () {
+    final s = SeguimientoShalom.pedido({
+      'estado': 'entregado', 'pasos': {'enviado': '2026-12-28T15:00:00Z', 'entregado': '2026-12-29T22:30:00Z'},
+      'envio': {'clave': '4821', 'estimado': ['2026-12-28', '2026-12-30']},
+    });
+    expect(s.aviso, isNull);
+    expect(s.paraImprimir, 'Envío por Shalom al generar este PDF\nEn camino · 28 dic, 10:00\nEntregado · 29 dic, 17:30');
+    expect(SeguimientoShalom({'estado': 'enviado', 'rastreo': 'problema'}).aviso, contains('revisando'));
+  });
+
   test('PDF de cada tipo en A4 y ticket', () async {
     ByteData f(String n) => ByteData.sublistView(File('lib/letras/$n').readAsBytesSync());
     final l = LetrasPdf(f('Archivo-Regular.ttf'), f('Archivo-Bold.ttf'));
     for (final (tipo, ruc) in [('01', true), ('03', true), ('07', true), ('NV', true), ('NV', false)]) {
       for (final n in [1, 60]) {
         final d = {
+          if (tipo == '03') 'shalom': <String, dynamic>{'estado': 'enviado', 'enviado': '2026-12-30T14:00:00Z', 'llego_at': '2026-12-31T15:00:00Z'},
           'comprobante': {'tipo': tipo, 'serie': 'B001', 'numero': 12, 'entorno': 'beta', 'estado': 'aceptado', 'fecha_emision': '2026-12-28', 'hora_emision': '14:05:00', 'total': 298.3, 'total_igv': 45.43, 'total_gravado': 252.37, 'total_icbper': .5,
             'cliente_tipo_doc': '1', 'cliente_num_doc': '45678912', 'cliente_nombre': 'Rosa Ñahui', 'hash': 'abc=', 'ref_tipo': '03', 'ref_serie': 'B001', 'ref_numero': 3, 'motivo': 'Cambio de talla'},
           'items': [for (var i = 0; i < n; i++) {'cantidad': 2, 'descripcion': 'Jean recto índigo talla 30', 'codigo': 'P1-IND-30', 'precio': 129.9, 'descuento': i.isEven ? 5 : 0, 'total': 259.8, 'icbper': 0}],

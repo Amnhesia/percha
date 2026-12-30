@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:comun/comprobante_pdf.dart' deferred as pdf;
 import 'package:comun/comun.dart';
 import 'package:comun/descarga.dart';
@@ -9,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 import '../config.dart';
 import '../control.dart';
 import '../marco_web.dart';
+import 'avance_shalom.dart';
 
 /// El comprobante que recibe el cliente por WhatsApp o correo. Funciona aunque la web de la tienda no esté publicada.
 class PaginaComprobante extends StatefulWidget {
@@ -19,14 +22,86 @@ class PaginaComprobante extends StatefulWidget {
 }
 
 class _PaginaComprobanteState extends State<PaginaComprobante> {
-  late Future<Object?> f;
-  bool listo = false, armando = false;
+  Mapa? datos;
+  String? error;
+  bool leyendo = false, armando = false;
+  Timer? reloj;
+  AppLifecycleListener? ciclo;
+
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (listo) return;
-    listo = true;
-    f = Alcance.de(context).rpc('comprobante_publico', {'p_token': widget.token});
+  void initState() {
+    super.initState();
+    ciclo = AppLifecycleListener(onResume: _actualizarEnvio);
+    _leer();
+  }
+
+  @override
+  void didUpdateWidget(PaginaComprobante oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.token == oldWidget.token) return;
+    datos = null;
+    error = null;
+    leyendo = false;
+    _leer();
+  }
+
+  @override
+  void dispose() {
+    ciclo?.dispose();
+    reloj?.cancel();
+    super.dispose();
+  }
+
+  SeguimientoShalom? get envio {
+    final resumen = datos?['shalom'];
+    return resumen is Mapa ? SeguimientoShalom(resumen) : null;
+  }
+
+  void _actualizarEnvio() {
+    if (envio?.entregado == false) _leer();
+  }
+
+  Future<void> _leer() async {
+    if (leyendo) return;
+    reloj?.cancel();
+    final token = widget.token;
+    final c = context.getInheritedWidgetOfExactType<Alcance>()!.notifier!;
+    setState(() => leyendo = true);
+    try {
+      final r = await c.rpc('comprobante_publico', {'p_token': token});
+      if (!mounted || token != widget.token) return;
+      final d = r == null ? null : Mapa.from(r as Map);
+      final origen = c.envioActual;
+      error = null;
+      if (d != null && !d.containsKey('shalom') && origen != null && origen.comprobante == token &&
+          !const ['anulando', 'anulado', 'rechazado'].contains(d['comprobante']?['estado'])) {
+        if (datos == null) {
+          d['shalom'] = origen.resumen;
+        } else {
+          try {
+            final p = await c.rpc('pedido_publico', {'p_token': origen.pedido});
+            if (!mounted || token != widget.token) return;
+            if (p is Mapa && p['comprobante_token'] == token && p['pagado'] == true && p['courier'] == 'shalom' && p['estado'] != 'cancelado') {
+              d['shalom'] = SeguimientoShalom.pedido(p).datos;
+            } else {
+              c.envioActual = null;
+            }
+          } on ErrorServidor catch (e) {
+            if (!mounted || token != widget.token) return;
+            d['shalom'] = datos?['shalom'];
+            error = e.mensaje;
+          }
+        }
+      }
+      datos = d;
+    } catch (e) {
+      if (!mounted || token != widget.token) return;
+      error = e is ErrorServidor ? e.mensaje : 'No pudimos consultar tu comprobante.';
+    }
+    setState(() => leyendo = false);
+    if (envio?.entregado == false) {
+      reloj = Timer(const Duration(seconds: 20), _actualizarEnvio);
+    }
   }
 
   Future<void> _pdf(Mapa d, bool ticket) async {
@@ -52,10 +127,15 @@ class _PaginaComprobanteState extends State<PaginaComprobante> {
   @override
   Widget build(BuildContext context) {
     final c = Alcance.de(context), s = Estilo(const Tema());
-    return Theme(data: s.material, child: Scaffold(body: Center(child: SingleChildScrollView(padding: const EdgeInsets.all(24), child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 560), child: FutureBuilder(future: f, builder: (context, r) {
-      if (r.connectionState != ConnectionState.done) return Text('Buscando tu comprobante', style: s.cuerpo(t: 18));
-      if (r.data == null) return Text(r.hasError ? '${r.error}' : 'No encontramos este comprobante. Revisa que el enlace esté completo.', style: s.cuerpo(t: 18));
-      final d = Mapa.from(r.data! as Map), x = d['comprobante'] as Map, e = d['emisor'] as Map, sunat = x['tipo'] != 'NV';
+    return Theme(data: s.material, child: Scaffold(body: Center(child: SingleChildScrollView(padding: const EdgeInsets.all(24), child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 560), child: Builder(builder: (context) {
+      final d = datos, seguimiento = envio;
+      if (d == null) {
+        return Column(mainAxisSize: MainAxisSize.min, children: [
+          Text(leyendo ? 'Buscando tu comprobante' : error ?? 'No encontramos este comprobante. Revisa que el enlace esté completo.', style: s.cuerpo(t: 18)),
+          if (!leyendo && error != null) TextButton(onPressed: _leer, child: const Text('Reintentar')),
+        ]);
+      }
+      final x = d['comprobante'] as Map, e = d['emisor'] as Map, sunat = x['tipo'] != 'NV';
       tituloPagina('${nombresTipo[x['tipo']]} ${numeroComprobante(x['serie'], x['numero'])}');
       final estado = switch ('${x['estado']}') { 'aceptado' => Config.demo ? 'Aceptación simulada, no se envió a SUNAT' : 'Aceptado por SUNAT', 'anulado' => 'Anulado', 'rechazado' => 'No válido', 'anulando' => 'En anulación', 'registrado' => 'Nota de venta', _ => 'En envío a SUNAT' };
       return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
@@ -64,6 +144,15 @@ class _PaginaComprobanteState extends State<PaginaComprobante> {
         Text(soles(decimal(x['total'])), style: s.titulo('L')), const SizedBox(height: 8),
         Text('${fecha(DateTime.parse('${x['fecha_emision']}T00:00:00Z'))}, ${x['cliente_nombre']}', style: s.cuerpo()), Text(estado, style: s.cuerpo(peso: 700)),
         if (x['entorno'] == 'beta' && sunat) Padding(padding: const EdgeInsets.only(top: 8), child: Text('Comprobante de prueba, sin valor tributario.', style: s.cuerpo(t: 15, color: s.primario))),
+        if (seguimiento != null)
+          Container(width: double.infinity, margin: const EdgeInsets.only(top: 20), padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(color: s.suave, borderRadius: s.radio),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              AvanceShalom(seguimiento, s, detallado: true, sinConexion: error != null),
+              if (!seguimiento.entregado)
+                TextButton.icon(onPressed: leyendo ? null : _leer, icon: const Icon(Icons.refresh, size: 18),
+                  label: Text(leyendo ? 'Actualizando…' : 'Actualizar envío')),
+            ])),
         const SizedBox(height: 24),
         Wrap(spacing: 10, runSpacing: 10, children: [
           FilledButton.icon(onPressed: armando ? null : () => _pdf(d, false), icon: const Icon(Icons.picture_as_pdf_outlined), label: Text(armando ? 'Preparando' : 'Descargar PDF')),
