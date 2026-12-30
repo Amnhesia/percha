@@ -26,6 +26,7 @@ class _PaginaPedidoState extends State<PaginaPedido> {
   Timer? reloj;
   AppLifecycleListener? vuelve;
   int _consulta = 0, _recibida = 0;
+  bool _leyendo = false;
 
   @override
   void didChangeDependencies() {
@@ -33,7 +34,11 @@ class _PaginaPedidoState extends State<PaginaPedido> {
     if (reloj != null) return;
     // Cada 5 segundos mientras se espera un pago o el comprobante; si no, cada 20.
     var n = 0;
-    reloj = Timer.periodic(const Duration(seconds: 5), (_) { if (_pendiente || ++n % 4 == 0) leer(); });
+    reloj = Timer.periodic(const Duration(seconds: 5), (_) {
+      if (_leyendo || WidgetsBinding.instance.lifecycleState == AppLifecycleState.hidden) return;
+      if (!_pendiente && p?['courier'] == 'shalom' && p?['estado'] == 'entregado') return;
+      if (_pendiente || ++n % 4 == 0) leer();
+    });
     vuelve = AppLifecycleListener(onResume: leer);          // al volver de Yape se mira al instante
     leer();
   }
@@ -51,6 +56,7 @@ class _PaginaPedidoState extends State<PaginaPedido> {
   Future<void> leer() async {
     final c = context.getInheritedWidgetOfExactType<Alcance>()!.notifier!;
     final consulta = ++_consulta;
+    _leyendo = true;
     try {
       final r = await c.rpc('pedido_publico', {'p_token': widget.token});
       if (!mounted || consulta < _recibida) return;
@@ -70,6 +76,10 @@ class _PaginaPedidoState extends State<PaginaPedido> {
       }
     } on ErrorServidor catch (e) {
       if (mounted && consulta == _consulta) setState(() { cargando = false; error = e.mensaje; });
+    } on FormatException {
+      if (mounted && consulta == _consulta) setState(() { cargando = false; error = 'No pudimos actualizar tu pedido.'; });
+    } finally {
+      if (consulta == _consulta) _leyendo = false;
     }
   }
 
@@ -97,7 +107,8 @@ class _PaginaPedidoState extends State<PaginaPedido> {
       if (empresa && x['ruc_existe'] == false && x['comprobante'] == null && !cancelado) Padding(padding: const EdgeInsets.only(top: 14), child: _Nota('El RUC ${x['documento']} no figura en SUNAT. Escríbenos el correcto para darte tu factura.', Icons.error_outline)),
       if (x['pago'] != null && metodo != 'contraentrega') _CuadroPago(token: widget.token, x: x, ahora: ahora, falta: falta, aviso: aviso, alCambiar: leer),
       if (seguimiento != null && !cancelado && (pagado || envioShalom != null))
-        _EnvioShalom(token: widget.token, x: x, seguimiento: seguimiento, sinConexion: error != null, alCambiar: leer),
+        _EnvioShalom(token: widget.token, x: x, seguimiento: seguimiento, sinConexion: error != null, alCambiar: leer,
+          actualizar: () { if (!_leyendo) leer(); }),
       _Enlace(enlace: enlace, numero: '${x['numero']}'),
       const SizedBox(height: 34), Semantics(header: true, child: Text('Estado de tu compra', style: s.titulo('S'))), const SizedBox(height: 16),
       _Pasos(x: x, d: d, cancelado: cancelado),
@@ -170,7 +181,8 @@ class _Enlace extends StatelessWidget {
 
 /// Los datos del ticket de Shalom: con el número y el código se rastrea; con la clave se recoge.
 class _EnvioShalom extends StatelessWidget {
-  const _EnvioShalom({required this.token, required this.x, required this.seguimiento, required this.sinConexion, required this.alCambiar});
+  const _EnvioShalom({required this.token, required this.x, required this.seguimiento, required this.sinConexion, required this.alCambiar, required this.actualizar});
+  final VoidCallback actualizar;
   final String token;
   final Future<void> Function() alCambiar;
   final Mapa x;
@@ -213,7 +225,7 @@ class _EnvioShalom extends StatelessWidget {
       if (!seguimiento.entregado) ...[
       const SizedBox(height: 10), Wrap(spacing: 10, runSpacing: 10, children: [
         if (_puedeCerrar) FilledButton.icon(onPressed: () => _recogido(context, c), icon: const Icon(Icons.check, size: 20), label: const Text('Ya lo recogí')),
-        if (pagado) OutlinedButton.icon(onPressed: alCambiar, icon: const Icon(Icons.refresh, size: 18), label: const Text('Actualizar envío'))
+        if (pagado) OutlinedButton.icon(onPressed: actualizar, icon: const Icon(Icons.refresh, size: 18), label: const Text('Actualizar envío'))
         else OutlinedButton.icon(onPressed: () => c.abrir(Uri.parse(rastreoShalom)), icon: const Icon(Icons.open_in_new, size: 18), label: const Text('Rastrear en la web de Shalom')),
       ]),
       if (clave != null) ...[dato('Clave de recojo', '$clave', grande: true), Text('Dásela solo a quien va a recoger, y únicamente en la agencia.', style: s.cuerpo(t: 15))]

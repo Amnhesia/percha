@@ -10,6 +10,7 @@ import '../piezas/comunes.dart';
 import '../piezas/emision.dart';
 import '../sesion.dart';
 import '../tema.dart';
+import 'pagos.dart' show enContacto;
 import 'vender.dart' show cobrar;
 import 'ventas.dart' show verComprobante;
 
@@ -21,21 +22,35 @@ class PantallaPedidos extends StatefulWidget {
 
 class _PantallaPedidosState extends State<PantallaPedidos> {
   String ver = 'curso';
-  int vuelta = 0;
+  int vuelta = 0, cantidad = 50, avisos = 20;
   void _otra() { if (mounted) setState(() => vuelta++); }
 
   @override
   Widget build(BuildContext context) {
     final s = Alcance.de(context);
     return Pantalla(titulo: 'Pedidos de la web', nota: 'Los nuevos aparecen solos y suenan.', hijos: [
-      Opciones(ver, const {'curso': 'En curso', 'entregado': 'Entregados', 'cancelado': 'Cancelados'}, (v) => setState(() { ver = v; vuelta++; })), const SizedBox(height: 16),
-      Leer<(List<Mapa>, List<Mapa>)>(vuelta: '$vuelta/${s.vueltaPedidos}', que: (s) async { final r = await Future.wait([s.s.leer('pedidos', campos: '*,pedido_items(*),reservas(cantidad),pedido_pagos(*)', iguales: {'tienda_id': s.id, if (ver != 'curso') 'estado': ver}, filtros: [if (ver == 'curso') ('estado', 'in', '(nuevo,preparando,listo,enviado)')], orden: 'created_at', desc: ver != 'curso', limite: 200),
-        if (ver == 'curso' && s.web['shalom'] == true) s.s.leer('avisos_envio', campos: 'id,texto,lectura,recibido_at,pedido_id', iguales: {'tienda_id': s.id, 'estado': 'por_reconocer'}, orden: 'recibido_at', desc: true, limite: 20)]); return (r[0], r.length > 1 ? r[1] : <Mapa>[]); }, ver: (_, d, _) {
-        final l = d.$1;
-        if (l.isEmpty) return Hoja(hijo: Vacio(silueta: 'vestido', texto: ver != 'curso' ? 'Aquí no hay pedidos todavía.' : (s.enLinea ? 'No hay pedidos en curso. Comparte el enlace de tu web para recibir el primero.' : 'Cuando publiques tu web, los pedidos llegarán aquí.'), accion: s.enLinea && ver == 'curso' ? OutlinedButton.icon(onPressed: () => copiar(context, s.enlaceWeb(), 'Enlace copiado'), icon: const Icon(Icons.copy, size: 19), label: const Text('Copiar el enlace de mi web')) : null));
+      Opciones(ver, const {'curso': 'En curso', 'entregado': 'Entregados', 'cancelado': 'Cancelados'}, (v) => setState(() { ver = v; cantidad = 50; avisos = 20; vuelta++; })), const SizedBox(height: 16),
+      Leer<(List<Mapa>, List<Mapa>)>(vuelta: '$vuelta/${s.vueltaPedidos}', que: (s) async { final r = await Future.wait([s.s.leer('pedidos', campos: '*,pedido_items(*),reservas(cantidad),pedido_pagos(*)', iguales: {'tienda_id': s.id, if (ver != 'curso') 'estado': ver}, filtros: [if (ver == 'curso') ('estado', 'in', '(nuevo,preparando,listo,enviado)')], orden: 'created_at', desc: ver != 'curso', limite: cantidad + 1),
+        if (ver == 'curso' && s.web['shalom'] == true) s.s.leer('avisos_envio', campos: 'id,texto,lectura,recibido_at,pedido_id', iguales: {'tienda_id': s.id, 'estado': 'por_reconocer'}, orden: 'recibido_at', desc: true, limite: avisos + 1)]); return (r[0], r.length > 1 ? r[1] : <Mapa>[]); }, ver: (_, d, _) {
+        final l = d.$1.take(cantidad).toList(), mas = d.$1.length > cantidad;
+        if (l.isEmpty && d.$2.isEmpty) return Hoja(hijo: Vacio(silueta: 'vestido', texto: ver != 'curso' ? 'Aquí no hay pedidos todavía.' : (s.enLinea ? 'No hay pedidos en curso. Comparte el enlace de tu web para recibir el primero.' : 'Cuando publiques tu web, los pedidos llegarán aquí.'), accion: s.enLinea && ver == 'curso' ? OutlinedButton.icon(onPressed: () => copiar(context, s.enlaceWeb(), 'Enlace copiado'), icon: const Icon(Icons.copy, size: 19), label: const Text('Copiar el enlace de mi web')) : null));
         const orden = ['nuevo', 'preparando', 'listo', 'enviado', 'entregado', 'cancelado'];
         final x = [...l]; if (ver == 'curso') x.sort((a, b) => orden.indexOf('${a['estado']}').compareTo(orden.indexOf('${b['estado']}')));
-        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [if (d.$2.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 16), child: _AvisosShalom(d.$2, l, _otra)), Campos([for (final p in x) _Pedido(p, _otra, key: ValueKey(p['id']))], minimo: 380, separa: 16)]);
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (ver == 'curso' && s.web['shalom'] == true && (mas || l.any((p) => p['courier'] == 'shalom' && p['estado'] == 'enviado')))
+            Leer<List<Mapa>>(vuelta: '$vuelta/${s.vueltaPedidos}', que: (s) => s.s.leer('telefonos_pago',
+              campos: 'shalom_at', iguales: {'tienda_id': s.id, 'activo': true}), ver: (_, celulares, _) {
+              final contactos = celulares.map((f) => f['shalom_at']).nonNulls;
+              if (contactos.isEmpty || contactos.any(enContacto)) return const SizedBox.shrink();
+              return const Padding(padding: EdgeInsets.only(bottom: 16), child: Aviso(
+                'Hace más de 45 minutos que Percha Cobros no confirma la lectura de Shalom. Revisa la conexión y los permisos del celular. Puedes marcar la llegada a mano.'));
+            }),
+          if (d.$2.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 16), child: _AvisosShalom(d.$2.take(avisos).toList(), l, _otra, mas)),
+          if (d.$2.length > avisos) OutlinedButton(onPressed: () => setState(() { avisos += 20; vuelta++; }), child: const Text('Ver más avisos de Shalom')),
+          if (x.isNotEmpty) Campos([for (final p in x) _Pedido(p, _otra, key: ValueKey(p['id']))], minimo: 380, separa: 16),
+          if (mas) Padding(padding: const EdgeInsets.only(top: 16), child: OutlinedButton(
+            onPressed: () => setState(() { cantidad += 50; vuelta++; }), child: const Text('Ver más pedidos'))),
+        ]);
       }),
     ]);
   }
@@ -43,18 +58,33 @@ class _PantallaPedidosState extends State<PantallaPedidos> {
 
 /// Lo que avisó Shalom y no se supo de qué pedido era: se elige con un toque.
 class _AvisosShalom extends StatelessWidget {
-  const _AvisosShalom(this.avisos, this.pedidos, this.otra);
+  const _AvisosShalom(this.avisos, this.pedidos, this.otra, this.hayMas);
+  final bool hayMas;
   final List<Mapa> avisos, pedidos;
   final VoidCallback otra;
 
   Future<void> _elegir(BuildContext c, Mapa a) async {
-    final s = Alcance.leer(c), van = [for (final p in pedidos) if (p['courier'] == 'shalom' && p['estado'] == 'enviado' && p['envio_at'] != null) p]..sort((x, y) => (x['id'] == a['pedido_id'] ? 0 : 1) - (y['id'] == a['pedido_id'] ? 0 : 1));
+    final s = Alcance.leer(c);
+    // Si hay más páginas, basta con los datos de los envíos abiertos para elegir.
+    var candidatos = pedidos;
+    if (hayMas) {
+      final ok = await intentar(c, () async {
+        candidatos = await s.s.leer('pedidos', campos: 'id,numero,nombre,courier,estado,envio_orden,envio_at,agencia',
+          iguales: {'tienda_id': s.id, 'courier': 'shalom', 'estado': 'enviado'}, orden: 'envio_at', desc: true);
+      });
+      if (!ok || !c.mounted) return;
+    }
+    var filtro = '';
+    final van = [for (final p in candidatos) if (p['courier'] == 'shalom' && p['estado'] == 'enviado' && p['envio_at'] != null) p]..sort((x, y) => (x['id'] == a['pedido_id'] ? 0 : 1) - (y['id'] == a['pedido_id'] ? 0 : 1));
     var dice = a['lectura'] == 'registrado' ? 'en_camino' : a['lectura'] as String?;
     final hecho = await abrirPanel<bool>(c, titulo: '¿De qué pedido es este aviso?', ancho: 500, cuerpo: (_) => StatefulBuilder(builder: (c, pintar) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Text('«${a['texto']}»'), const SizedBox(height: 18), const Text('Qué dice', style: TextStyle(fontWeight: FontWeight.w600)), const SizedBox(height: 8),
       Opciones<String?>(dice, const {'en_camino': 'Va en camino', 'llego': 'Llegó a la agencia', 'entregado': 'Ya se entregó', 'problema': 'Hay un problema'}, (v) => pintar(() => dice = v)), const SizedBox(height: 18),
       Text(van.isEmpty ? 'No tienes pedidos enviados por Shalom.' : 'Toca el pedido', style: const TextStyle(fontWeight: FontWeight.w600)), const SizedBox(height: 8),
-      for (final p in van) Padding(padding: const EdgeInsets.only(bottom: 10), child: OutlinedButton(style: OutlinedButton.styleFrom(alignment: Alignment.centerLeft, padding: const EdgeInsets.all(14)), onPressed: () async {
+      if (van.length > 10) Padding(padding: const EdgeInsets.only(bottom: 12), child: TextField(
+        decoration: const InputDecoration(labelText: 'Buscar por orden, pedido o nombre', prefixIcon: Icon(Icons.search)),
+        onChanged: (v) => pintar(() => filtro = v.trim().toLowerCase()))),
+      for (final p in van) if ('${p['envio_orden']} ${p['numero']} ${p['nombre']}'.toLowerCase().contains(filtro)) Padding(padding: const EdgeInsets.only(bottom: 10), child: OutlinedButton(style: OutlinedButton.styleFrom(alignment: Alignment.centerLeft, padding: const EdgeInsets.all(14)), onPressed: () async {
         if (dice == null) return avisar(c, 'Elige primero qué dice el aviso.', mal: true);
         if (await intentar(c, () => s.s.rpc('resolver_aviso', {'p_id': a['id'], 'p_pedido': p['id'], 'p_lectura': dice})) && c.mounted) Navigator.pop(c, true);
       }, child: Dos('Pedido ${p['numero']}, ${p['nombre']}', 'Orden ${p['envio_orden']}, agencia ${(p['agencia'] as Map?)?['nombre'] ?? ''}. Enviado el ${momento(p['envio_at'])}'))),

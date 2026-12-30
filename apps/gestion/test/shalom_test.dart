@@ -168,6 +168,32 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
+  testWidgets('Shalom muestra los avisos siguientes y encuentra una orden fuera de la primera página', (t) async {
+    final f = ServidorFalso();
+    f.tablas['tienda_web']!.first['shalom'] = true;
+    f.tablas['telefonos_pago'] = [{'activo': true, 'tienda_id': 't1', 'shalom_at': DateTime.now().toUtc().subtract(const Duration(hours: 2)).toIso8601String()}];
+    f.tablas['pedidos'] = [for (var i = 1; i <= 51; i++) pedido(f, {
+      'id': 'p$i', 'numero': i, 'nombre': 'Comprador $i', 'estado': 'enviado', 'envio_orden': '810000$i',
+      'envio_codigo': 'C7P9', 'envio_at': '2026-12-29T15:00:00Z',
+    })];
+    f.tablas['avisos_envio'] = [for (var i = 1; i <= 21; i++) {
+      'id': 'v$i', 'tienda_id': 't1', 'texto': 'Aviso de envío $i', 'lectura': 'llego',
+      'recibido_at': '2026-12-30T15:00:00Z', 'estado': 'por_reconocer',
+    }];
+    await abrir(t, '/ventas/pedidos', servidor: f, tamano: const Size(1366, 1500));
+    expect(find.text('Ver más pedidos'), findsOneWidget);
+    expect(find.textContaining('Hace más de 45 minutos'), findsOneWidget);
+    expect(find.text('Elegir pedido'), findsNWidgets(20));
+    await tocar(t, find.text('Ver más avisos de Shalom'));
+    expect(find.text('Elegir pedido'), findsNWidgets(21));
+    await tocar(t, find.text('Elegir pedido').last);
+    await t.enterText(find.widgetWithText(TextField, 'Buscar por orden, pedido o nombre'), '81000051');
+    await asentar(t);
+    await tocar(t, find.textContaining('Pedido 51, Comprador 51').last);
+    expect(f.llamadas.lastWhere((l) => l.$1 == 'resolver_aviso').$2, {'p_id': 'v21', 'p_pedido': 'p51', 'p_lectura': 'llego'});
+    expect(t.takeException(), isNull);
+  });
+
   testWidgets('el pedido muestra lo que informa Shalom y lo que hay que revisar', (t) async {
     final f = ServidorFalso(), base = {'estado': 'enviado', 'envio_orden': '12345678', 'envio_codigo': 'C7P9', 'envio_at': '2026-12-29T15:00:00Z'};
     f.tablas['pedidos'] = [pedido(f, {...base, 'envio_rastreo': 'en_camino', 'envio_eventos': [{'cuando': '2026-12-30T08:00:00Z', 'texto': 'En tránsito', 'lugar': 'Chimbote'}]}), {...pedido(f, {...base, 'envio_rastreo': 'registrado', 'envio_eventos': <Object>[], 'envio_aviso': 'El rastreo todavía no encuentra este envío'}), 'id': 'o9', 'numero': 99}];

@@ -31,7 +31,7 @@ class _PaginaComprobanteState extends State<PaginaComprobante> {
   @override
   void initState() {
     super.initState();
-    ciclo = AppLifecycleListener(onResume: _actualizarEnvio);
+    ciclo = AppLifecycleListener(onResume: _actualizarEnvio, onHide: () => reloj?.cancel());
     _leer();
   }
 
@@ -99,7 +99,7 @@ class _PaginaComprobanteState extends State<PaginaComprobante> {
       error = e is ErrorServidor ? e.mensaje : 'No pudimos consultar tu comprobante.';
     }
     setState(() => leyendo = false);
-    if (envio?.entregado == false) {
+    if (envio?.entregado == false && WidgetsBinding.instance.lifecycleState != AppLifecycleState.hidden) {
       reloj = Timer(const Duration(seconds: 20), _actualizarEnvio);
     }
   }

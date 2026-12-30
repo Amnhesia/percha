@@ -54,7 +54,7 @@ String _mensaje(String m) {
 }
 
 /// Con qué se desempata cada tabla. Las prendas, igual que en la web pública: así el constructor muestra el mismo orden.
-const _desempate = {'prendas': 'codigo', 'clientes': 'id', 'comprobantes': 'id', 'pedidos': 'id', 'movimientos_stock': 'id', 'caja_movimientos': 'id', 'ingresos': 'id', 'reclamos': 'id'};
+const _desempate = {'prendas': 'codigo', 'clientes': 'id', 'comprobantes': 'id', 'pedidos': 'id', 'avisos_envio': 'id', 'movimientos_stock': 'id', 'caja_movimientos': 'id', 'ingresos': 'id', 'reclamos': 'id'};
 
 class ServidorSupabase implements Servidor {
   ServidorSupabase(this.db);

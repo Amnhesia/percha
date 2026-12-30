@@ -52,6 +52,8 @@ Para que el seguimiento también aparezca al abrir directamente un comprobante d
 
 [Percha Cobros](percha-cobros.md) lee en tu celular los avisos de Shalom y mueve el pedido: **en camino**, **en la agencia** y **entregado**. No necesita otra cuenta ni se paga.
 
+Percha no fija un cupo de envíos ni de consultas al ticket. El celular guarda los avisos pendientes si pierde internet y los envía en grupos de 40 al recuperar la conexión. El volumen que puede atender la tienda depende de la conexión, del celular y de la capacidad del servidor.
+
 **Para activarlo:**
 
 1. Ten Percha Cobros 1.2 o más nueva en el celular de la tienda.
@@ -62,6 +64,7 @@ Para que el seguimiento también aparezca al abrir directamente un comprobante d
 **Qué pasa después:**
 
 - El cliente ve cada movimiento en su enlace.
+- Si en **Pedidos** aparece una alerta de que el celular lleva 45 minutos sin confirmar la lectura, revisa los permisos, internet y el ahorro de batería. Puedes marcar la llegada a mano.
 - El aviso con el número de orden mueve solo su pedido.
 - Cuando el paquete llegó, o un día después de enviarlo, el cliente tiene el botón **Ya lo recogí**. Sale solo si ya se emitió su comprobante.
 - Si pasa la fecha y no llegó, el pedido te avisa: «Ya debería haber llegado».
@@ -74,6 +77,8 @@ También puedes marcar **Llegó a la agencia** a mano, con o sin rastreo.
 Si un aviso no dice de qué pedido es, o su texto no se entiende, aparece arriba en **Ventas, Pedidos de la web**. Toca **Elegir pedido**, di qué avisó Shalom y toca el pedido. Si Shalom usa otro número para ese paquete, Percha lo recuerda para la próxima.
 
 **Una entrega nunca se adivina.** Solo se marca si el aviso trae el número del paquete, si tú lo eliges o si el cliente lo confirma.
+
+Los avisos con varias órdenes o con una fecha inválida quedan para revisar. Usa **Ver más avisos de Shalom** o **Ver más pedidos** para seguir consultando. Cuando hay muchos envíos, **Elegir pedido** permite buscar por orden, número de pedido o nombre. Después de 45 días, el rastreo automático necesita el número y el código de orden en el aviso de la app para evitar confundir números reutilizados.
 
 ## 17TRACK, opcional
 

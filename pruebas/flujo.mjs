@@ -329,6 +329,31 @@ try {
       z = await manda('No se pudo entregar tu envío 80000055'); ok('un problema se le dice a la tienda, no al comprador', /Shalom avisó/.test((await suyo(e.token)).envio_aviso) && !/No se pudo/.test(JSON.stringify(await ver(e.token))), z);
       await falla('sin pagar no se cierra desde el enlace', anon.rpc('pedido_recogido', { p_token: d.token }), /todavía no/); await d.paga(); debe(await anon.rpc('pedido_recogido', { p_token: d.token })); y = await d.ver(); ok('el comprador confirma que lo recogió', y.estado === 'entregado' && y.envio.eventos[0].texto === 'Confirmaste que lo recogiste', y);
       await falla('desde fuera no se leen', anon.from('avisos_envio').select('id'), /permission/);
+      const varios = await manda('Orden 80000011 entregada, orden 80000055 en camino');
+      ok('dos órdenes distintas requieren revisión y no cierran paquetes', varios.estado === 'por_reconocer' &&
+        (await a.ver()).envio.rastreo === 'llego' && (await ver(e.token)).envio.rastreo === 'problema', varios);
+      const lote = async (avisos) => debe(await anon.rpc('telefono_avisos', { p_llave: tel.llave, p_lee: true, p_avisos: avisos })).avisos;
+      const avisos = [
+        { clave: `${uid}-mal`, fuente: 'app', texto: 'Orden 80000055 entregada', fecha: 'sin fecha' },
+        { clave: `${uid}-bien`, fuente: 'app', texto: 'Orden 80000055 llegó a destino', fecha: hace(0) },
+      ];
+      const recuperado = await lote(avisos);
+      ok('una fecha dañada queda para revisión sin bloquear el lote', recuperado[0].estado === 'por_reconocer' &&
+        recuperado[1].estado === 'aplicado' && (await ver(e.token)).envio.rastreo === 'llego', recuperado);
+      await manda('Se registró tu envío 80000055', { fecha: hace(2) });
+      await lote(avisos);
+      ok('sin duplicados ni retrocesos al volver la conexión', (await ver(e.token)).envio.eventos.map((m) => m.texto).join() === 'Llegó a la agencia,En camino');
+      await atras(c, 24 * 60);
+      ok('una orden antigua sola no confirma entrega', (await manda('Orden 80000033 entregada')).estado === 'por_reconocer');
+      ok('una orden antigua sigue activa con su código', (await manda('Orden 80000033 C7P9 entregada')).estado === 'aplicado' && (await c.ver()).envio.rastreo === 'entregado');
+      if (process.env.DNI_SIMULADO) {
+        for (let i = 0; i < 6; i++) {
+          const bloque = Array.from({ length: 40 }, (_, j) => ({ clave: `${uid}-prueba-${i}-${j}`, fuente: 'app', texto: 'Orden 80000055 llegó a destino', fecha: hace(0) }));
+          const recibidos = await lote(bloque);
+          ok(`40 avisos sin cuenta externa, lote ${i + 1}`, recibidos.length === bloque.length && recibidos.every((r) => r.estado === 'aplicado'));
+        }
+        ok('240 avisos de llegada dejan un solo movimiento', (await ver(e.token)).envio.eventos.length === 2);
+      }
     }
     if (process.env.DNI_SIMULADO) {          // con el 17TRACK de mentira del equipo de pruebas
       ok('una llave falsa se rechaza', /no reconoce la llave/.test((await conecta(dueno, llave.replace('P', 'X'))).error ?? '')); r = await conecta(dueno); ok('se conecta con la llave buena', r.revisadas !== undefined && !r.error, r);

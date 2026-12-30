@@ -532,10 +532,15 @@ void main() {
     x.respuestas['pedido_publico'] = con({'estimado': [dia(1), dia(3)]}, comprobante: comprobante);
     await tocar(t, find.text('Actualizar envío'));
     expect(find.text('2 de 4 · En camino'), findsOneWidget);
+    x.respuestas['pedido_publico'] = ErrorServidor('Sin internet');
+    await tocar(t, find.text('Actualizar envío'));
+    expect(find.textContaining('último estado disponible'), findsOneWidget);
+    expect(find.text('2 de 4 · En camino'), findsOneWidget);
     expect(find.text('Debería llegar ${entreDias(dia(1), dia(3))}.'), findsOneWidget);
     expect(find.text('Ya lo recogí'), findsNothing, reason: 'acaba de salir');
     Future<void> luego(Mapa p) async { x.respuestas['pedido_publico'] = p; await t.pump(const Duration(seconds: 20)); await asentar(t); }
     await luego(con({'estimado': [dia(-3), dia(-1)]}, horas: 90));
+    expect(find.textContaining('último estado disponible'), findsNothing);
     expect(find.textContaining('Está demorando más de lo normal'), findsOneWidget);
     expect(find.text('Ya lo recogí'), findsNothing, reason: 'sin pagar no se cierra');
     await luego(con({'llego_at': hace(1)}, comprobante: comprobante));

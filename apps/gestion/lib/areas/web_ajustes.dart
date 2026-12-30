@@ -241,7 +241,7 @@ class _RastreoState extends State<_Rastreo> {
   }
 
   @override
-  Widget build(BuildContext context) => Hoja(titulo: 'Rastreo automático de Shalom', nota: 'El pedido cambia solo: en camino, en la agencia y entregado. El cliente lo ve en su enlace.', hijo: Leer<(List<Mapa>, List<Mapa>)>(vuelta: vuelta, alto: 60, que: (s) async {
+  Widget build(BuildContext context) => Hoja(titulo: 'Rastreo automático de Shalom', nota: 'Con Percha Cobros no hay cupo por envío. El ticket se actualiza con los avisos que recibe el celular. Si falta alguno, confirma el estado en Pedidos.', hijo: Leer<(List<Mapa>, List<Mapa>)>(vuelta: vuelta, alto: 60, que: (s) async {
     final l = await Future.wait([s.s.leer('telefonos_pago', campos: columnasTelefono, iguales: {'tienda_id': s.id, 'activo': true}, orden: 'created_at'), s.s.leer('rastreos', campos: 'tienda_id,restantes,error,leido_at', iguales: {'tienda_id': s.id})]);
     return ([for (final f in l[0]) if (f['vinculado_at'] != null) f], l[1]);
   }, ver: (c, d, _) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [_celular(Alcance.de(c), d.$1), const Divider(height: 30), _conCuenta(c, Alcance.de(c), d.$2.firstOrNull)])));
