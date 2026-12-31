@@ -29,7 +29,7 @@ object Arranque {
     fun abrir(a: Activity) {
         val directas = pantallas[marca()].orEmpty().map { Intent().setComponent(ComponentName.unflattenFromString(it)) }
         for (i in directas + Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${a.packageName}"))) {
-            try { return a.startActivity(i) } catch (_: Exception) { /* no está en este modelo: se prueba la siguiente */ }
+            try { return a.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) { /* no está en este modelo: se prueba la siguiente */ }
         }
     }
 }

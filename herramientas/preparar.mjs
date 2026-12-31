@@ -31,7 +31,7 @@ const { tienda_id: tienda } = await llamar(plataforma, 'equipo', { accion: 'crea
 const dueno = await entrar(e.DUENO_CORREO, e.DUENO_CLAVE);
 debe(await dueno.from('tiendas').update({ direccion: 'Jr. Gamarra 740, interior 12', ubigeo: '150115', telefono: '900000000', pie_comprobante: 'Cambios hasta 7 días con etiqueta puesta' }).eq('id', tienda).select());
 // Los números 900000000 son de relleno: cámbialos en Mi web por los tuyos para probar WhatsApp.
-debe(await dueno.from('tienda_web').update({ whatsapp: '900000000', yape: '900000000', titular_pago: 'Tienda de muestra', horario: 'Lunes a sábado de 10 a 20 h', envio_gratis_desde: 250, shalom: true, shalom_plazo: '2 a 4 días',
+debe(await dueno.from('tienda_web').update({ whatsapp: '900000000', yape: '900000000', titular_pago: 'Tienda de muestra', cuenta_bancaria: 'BCP: 191-0000000-0-00 | CCI 00219100000000000000\nBanco de la Nación: 04-000-000000', horario: 'Lunes a sábado de 10 a 20 h', envio_gratis_desde: 250, shalom: true, shalom_plazo: '2 a 4 días',
   zonas_envio: [{ nombre: 'Lima Metropolitana', costo: 10, plazo: '24 a 48 horas' }, { nombre: 'Provincias', costo: 18, plazo: '3 a 5 días' }],
   borrador: JSON.parse(fs.readFileSync(new URL('./diseno-muestra.json', import.meta.url), 'utf8')) }).eq('tienda_id', tienda).select());
 debe(await dueno.rpc('publicar_web', { p_tienda: tienda }));

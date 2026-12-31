@@ -236,5 +236,6 @@ class Principal : Activity() {
         addView(TextView(context).apply { text = t; textSize = 16f; setTextColor(TINTA); typeface = Typeface.DEFAULT_BOLD }); addView(TextView(context).apply { text = d; textSize = 15f; setTextColor(TINTA) }) }, 16)
     private fun boton(t: String, lleno: Boolean = true, f: () -> Unit) = Button(this).apply { text = t; isAllCaps = false; textSize = 17f; stateListAnimator = null; minHeight = dp(52)
         setTextColor(if (lleno) Color.WHITE else COCHINILLA); background = if (lleno) caja(COCHINILLA, COCHINILLA) else caja(Color.TRANSPARENT, 0xFFD9B4C2.toInt()); setOnClickListener { f() } }.also { poner(it, 16) }
-    private fun abrir(i: Intent) = try { startActivity(i) } catch (_: Exception) { startActivity(Intent(Settings.ACTION_SETTINGS)) }
+    /** Los ajustes del celular van aparte: al volver a tocar el ícono de Percha se ve Percha. */
+    private fun abrir(i: Intent) = try { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) { startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }

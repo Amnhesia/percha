@@ -97,6 +97,76 @@ void main() {
     }
   });
 
+  testWidgets('el menú en cada lugar y con cada forma, en celular y computadora', (t) async {
+    final propios = [{'texto': 'Vestidos de temporada', 'accion': 'catalogo', 'icono': 'vestido'}, {'texto': 'Ofertas', 'accion': 'catalogo', 'icono': ''}];
+    for (final lugar in MenuWeb.lugares.keys) {
+      for (final (forma, celular, items) in [('texto', 'menu', const <Mapa>[]), ('linea', 'abajo', propios), ('pildora', 'abajo', const <Mapa>[]), ('caja', 'menu', propios)]) {
+        final d = plantillas.first.crear(tiendaDePrueba());
+        for (final w in [340.0, 900.0, 1366.0]) {
+          await montar(t, tiendaDePrueba(), d.con(menu: MenuWeb(lugar: lugar, forma: forma, celular: celular, items: items, logo: 90, boton: 'Escríbenos', fondo: 'texto')), w);
+        }
+      }
+    }
+    expect((lugarMenu(plantillas.first.crear(tiendaDePrueba()).con(menu: const MenuWeb(lugar: 'derecha')), 390), lugarMenu(plantillas.first.crear(tiendaDePrueba()).con(menu: const MenuWeb(lugar: 'derecha')), 1366)), ('oculto', 'derecha'));
+    expect(MenuWeb.de(const {'lugar': 'techo', 'logo': 900}).aMapa(), const MenuWeb(logo: 110).aMapa());          // lo que no existe vuelve a lo normal
+  });
+
+  test('las plantillas no se repiten y todas se pueden leer', () {
+    expect((plantillas.length >= 21, {for (final p in plantillas) p.nombre}.length), (true, plantillas.length));
+    for (final p in plantillas) {
+      final d = p.crear(tiendaDePrueba()), x = d.tema;
+      for (final (a, b, m) in [(x.texto, x.fondo, 7.0), (x.texto, x.suave, 5.0), (x.primario, x.fondo, 3.0)]) { expect(contraste(colorHex(a), colorHex(b)), greaterThanOrEqualTo(m), reason: '${p.nombre}: $a sobre $b'); }
+      expect(Diseno.de(jsonDecode(jsonEncode(d.aMapa())) as Mapa).aMapa(), d.aMapa(), reason: p.nombre);          // se guarda y se lee igual
+    }
+  });
+
+  test('los colores salen del logo y siempre se leen', () {
+    // Un logo de 40 x 40: un cuadro del primer color con una franja del segundo, sobre [papel] (null: transparente).
+    ColoresLogo logo(int uno, int dos, int? papel) {
+      final b = Uint8List(40 * 40 * 4);
+      for (var y = 0; y < 40; y++) { for (var x = 0; x < 40; x++) {
+        final c = x < 8 || x > 31 || y < 8 || y > 31 ? papel : y > 24 ? dos : uno, i = (y * 40 + x) * 4;
+        if (c != null) { b[i] = c >> 16 & 255; b[i + 1] = c >> 8 & 255; b[i + 2] = c & 255; b[i + 3] = 255; }
+      } }
+      return ColoresLogo.de(b, 40, 40);
+    }
+    final a = logo(0x8A1538, 0xE8A33D, 0xFFFFFF);
+    expect(a.colores, ['#8A1538', '#E8A33D']); expect(a.claro, false);
+    expect(a.propuestas.first.tema['primario'], '#8A1538'); expect(a.propuestas.first.tema['fondo'], '#FFFFFF');
+    expect(logo(0x8A1538, 0xE8A33D, null).colores, a.colores);          // da igual si trae fondo blanco o transparente
+    final blanco = logo(0xFFFFFF, 0xFFFFFF, null); expect(blanco.hay && !blanco.claro, false);
+    for (final (x, y, p) in [(0x8A1538, 0xE8A33D, 0xFFFFFF), (0xFFE100, 0xFFE100, null), (0x111111, 0x111111, 0xFFFFFF), (0x00B8D4, 0xFF4081, 0x111111), (0xF8D7DA, 0xF8D7DA, null), (0x0B1F4B, 0xC0C0C0, null)]) {
+      final l = logo(x, y, p); expect(l.propuestas, isNotEmpty, reason: '$x');
+      for (final o in l.propuestas) {
+        final k = {for (final e in o.tema.entries) e.key: colorHex('${e.value}')};
+        expect(contraste(k['texto']!, k['fondo']!), greaterThan(7), reason: '$x ${o.nombre}'); expect(contraste(k['primario']!, k['fondo']!), greaterThan(4.4), reason: '$x ${o.nombre}');
+      }
+      for (final t in plantillas) { final d = l.aplicar(t.crear(tiendaDePrueba())); expect(contraste(colorHex(d.tema.texto), colorHex(d.tema.fondo)), greaterThan(7), reason: t.nombre); }
+    }
+    expect(ColoresLogo.de(Uint8List(0), 0, 0).propuestas, isEmpty);
+  });
+
+  test('enlaces de video de cada red, y los que no sirven', () {
+    for (final (u, red, vertical) in [('https://www.youtube.com/watch?v=aqz-KE-bpKQ&t=10s', 'YouTube', false), ('youtu.be/aqz-KE-bpKQ?si=abc', 'YouTube', false), ('https://youtube.com/shorts/aqz-KE-bpKQ', 'YouTube', true), ('https://vimeo.com/76979871', 'Vimeo', false),
+      ('https://www.tiktok.com/@tienda/video/7123456789012345678?lang=es', 'TikTok', true), ('https://www.instagram.com/reel/Cabc_123-x/?igsh=1', 'Instagram', true), ('https://www.facebook.com/tienda/videos/1234567890123/', 'Facebook', false)]) {
+      final v = videoDe(u); expect((v?.red, v?.vertical, problemaVideo(u)), (red, vertical, null), reason: u); expect(Uri.parse(v!.insertado).scheme, 'https');
+    }
+    expect(problemaVideo('https://vm.tiktok.com/ZM123/'), contains('corto'));
+    for (final u in ['https://youtube.com.malo.pe/watch?v=aqz-KE-bpKQ', 'javascript:alert(1)', 'https://otro.pe/video.mp4', 'https://youtu.be/"><script>']) { expect(videoDe(u), null, reason: u); expect(problemaVideo(u), contains('No reconocemos')); }
+    expect(problemaVideo('  '), null);
+  });
+
+  test('cuentas bancarias: una por línea, y lo escrito antes a mano', () {
+    const l = [(banco: 'BCP', numero: '191-0000000-0-00', cci: '00219100000000000000'), (banco: 'Banco de la Nación', numero: '04-000-000000', cci: ''), (banco: 'Caja Sur', numero: '', cci: '80300000000000000000')];
+    expect(escribirCuentas(l), 'BCP: 191-0000000-0-00 | CCI 00219100000000000000\nBanco de la Nación: 04-000-000000\nCaja Sur:  | CCI 80300000000000000000');
+    expect(leerCuentas(escribirCuentas(l)), l);
+    expect(leerCuentas('BCP soles 191-0000000-0-00, CCI 002-191-000000000000-00'), [(banco: 'BCP', numero: '191-0000000-0-00', cci: '002-191-000000000000-00')]);
+    expect(leerCuentas('Interbank 000-0000000000'), [(banco: 'Interbank', numero: '000-0000000000', cci: '')]);
+    expect(leerCuentas('Pregunta por WhatsApp antes de depositar'), [(banco: '', numero: 'Pregunta por WhatsApp antes de depositar', cci: '')]);
+    expect(leerCuentas(null), isEmpty); expect(escribirCuentas(const [(banco: 'BBVA', numero: ' ', cci: '')]), null);
+    expect((cciMal(''), cciMal('002-191-000000000000-00'), cciMal('0021910')), (false, false, true));
+  });
+
   test('seguimiento Shalom sin fechas inventadas ni claves en el ticket', () {
     final s = SeguimientoShalom.pedido({
       'estado': 'entregado', 'pasos': {'enviado': '2026-12-28T15:00:00Z', 'entregado': '2026-12-29T22:30:00Z'},

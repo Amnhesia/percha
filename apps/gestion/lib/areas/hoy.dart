@@ -69,7 +69,6 @@ class PantallaHoy extends StatelessWidget {
     ], hijos: [
       if (s.esAdmin && s.marcha['publicada_at'] == null) const Padding(padding: EdgeInsets.only(bottom: 20), child: PuestaEnMarcha()),
       Leer<Mapa>(vuelta: s.vueltaPedidos, que: (s) async => Mapa.from(await s.s.rpc('resumen_hoy', {'p_tienda': s.id}) as Map), ver: (_, d, _) => _Resumen(d)),
-      if (s.esAdmin) const Padding(padding: EdgeInsets.only(top: 20), child: _Analisis()),
     ]);
   }
 }
@@ -110,6 +109,7 @@ class _Resumen extends StatelessWidget {
         ])))])));
     return LayoutBuilder(builder: (_, m) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 20, children: [
       if (m.maxWidth < 860) ...[ventas, atender] else Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(flex: 8, child: ventas), const SizedBox(width: 20), Expanded(flex: 5, child: atender)]),
+      if (s.esAdmin) const _Analisis(),
       if (curvas.isNotEmpty) Hoja(titulo: 'Curvas rotas', nota: 'Prendas que se siguen ofreciendo, pero ya les faltan tallas.', hijo: Campos([
         for (final x in curvas) InkWell(borderRadius: BorderRadius.circular(8), onTap: s.esAdmin ? () => context.go('/prendas/${x['id']}') : null, child: Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: Row(children: [
           SizedBox(width: 50, height: 62, child: ExcludeSemantics(child: CustomPaint(painter: PintorPrenda('${x['silueta']}', colorDe('${x['color_hex']}'))))), const SizedBox(width: 12),
