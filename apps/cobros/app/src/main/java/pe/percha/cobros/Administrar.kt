@@ -139,8 +139,10 @@ class Administrar : Activity() {
     private fun ver(u: Uri) = lanzar(intento(Intent.ACTION_VIEW, u).setDataAndType(u, Archivos.tipo(u)))
     private fun lanzar(i: Intent) { try { startActivity(i) } catch (_: Exception) { AlertDialog.Builder(this).setMessage("Este celular no tiene una app para abrir ese archivo. Usa «Enviar o compartir».").setPositiveButton("Entendido", null).show() } }
 
-    /** Hay celulares sin el servicio de impresión de Android: ahí print() devuelve null aunque diga que no. */
+    /** Android cierra la app que le manda a imprimir un PDF dañado, y hay celulares sin servicio de impresión. */
     private fun alPapel(u: Uri, nombre: String) {
+        val sano = try { contentResolver.openFileDescriptor(u, "r")!!.use { android.graphics.pdf.PdfRenderer(it).use { p -> p.pageCount > 0 } } } catch (_: Exception) { false }
+        if (!sano) { AlertDialog.Builder(this).setMessage("El archivo llegó dañado. Vuelve a tocar imprimir en el comprobante.").setPositiveButton("Entendido", null).show(); return }
         val m: PrintManager? = getSystemService(PrintManager::class.java)
         val sirve = m != null && packageManager.hasSystemFeature(PackageManager.FEATURE_PRINTING) && try { m.print(nombre, Papel(u, nombre), null); true } catch (_: Exception) { false }
         if (!sirve) AlertDialog.Builder(this).setMessage("Este celular no puede imprimir directo. Usa «Enviar o compartir» para mandarlo a la app de tu impresora.").setPositiveButton("Enviar o compartir") { _, _ -> compartir(u) }.setNegativeButton("Cancelar", null).show()
