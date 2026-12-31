@@ -119,17 +119,21 @@ void main() {
     final f = ServidorFalso();
     f.tablas['tienda_web']!.first['shalom'] = true;
     await abrir(t, '/web/entregas', servidor: f, tamano: const Size(390, 3000));
-    expect(find.textContaining('No necesita otra cuenta ni se paga'), findsOneWidget);
+    expect(find.textContaining('Con tu cuenta de Shalom Pro, Percha Cobros mira'), findsOneWidget);
     expect(find.text('Vincular celular'), findsOneWidget);
     String hace(int min) => DateTime.now().toUtc().subtract(Duration(minutes: min)).toIso8601String();
     final cel = <String, dynamic>{'id': 'c1', 'tienda_id': 't1', 'nombre': 'Celular de caja', 'activo': true, 'vinculado_at': hace(900), 'visto_at': hace(3), 'shalom_at': null};
     Future<void> con(Object? cuando) async { f.tablas['telefonos_pago'] = [{...cel, 'shalom_at': cuando}]; await t.pumpWidget(const SizedBox()); await abrir(t, '/web/entregas', servidor: f, tamano: const Size(390, 3000)); }
     await con(null);
-    expect(find.text('Falta activarlo en Celular de caja:'), findsOneWidget);
+    expect(find.text('Falta conectar tu cuenta en Celular de caja:'), findsOneWidget);
     expect(find.text('Actualizar la app'), findsOneWidget);
-    f.tablas['telefonos_pago'] = [{...cel, 'shalom_at': hace(2)}];
-    await tocar(t, find.text('Ya lo activé'));
-    expect(find.textContaining('Activado en Celular de caja. Último contacto'), findsOneWidget);
+    expect(find.textContaining('17TRACK'), findsNothing, reason: 'Shalom ahora pide cuenta: no se ofrece a quien no lo tenía');
+    f.tablas['telefonos_pago'] = [{...cel, 'shalom_cuenta_at': hace(2)}];
+    await tocar(t, find.text('Ya la conecté'));
+    expect(find.textContaining('Última revisión en Shalom con Celular de caja'), findsOneWidget);
+    expect(find.textContaining('Falta conectar'), findsNothing);
+    await con(hace(2));
+    expect(find.textContaining('Celular de caja también lee los avisos de Shalom. Último contacto'), findsOneWidget);
     await con(hace(200));
     expect(find.textContaining('Celular de caja dejó de leer los avisos de Shalom'), findsOneWidget);
     expect(t.takeException(), isNull);
@@ -172,13 +176,14 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
-  testWidgets('17TRACK sigue como opción: se activa con la llave y se ve cómo va', (t) async {
+  testWidgets('17TRACK solo para quien ya lo tenía: se cambia la llave, se ve cómo va y se apaga', (t) async {
     final f = ServidorFalso()..respuestas['rastreo'] = <String, dynamic>{'revisadas': 1};
     f.tablas['tienda_web']!.first['shalom'] = true;
+    f.tablas['rastreos'] = [{'tienda_id': 't1', 'restantes': 3, 'error': null, 'leido_at': null}];
     await abrir(t, '/web/entregas', servidor: f, tamano: const Size(390, 3000));
-    await tocar(t, find.text('Usar 17TRACK'));
+    await tocar(t, find.text('Cambiar llave'));
     await t.enterText(find.widgetWithText(TextField, 'Llave de 17TRACK'), ' ABCDEF0123456789ABCDEF0123456789 ');
-    f.tablas['rastreos']!.add({'tienda_id': 't1', 'restantes': 200, 'error': null, 'leido_at': '2026-12-30T15:09:00Z'});
+    f.tablas['rastreos'] = [{'tienda_id': 't1', 'restantes': 200, 'error': null, 'leido_at': '2026-12-30T15:09:00Z'}];
     await tocar(t, find.text('Comprobar y activar'));
     expect(f.llamadas.lastWhere((l) => l.$1 == 'rastreo').$2, {'accion': 'conectar', 'tienda_id': 't1', 'llave': 'ABCDEF0123456789ABCDEF0123456789'});
     expect(find.textContaining('17TRACK activado. Se revisa cada media hora; la última, el'), findsOneWidget);
@@ -187,7 +192,7 @@ void main() {
     await tocar(t, find.text('Apagar'));
     await tocar(t, find.widgetWithText(FilledButton, 'Apagar'));
     expect(f.llamadas.where((l) => l.$1 == 'rastreo_desconectar'), hasLength(1));
-    expect(find.text('Usar 17TRACK'), findsOneWidget);
+    expect(find.textContaining('17TRACK'), findsNothing);
     expect(t.takeException(), isNull);
   });
 

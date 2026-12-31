@@ -33,13 +33,12 @@
 
 ## Envíos por Shalom
 
-**El rastreo dice «Falta activarlo».** Actualiza Percha Cobros a la versión 1.3, ábrela y toca **Activar el rastreo**.
+**Dice «Falta conectar tu cuenta».** Actualiza Percha Cobros a la versión 1.4, toca **Conectar mi cuenta de Shalom** y luego **Revisar mis envíos**. El mensaje se va cuando se lee el primer envío.
 
-**Está activado y el pedido no avanza.** Comprueba en orden:
-1. La app de Shalom está en ese celular, con la cuenta con la que registras tus envíos.
-2. Sus notificaciones están encendidas y Shalom mostró un aviso.
-3. El aviso no está en **Pedidos de la web**, en **Avisos de Shalom por reconocer**.
-4. El número de orden anotado es el de tu ticket.
+**La cuenta está conectada y el pedido no avanza.** Comprueba en orden:
+1. Tocaste **Revisar mis envíos** y esperaste hasta **Listo**. La pantalla dice qué pasó con cada pedido.
+2. El número y el código anotados son los de tu ticket.
+3. Si dice que Shalom no dejó seguir, intenta más tarde.
 
 Mientras tanto, marca **Llegó a la agencia** a mano.
 

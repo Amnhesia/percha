@@ -13,9 +13,10 @@ android {
         applicationId = "pe.percha.cobros"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.3"
+        versionCode = 5
+        versionName = "1.4"
         buildConfigField("String", "SERVIDOR", "\"$servidor\"")
+        buildConfigField("String", "SHALOM", "\"${findProperty("shalom") ?: "https://shalom.com.pe"}\"")
         buildConfigField("String", "MARCA", "\"${findProperty("marca") ?: ""}\"")       // solo en las pruebas: el emulador no es Xiaomi
         buildConfigField("String", "LLAVE_PUBLICA", "\"${publico["SUPABASE_ANON_KEY"]}\"")
     }
@@ -33,4 +34,5 @@ android {
 dependencies {
     implementation("com.google.zxing:core:3.5.3")      // lee el QR dentro del celular. Es la única librería.
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")      // el de Android no funciona fuera de un celular
 }

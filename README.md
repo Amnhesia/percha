@@ -8,7 +8,7 @@ Gestión, facturación electrónica SUNAT y página web para tiendas de ropa del
 |---|---|---|---|
 | **Gestión** | El equipo de la tienda y quien administra la plataforma | Prendas por talla y color, ventas, caja, comprobantes SUNAT, pedidos, reportes y diseño de la web | [Entrar](https://amnhesia.github.io/percha/gestion/) |
 | **Tienda** | Los clientes | Catálogo, bolsa, pagos, seguimiento del pedido, comprobantes y libro de reclamaciones | [Ver Retama, la tienda de muestra](https://amnhesia.github.io/percha/tienda/#/retama) |
-| **Percha Cobros** | El celular de la tienda (Android) | Confirma Yapes y Plines, y rastrea los envíos por Shalom | [Descargar](https://amnhesia.github.io/percha/app/) |
+| **Percha Cobros** | El celular de la tienda (Android) | Confirma Yapes y Plines, y revisa los envíos en Shalom | [Descargar](https://amnhesia.github.io/percha/app/) |
 
 ## Documentación
 
@@ -16,7 +16,7 @@ Gestión, facturación electrónica SUNAT y página web para tiendas de ropa del
 
 - [Guía de la tienda](docs/guia-de-la-tienda.md): cada pantalla, del primer ingreso al cierre de caja.
 - [Percha Cobros](docs/percha-cobros.md): instalar la app, vincular el celular y resolver problemas.
-- [Envíos por Shalom](docs/envios-shalom.md): activarlos, despachar y rastrear gratis.
+- [Envíos por Shalom](docs/envios-shalom.md): activarlos, despachar y revisarlos con tu cuenta.
 - [Facturación SUNAT](docs/facturacion-sunat.md): qué necesitas para emitir de verdad, y guías de remisión.
 - [Problemas frecuentes](docs/problemas-frecuentes.md)
 

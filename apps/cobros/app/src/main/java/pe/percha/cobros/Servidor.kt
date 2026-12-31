@@ -32,10 +32,11 @@ class Ajustes(c: Context) {
         val cambios = p.edit().putString("llave", r.getString("llave")).putString("tienda", r.getString("tienda"))
             .putString("tiendaId", r.getString("tienda_id")).putLong("desde", r.getLong("desde"))
             .putLong("ultimo", System.currentTimeMillis()).putString("error", "")
-        if (nueva) cambios.putBoolean("shalom", false).putBoolean("usaShalom", false)
+        if (nueva) { cambios.putBoolean("shalom", false).putBoolean("usaShalom", false); quitarCuenta() }
         check(cambios.commit())
     }
     fun desconectar() {
+        quitarCuenta()
         p.edit().remove("llave").remove("desde").remove("tiendaId").remove("tienda").remove("ultimo")
             .putBoolean("shalom", false).putBoolean("usaShalom", false).apply()
     }
@@ -48,6 +49,15 @@ class Ajustes(c: Context) {
     var usaShalom: Boolean get() = p.getBoolean("usaShalom", false); set(v) = p.edit().putBoolean("usaShalom", v).apply()
     /** La persona activó la lectura de los avisos de Shalom. */
     var shalom: Boolean get() = p.getBoolean("shalom", false); set(v) = p.edit().putBoolean("shalom", v).apply()
+    /** La persona ya entró a Shalom en este celular. La sesión la guarda la página de Shalom, no Percha. */
+    var cuenta: Boolean get() = p.getBoolean("cuenta", false); set(v) = p.edit().putBoolean("cuenta", v).apply()
+    /** Lo último que se vio en Shalom: cuándo, y una línea por envío. */
+    var revisado: Long get() = p.getLong("revisado", 0); set(v) = p.edit().putLong("revisado", v).apply()
+    var revision: String get() = p.getString("revision", "") ?: ""; set(v) = p.edit().putString("revision", v).apply()
+    fun quitarCuenta() {
+        if (cuenta) CuentaShalom.olvidar()
+        p.edit().remove("cuenta").remove("revisado").remove("revision").apply()
+    }
     var error: String get() = p.getString("error", "") ?: ""; set(v) = p.edit().putString("error", v).apply()
 }
 
@@ -102,6 +112,17 @@ object Servidor {
         if (e.desvinculado) throw e
         !a.shalom || cola.enviosPendientes().isEmpty()
     } catch (_: Exception) { !a.shalom || cola.enviosPendientes().isEmpty() }
+
+    /** Manda lo que se vio en Shalom y trae qué paquetes siguen en camino. */
+    fun paquetes(c: Context, vistos: JSONArray, listo: (JSONObject?, String) -> Unit) = hilo.execute {
+        val a = Ajustes(c); var r: JSONObject? = null
+        val error = try {
+            if (a.desde == 0L) enviarAhora(c.applicationContext)          // recién actualizado desde una versión anterior
+            r = JSONObject(rpc("telefono_envios", JSONObject().put("p_instalacion", a.instalacion).put("p_llave", a.llave ?: "").put("p_vistos", vistos)))
+            ""
+        } catch (e: ErrorPercha) { e.message ?: "" } catch (_: Exception) { "No hay conexión con tu tienda. Revisa tu internet." }
+        listo(r, error)
+    }
 
     private fun enviarAhora(c: Context): Boolean {
         val a = Ajustes(c); val llave = a.llave ?: return true; val cola = Cola.de(c)

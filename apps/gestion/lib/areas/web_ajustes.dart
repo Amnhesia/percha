@@ -200,7 +200,7 @@ class _CulqiState extends State<_Culqi> {
   }
 }
 
-/// Los envíos de Shalom se actualizan solos con la cuenta de 17TRACK de la tienda.
+/// Cómo se enteran los pedidos de lo que pasa en Shalom.
 class _Rastreo extends StatefulWidget {
   const _Rastreo();
   @override
@@ -225,37 +225,39 @@ class _RastreoState extends State<_Rastreo> {
 
   void _otra() { if (mounted) setState(() => vuelta++); }
 
-  /// El camino gratuito: Percha Cobros lee los avisos que manda Shalom.
+  /// El camino gratuito: Percha Cobros abre Shalom con la cuenta de la tienda y mira el estado de cada envío.
   Widget _celular(Sesion s, List<Mapa> telefonos) {
-    final leen = [for (final f in telefonos) if (f['shalom_at'] != null) f];
     if (telefonos.isEmpty) { return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const Text('Percha Cobros lee en tu celular los avisos que te manda Shalom y mueve cada pedido solo. No necesita otra cuenta ni se paga.'), const SizedBox(height: 12),
+      const Text('Con tu cuenta de Shalom Pro, Percha Cobros mira en tu celular el estado de cada envío y mueve los pedidos. No se paga.'), const SizedBox(height: 12),
       FilledButton.icon(onPressed: s.activa ? () async { await vincularCelular(context); _otra(); } : null, icon: const Icon(Icons.phonelink_ring_outlined, size: 20), label: const Text('Vincular celular')),
     ]); }
-    if (leen.isEmpty) { return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text('Falta activarlo en ${telefonos.length == 1 ? '${telefonos.first['nombre']}' : 'uno de tus celulares'}:', style: const TextStyle(fontWeight: FontWeight.w600)), const SizedBox(height: 8),
-      for (final (i, t) in const ['Actualiza Percha Cobros a la versión 1.3.', 'Ábrela y toca «Activar el rastreo».', 'Ten ahí la app de Shalom, con la cuenta con la que registras tus envíos y sus notificaciones encendidas.'].indexed) Padding(padding: const EdgeInsets.only(bottom: 6), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [SizedBox(width: 24, child: Text('${i + 1}.')), Expanded(child: Text(t))])),
-      const SizedBox(height: 8), Wrap(spacing: 10, runSpacing: 10, children: [FilledButton.icon(onPressed: () => s.abrir(Uri.parse(paginaApp)), icon: const Icon(Icons.open_in_new, size: 18), label: const Text('Actualizar la app')), OutlinedButton(onPressed: _otra, child: const Text('Ya lo activé'))]),
-    ]); }
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 8, children: [for (final f in leen) enContacto(f['shalom_at']) ? Aviso('Activado en ${f['nombre']}. Último contacto: ${momento(f['shalom_at'])}.', clase: 'bien') : Aviso('${f['nombre']} dejó de leer los avisos de Shalom el ${momento(f['shalom_at'])}. Revisa que esté encendido, con internet y con Percha Cobros sin ahorro de batería.')]);
+    final conCuenta = [for (final f in telefonos) if (f['shalom_cuenta_at'] != null) f], leen = [for (final f in telefonos) if (f['shalom_at'] != null) f];
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 8, children: [
+      if (conCuenta.isEmpty) Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('Falta conectar tu cuenta en ${telefonos.length == 1 ? '${telefonos.first['nombre']}' : 'uno de tus celulares'}:', style: const TextStyle(fontWeight: FontWeight.w600)), const SizedBox(height: 8),
+        for (final (i, t) in const ['Actualiza Percha Cobros a la versión 1.4.', 'Ábrela, toca «Conectar mi cuenta de Shalom» y entra con tu cuenta de Shalom Pro.', 'Cuando tengas pedidos en camino, toca «Revisar mis envíos».'].indexed) Padding(padding: const EdgeInsets.only(bottom: 6), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [SizedBox(width: 24, child: Text('${i + 1}.')), Expanded(child: Text(t))])),
+        const SizedBox(height: 8), Wrap(spacing: 10, runSpacing: 10, children: [FilledButton.icon(onPressed: () => s.abrir(Uri.parse(paginaApp)), icon: const Icon(Icons.open_in_new, size: 18), label: const Text('Actualizar la app')), OutlinedButton(onPressed: _otra, child: const Text('Ya la conecté'))]),
+      ]),
+      for (final f in conCuenta) Aviso('Última revisión en Shalom con ${f['nombre']}: ${momento(f['shalom_cuenta_at'])}. Para actualizar, toca «Revisar mis envíos» en Percha Cobros.', clase: 'bien'),
+      for (final f in leen) enContacto(f['shalom_at']) ? Aviso('${f['nombre']} también lee los avisos de Shalom. Último contacto: ${momento(f['shalom_at'])}.', clase: 'bien') : Aviso('${f['nombre']} dejó de leer los avisos de Shalom el ${momento(f['shalom_at'])}. Revisa que esté encendido, con internet y con Percha Cobros sin ahorro de batería.'),
+    ]);
   }
 
-  /// La otra forma, con un servicio externo que después se paga.
-  Widget _conCuenta(BuildContext context, Sesion s, Mapa? r) {
-    if (r == null) return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('17TRACK puede verificar los pedidos en camino cada media hora, incluso si el celular pierde un aviso. Es opcional y usa el cupo de tu cuenta.', style: TextStyle(fontSize: 14, color: Tinte.tenue)), TextButton(style: TextButton.styleFrom(padding: EdgeInsets.zero), onPressed: s.activa ? _conectar : null, child: const Text('Usar 17TRACK'))]);
+  /// 17TRACK, solo para quien ya lo tenía: Shalom ahora pide cuenta para rastrear y ya no se ofrece.
+  Widget _con17track(BuildContext context, Sesion s, Mapa r) {
     final quedan = r['restantes'] == null ? null : entero(r['restantes']);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Aviso(r['error'] != null ? '${r['error']}.' : '17TRACK activado. Se revisa cada media hora${r['leido_at'] == null ? '' : '; la última, el ${momento(r['leido_at'])}'}.', clase: r['error'] != null ? 'alerta' : 'bien'),
       if (quedan != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text(quedan == 1 ? 'Te queda 1 envío en 17TRACK.' : 'Te quedan $quedan envíos en 17TRACK.', style: TextStyle(color: quedan < 10 ? Tinte.mal : Tinte.tenue))), const SizedBox(height: 14),
-      Wrap(spacing: 10, runSpacing: 10, children: [OutlinedButton(onPressed: _conectar, child: const Text('Cambiar llave')), TextButton(style: TextButton.styleFrom(foregroundColor: Tinte.mal), onPressed: () async { if (await confirmar(context, titulo: '¿Apagar 17TRACK?', texto: 'Seguirá el rastreo con tu celular, si lo tienes activado.', si: 'Apagar', peligro: true) && context.mounted && await intentar(context, () => s.s.rpc('rastreo_desconectar', {'p_tienda': s.id})) && mounted) setState(() => vuelta++); }, child: const Text('Apagar'))]),
+      Wrap(spacing: 10, runSpacing: 10, children: [OutlinedButton(onPressed: _conectar, child: const Text('Cambiar llave')), TextButton(style: TextButton.styleFrom(foregroundColor: Tinte.mal), onPressed: () async { if (await confirmar(context, titulo: '¿Apagar 17TRACK?', texto: 'Seguirás revisando tus envíos con Percha Cobros.', si: 'Apagar', peligro: true) && context.mounted && await intentar(context, () => s.s.rpc('rastreo_desconectar', {'p_tienda': s.id})) && mounted) setState(() => vuelta++); }, child: const Text('Apagar'))]),
     ]);
   }
 
   @override
-  Widget build(BuildContext context) => Hoja(titulo: 'Rastreo automático de Shalom', nota: 'Con Percha Cobros no hay cupo por envío. El ticket se actualiza con los avisos que recibe el celular. Si falta alguno, confirma el estado en Pedidos.', hijo: Leer<(List<Mapa>, List<Mapa>)>(vuelta: vuelta, alto: 60, que: (s) async {
+  Widget build(BuildContext context) => Hoja(titulo: 'Rastreo de Shalom', nota: 'Al revisar tus envíos en Percha Cobros, tus pedidos y el ticket de cada cliente se actualizan. También puedes marcar la llegada en Pedidos.', hijo: Leer<(List<Mapa>, List<Mapa>)>(vuelta: vuelta, alto: 60, que: (s) async {
     final l = await Future.wait([s.s.leer('telefonos_pago', campos: columnasTelefono, iguales: {'tienda_id': s.id, 'activo': true}, orden: 'created_at'), s.s.leer('rastreos', campos: 'tienda_id,restantes,error,leido_at', iguales: {'tienda_id': s.id})]);
     return ([for (final f in l[0]) if (f['vinculado_at'] != null) f], l[1]);
-  }, ver: (c, d, _) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [_celular(Alcance.de(c), d.$1), const Divider(height: 30), _conCuenta(c, Alcance.de(c), d.$2.firstOrNull)])));
+  }, ver: (c, d, _) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [_celular(Alcance.de(c), d.$1), if (d.$2.isNotEmpty) ...[const Divider(height: 30), _con17track(c, Alcance.de(c), d.$2.first)]])));
 }
 
 /// El QR que descargas de tu Yape o de tu banco.

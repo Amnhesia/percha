@@ -14,7 +14,7 @@ import '../piezas/qr.dart';
 import '../sesion.dart';
 import '../tema.dart';
 
-const columnasTelefono = 'id,nombre,modelo,activo,vinculado_at,visto_at,shalom_at,created_at';
+const columnasTelefono = 'id,nombre,modelo,activo,vinculado_at,visto_at,shalom_at,shalom_cuenta_at,created_at';
 /// La página para instalar o actualizar Percha Cobros.
 String get paginaApp => Config.tiendaWeb.replaceFirst(RegExp(r'tienda/$'), 'app/');
 /// La app avisa cada 15 minutos que sigue ahí.

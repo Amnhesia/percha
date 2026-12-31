@@ -6,8 +6,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../control.dart';
 
-const rastreoShalom = 'https://shalom.com.pe/rastrea';
-
 /// Una agencia de Shalom, tal como la publica su web.
 class Agencia {
   Agencia(this.id, this.nombre, this.direccion, this.distrito, this.provincia, this.departamento, this.lat, this.lng, this.horario);
