@@ -2,7 +2,7 @@
 
 La app de Android para el celular de la tienda. Confirma los pagos sola y revisa tus envíos en Shalom con un toque.
 
-<img src="imagenes/cobros-activar.webp" width="260" alt="Percha Cobros con la cuenta de Shalom conectada"> <img src="imagenes/cobros-avisos.webp" width="260" alt="Resultado de revisar los envíos en Shalom">
+<img src="imagenes/cobros-activar.webp" width="260" alt="Percha Cobros con el botón Conectar mi cuenta de Shalom"> <img src="imagenes/cobros-avisos.webp" width="260" alt="Percha Cobros con la cuenta conectada y el resultado de cada envío">
 
 - **Qué necesitas:** Android 8 o más nuevo, en el celular donde llegan los avisos de Yape o Plin. En iPhone no funciona, porque Apple no deja que una app vea los avisos de otra.
 - **Qué lee:** Yape, BBVA, Interbank, Scotiabank y BanBif. Si conectas tu cuenta de Shalom, mira ahí el estado de tus envíos.

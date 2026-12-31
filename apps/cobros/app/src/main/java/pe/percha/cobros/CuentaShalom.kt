@@ -59,7 +59,7 @@ class CuentaShalom : Activity() {
         detalle = TextView(this).apply { textSize = 15f; setTextColor(Color.WHITE); accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
         fun boton(t: String, f: () -> Unit) = Button(this).apply { text = t; isAllCaps = false; textSize = 16f; setTextColor(Color.WHITE); setBackgroundColor(Color.TRANSPARENT); stateListAnimator = null; setOnClickListener { f() } }
         otra = boton("Intentar de nuevo") { empezar() }.apply { visibility = View.GONE }
-        val cabeza = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(12), dp(8), dp(4)); addView(titulo); addView(detalle)
+        val cabeza = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(12), dp(18), dp(4)); addView(titulo); addView(detalle)
             addView(LinearLayout(context).apply { gravity = Gravity.END; addView(otra); addView(boton("Cerrar") { finish() }) }, MATCH_PARENT, WRAP_CONTENT) }
         val raiz = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(0xFF1F3A34.toInt()); addView(cabeza, MATCH_PARENT, WRAP_CONTENT) }
         raiz.setOnApplyWindowInsetsListener { v, i ->
@@ -109,8 +109,8 @@ class CuentaShalom : Activity() {
                 p == null -> terminar()
                 v.ingreso || !v.sesion -> entrar("Vuelve a entrar", "Shalom cerró tu sesión. Entra otra vez y la revisión sigue sola.")
                 v.esDe(p) -> { fallas = 0; pedir(JSONArray().put(v.visto(p))) }
-                v.frenada -> parar("Shalom no dejó seguir: «${v.error}». Intenta más tarde.")
-                v.error.isNotEmpty() -> saltar(p, "Shalom dice: ${v.error}")
+                v.frenada -> parar("Shalom no dejó seguir: «${v.error.trimEnd('.', ' ')}». Intenta más tarde.")
+                v.error.isNotEmpty() -> saltar(p, "Shalom dice: ${v.error.trimEnd('.', ' ')}")
                 System.currentTimeMillis() > vence -> saltar(p, "Shalom no mostró el estado")
             }
             else -> {}

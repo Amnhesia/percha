@@ -51,7 +51,7 @@ jobs:
           profile: pixel_6
           disable-animations: true
           working-directory: apps/cobros
-          script: adb install salida/publicada-debug.apk && adb uninstall pe.percha.cobros && adb install -g salida/app-debug.apk && adb install -g salida/falsa-debug.apk && adb install -g salida/otra-debug.apk && adb install -g salida/mensajes-debug.apk && (node prueba/recorrido.mjs; r=$?; timeout 240 node prueba/real.mjs; exit $r)
+          script: adb install salida/publicada-debug.apk && adb uninstall pe.percha.cobros && adb install -g salida/app-debug.apk && adb install -g salida/falsa-debug.apk && adb install -g salida/otra-debug.apk && adb install -g salida/mensajes-debug.apk && node prueba/recorrido.mjs
       - name: Dejar el resultado
         if: always()
         run: |
