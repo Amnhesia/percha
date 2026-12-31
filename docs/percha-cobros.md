@@ -1,11 +1,11 @@
 # Percha Cobros
 
-La app de Android para el celular de la tienda. Lee los avisos de pago y los de Shalom, y hace avanzar los pedidos sin que nadie revise.
+La app de Android para el celular de la tienda. Confirma los pagos sola y revisa tus envíos en Shalom con un toque.
 
-<img src="imagenes/cobros-activar.webp" width="260" alt="Percha Cobros con el botón Activar el rastreo"> <img src="imagenes/cobros-avisos.webp" width="260" alt="Avisos de Shalom reconocidos">
+<img src="imagenes/cobros-activar.webp" width="260" alt="Percha Cobros con la cuenta de Shalom conectada"> <img src="imagenes/cobros-avisos.webp" width="260" alt="Resultado de revisar los envíos en Shalom">
 
 - **Qué necesitas:** Android 8 o más nuevo, en el celular donde llegan los avisos de Yape o Plin. En iPhone no funciona, porque Apple no deja que una app vea los avisos de otra.
-- **Qué lee:** Yape, BBVA, Interbank, Scotiabank y BanBif. Si activas el rastreo, también los avisos de Shalom.
+- **Qué lee:** Yape, BBVA, Interbank, Scotiabank y BanBif. Si conectas tu cuenta de Shalom, mira ahí el estado de tus envíos.
 
 ## Una tienda por instalación
 
@@ -47,7 +47,12 @@ Puedes apagar **Aprobar los pedidos solo** para que Percha solo te sugiera y tú
 
 ## Rastrear los envíos por Shalom
 
-Aparece cuando tu tienda ofrece envíos por Shalom. Toca **Activar el rastreo** y sigue la guía de [envíos por Shalom](envios-shalom.md#rastreo-automático-y-gratis).
+Aparece cuando tu tienda ofrece envíos por Shalom.
+
+1. Toca **Conectar mi cuenta de Shalom** y entra con tu cuenta de Shalom Pro.
+2. Cuando quieras actualizar tus pedidos, toca **Revisar mis envíos** y espera a que diga **Listo**.
+
+Los detalles están en [envíos por Shalom](envios-shalom.md#rastreo-con-tu-cuenta-de-shalom-pro).
 
 ## Actualizar
 
@@ -67,7 +72,8 @@ Pausa Play Protect, descarga la app de nuevo y toca **Actualizar**. **No borres 
 ## Qué ve y qué no
 
 - De cada pago recibido manda a tu tienda **el monto, el nombre y el código de seguridad**.
-- De Shalom manda **el texto del aviso, con la clave de recojo tapada**.
+- De tu cuenta de Shalom manda **el número de orden, el estado y sus fechas**. No manda tu contraseña, tu sesión ni el nombre de quien recogió.
+- Si activas la lectura de avisos de Shalom, manda **su texto, con la clave de recojo tapada**.
 - De los SMS y WhatsApp solo comprueba si son de Shalom. Si no lo son, no los guarda ni los manda.
 - No guarda claves y no puede mover tu dinero. La cámara solo se usa para leer el QR.
 
@@ -75,7 +81,7 @@ Pausa Play Protect, descarga la app de nuevo y toca **Actualizar**. **No borres 
 
 Para quien mantiene el código.
 
-La versión 1.3 necesita en el servidor la migración `20261231000000_celular_tienda.sql` y las anteriores. Los celulares de la versión 1.2 mantienen su vinculación al actualizarse.
+La versión 1.4 necesita además `20261231020000_cuenta_shalom.sql`. La versión 1.3 necesita en el servidor la migración `20261231000000_celular_tienda.sql` y las anteriores. Los celulares de la versión 1.2 mantienen su vinculación al actualizarse.
 
 1. Sube `versionCode` y `versionName` en `apps/cobros/app/build.gradle.kts` y manda los cambios. GitHub la prueba en un celular virtual y deja el APK sin firmar en la rama `salida-cobros`.
 2. Firma el APK. La llave está en la bóveda de Supabase (`vault.decrypted_secrets`, nombre `percha_cobros_firma`: `p12` en base64 y `clave`).

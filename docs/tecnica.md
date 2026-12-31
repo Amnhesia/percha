@@ -104,6 +104,14 @@ Además, GitHub arma cada hora las páginas para compartir (`.github/workflows/c
 
 **Un Yape se confirma solo.** Percha Cobros lee el aviso y manda monto, nombre y código a `telefono_pagos`. La base busca un pedido o un cobro del mostrador con ese monto exacto. Si hay uno solo, lo anota y, si el total quedó completo, emite el comprobante. Si hay duda, queda `por_asignar` y la tienda elige con `asignar_pago`.
 
+**La cuenta de Shalom mueve el pedido.** `CuentaShalom.kt` abre la página real de Shalom en un WebView. La persona entra ahí con su cuenta.
+1. La app pide a `telefono_envios` los paquetes en camino: número, código y pedidos. Nada del cliente.
+2. Por cada uno abre el buscador en una página nueva. Si se reutilizara, Shalom mostraría un momento el estado del envío anterior.
+3. `PaginaShalom.MIRAR` lee el título del estado, sus fechas y el número. Solo vale si el número es el que se buscó. De la sesión solo comprueba si existe.
+4. `percha_privado.anotar_cuenta` traduce el estado y descarta un envío anterior al pedido.
+
+La app no resuelve ni evita la protección de Shalom: si aparece un freno, se detiene.
+
 **Un aviso de Shalom mueve el pedido.** Percha Cobros manda el texto a `telefono_avisos`, con la clave de recojo tapada.
 1. `percha_privado.leer_shalom` interpreta qué dice. Ignora lo que habla del futuro, como «te avisaremos cuando llegue».
 2. `percha_privado.emparejar_aviso` busca el pedido: por número de orden, por código o, si no trae ningún número, solo cuando hay un único envío posible. Una entrega sin número nunca se da por hecha.

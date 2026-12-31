@@ -35,7 +35,7 @@ begin
     if v_desde < v.created_at - interval '1 day' then v_viejo := true; continue; end if;
     continue when v_l is null or v.envio_rastreo = 'entregado';
     v_ev := v.envio_eventos;
-    if v_texto is not null and v_ev->0->>'texto' is distinct from v_texto and not (v_l in ('registrado', 'en_camino') and (v.envio_llego_at is not null or v.envio_rastreo = 'llego')) then
+    if v_texto is not null and v_ev->0->>'texto' is distinct from v_texto and not (v_l in ('registrado', 'en_camino') and (v.envio_llego_at is not null or v.envio_rastreo is not distinct from 'llego')) then
       select jsonb_agg(e order by n) into v_ev from (select jsonb_build_object('cuando', least(coalesce(v_cuando, now()), now()), 'texto', v_texto, 'lugar', case when v_l = 'llego' then coalesce(v.agencia->>'nombre', '') else '' end) e, 0 n
         union all select e, n from jsonb_array_elements(v.envio_eventos) with ordinality z(e, n) where n < 8) q;
     end if;

@@ -142,7 +142,7 @@ class CuentaShalom : Activity() {
                 val l = r.getJSONArray("lista"); cola = ArrayDeque((0 until l.length()).map { l.getJSONObject(it) }.map { Paquete(it.getString("orden"), it.getString("codigo"), it.getString("pedidos")) }); total = cola.size
                 abrir()
             } else {
-                val d = r.getJSONArray("dichos").getJSONObject(0), p = cola.removeFirst(); lineas += "Pedido ${p.pedidos}: ${d.optString("detalle")}"
+                val d = r.getJSONArray("dichos").getJSONObject(0); val p = cola.removeFirst(); lineas += "Pedido ${p.pedidos}: ${d.optString("detalle")}"
                 if (cola.isEmpty()) terminar() else siguiente()
             }
         } }

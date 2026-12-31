@@ -1,11 +1,12 @@
 # Envíos por Shalom
 
-Tu cliente elige una agencia de Shalom de todo el Perú y recoge ahí. Percha rastrea el paquete gratis, con los avisos que Shalom ya le manda a tu celular.
+Tu cliente elige una agencia de Shalom de todo el Perú y recoge ahí. Con tu cuenta de Shalom Pro, Percha Cobros revisa en qué va cada paquete y actualiza el pedido.
 
 - [Activar los envíos](#activar-los-envíos)
 - [Despachar un pedido](#despachar-un-pedido)
 - [Seguimiento en el ticket pagado](#seguimiento-en-el-ticket-pagado)
-- [Rastreo automático y gratis](#rastreo-automático-y-gratis)
+- [Rastreo con tu cuenta de Shalom Pro](#rastreo-con-tu-cuenta-de-shalom-pro)
+- [Leer los avisos de Shalom, opcional](#leer-los-avisos-de-shalom-opcional)
 - [Avisos por reconocer](#avisos-por-reconocer)
 - [Lo que no hace](#lo-que-no-hace)
 
@@ -39,40 +40,59 @@ Al completar el pago, el cliente puede descargar el **Ticket de pago** y seguir 
 |---|---|
 | En preparación | Se confirmó el pago y falta registrar el despacho. |
 | En camino | La tienda registró el envío por Shalom. |
-| En la agencia | Se recibió un aviso de llegada o la tienda la confirmó. |
+| En la agencia | Shalom muestra que llegó, o la tienda lo confirmó. |
 | Entregado | Se confirmó la entrega por rastreo, en la tienda o con **Ya lo recogí**. |
 
-**Actualizar envío** consulta el último estado guardado por Percha. El comprobante abierto lo consulta también cada 20 segundos hasta la entrega. Los cambios dependen de los avisos que reciba la tienda o de lo que marque el equipo. Una fecha estimada nunca confirma la llegada.
+**Actualizar envío** consulta el último estado guardado por Percha. El comprobante abierto lo consulta también cada 20 segundos hasta la entrega. Los cambios llegan cuando la tienda revisa sus envíos o los marca a mano. Una fecha estimada nunca confirma la llegada.
 
-Con Percha Cobros puedes registrar envíos y consultar sus estados sin un cupo por pedido. Cada consulta vuelve a leer lo guardado en Percha. Si el celular pierde la conexión, reintenta enviar los avisos pendientes al recuperarla. Si Shalom no envía un aviso o el celular no lo recibe, el último estado puede quedar desactualizado.
+Si nadie revisa los envíos, el último estado puede quedar desactualizado.
 
 El comprobante muestra las etapas y sus fechas. El ticket impreso y el PDF conservan el avance disponible al generarse. Los códigos, la clave y los movimientos detallados se consultan en el enlace privado del pedido.
 
 Para que el seguimiento también aparezca al abrir directamente un comprobante de WhatsApp o correo, [actualiza el servidor](instalacion.md#en-tu-servidor) con la migración `20261230220000_ticket_shalom.sql`. Hasta entonces, abre el pedido pagado y toca **Ver comprobante** en la misma pestaña.
 
-## Rastreo automático y gratis
+## Rastreo con tu cuenta de Shalom Pro
 
-[Percha Cobros](percha-cobros.md) lee en tu celular los avisos de Shalom y mueve el pedido: **en camino**, **en la agencia** y **entregado**. No necesita otra cuenta ni se paga.
+Shalom pide una cuenta de Shalom Pro para rastrear. [Percha Cobros](percha-cobros.md) abre la página de Shalom en tu celular, tú entras con tu cuenta y la app busca ahí cada envío que registraste en Percha. No se paga.
 
-Percha no fija un cupo de envíos ni de consultas al ticket. El celular guarda los avisos pendientes si pierde internet y los envía en grupos de 40 al recuperar la conexión. El volumen que puede atender la tienda depende de la conexión, del celular y de la capacidad del servidor.
+**La primera vez:**
 
-**Para activarlo:**
+1. Ten Percha Cobros 1.4 o más nueva en el celular de la tienda.
+2. Toca **Conectar mi cuenta de Shalom** y entra con tu correo y tu contraseña de Shalom Pro.
 
-1. Ten Percha Cobros 1.2 o más nueva en el celular de la tienda.
-2. Instala ahí la app de Shalom, entra con la cuenta con la que registras tus envíos y permite sus notificaciones.
-3. En Percha Cobros toca **Activar el rastreo**.
-4. En **Mi web, Entregas y pagos** debe decir «Activado en…».
+**Cada vez que quieras actualizar tus pedidos,** abre Percha Cobros y toca **Revisar mis envíos**. La app los busca uno por uno. No cierres la pantalla hasta que diga **Listo**.
 
-**Qué pasa después:**
+| Shalom dice | En Percha |
+|---|---|
+| Envío no confirmado | No cambia. Shalom todavía no recibe el paquete |
+| En origen | Shalom recibió el paquete |
+| En tránsito, En reparto | En camino |
+| En destino | En la agencia. Al cliente le llega un correo, si dejó el suyo |
+| Entregado | Entregado, si ya se emitió su comprobante |
+| Demora, rechazado, cambió de destino o retornó | Una alerta en el pedido, para que lo revises |
 
-- El cliente ve cada movimiento en su enlace.
-- Si en **Pedidos** aparece una alerta de que el celular lleva 45 minutos sin confirmar la lectura, revisa los permisos, internet y el ahorro de batería. Puedes marcar la llegada a mano.
-- El aviso con el número de orden mueve solo su pedido.
+**Lo que conviene saber:**
+
+- **Tu contraseña no pasa por Percha.** La escribes en la página de Shalom. La sesión queda solo en ese celular, y se borra con **Quitar mi cuenta de Shalom** o al desvincularlo.
+- **El número y el código deben ser los de tu ticket.** Shalom acepta de 8 a 10 dígitos y un código de 4 letras o números. Si un dato no sirve, la app te dice en qué pedido.
+- **No mueve un pedido por error.** El estado vale solo si Shalom lo muestra junto al mismo número. Si el envío es anterior al pedido, te pide revisar el número.
+- **Si Shalom pone un freno, la app se detiene.** Su página tiene una protección contra robots. Percha no la evita: intenta más tarde.
+- **Si Shalom cierra tu sesión,** vuelve a entrar y la revisión sigue sola.
+
+> Shalom no ofrece una conexión oficial para tiendas. Percha usa su página, con tu cuenta, y Shalom puede cambiarla o limitarla cuando quiera. Si envías mucho, pídele a Shalom una conexión autorizada.
+
+**Además:**
+
 - Cuando el paquete llegó, o un día después de enviarlo, el cliente tiene el botón **Ya lo recogí**. Sale solo si ya se emitió su comprobante.
 - Si pasa la fecha y no llegó, el pedido te avisa: «Ya debería haber llegado».
 - La fecha estimada sale de la demora que escribiste. Desde 5 envíos a la misma región, se calcula con lo que de verdad demoraron.
+- También puedes marcar **Llegó a la agencia** a mano, con o sin rastreo.
 
-También puedes marcar **Llegó a la agencia** a mano, con o sin rastreo.
+## Leer los avisos de Shalom, opcional
+
+Si la app de Shalom manda notificaciones a ese celular, Percha Cobros también puede leerlas. Toca **Leer los avisos de Shalom**. No está comprobado qué avisos manda Shalom ni cuándo, así que no dependas solo de esto.
+
+Los avisos pendientes se guardan si no hay internet y se envían al recuperarla. Si en **Pedidos** aparece una alerta de que el celular lleva 45 minutos sin confirmar la lectura, revisa los permisos, internet y el ahorro de batería.
 
 ## Avisos por reconocer
 
@@ -82,9 +102,11 @@ Si un aviso no dice de qué pedido es, o su texto no se entiende, aparece arriba
 
 Los avisos con varias órdenes o con una fecha inválida quedan para revisar. Usa **Ver más avisos de Shalom** o **Ver más pedidos** para seguir consultando. Cuando hay muchos envíos, **Elegir pedido** permite buscar por orden, número de pedido o nombre. Después de 45 días, el rastreo automático necesita el número y el código de orden en el aviso de la app para evitar confundir números reutilizados.
 
-## 17TRACK, opcional
+## 17TRACK, ya no se ofrece
 
-Para contrastar los avisos del celular, entra a **Mi web → Entregas y pagos → Usar 17TRACK** y conecta la cuenta de esa tienda. El [cupo de 17TRACK](https://help.17track.net/hc/en-us/articles/37575217580825-Plan-Details) se usa al registrar un número. Solo se envían el número de orden y el identificador del transportista.
+17TRACK consulta la página pública de Shalom, que ahora pide una cuenta. **No pagues por ese servicio.** La opción solo aparece en las tiendas que ya lo tenían conectado.
+
+Lo que sigue describe cómo funciona para ellas. El [cupo de 17TRACK](https://help.17track.net/hc/en-us/articles/37575217580825-Plan-Details) se usa al registrar un número. Solo se envían el número de orden y el identificador del transportista.
 
 Supabase programa la revisión cada media hora, en los minutos 09 y 39. GitHub Actions pide una revisión de respaldo en los minutos 24 y 54. Percha omite la tienda si ya tomó un turno en los últimos 25 minutos. El horario de GitHub puede retrasarse. Si no hay envíos pendientes o la tienda no tiene cuenta conectada, no se consulta a 17TRACK. El repositorio no recibe órdenes, clientes ni credenciales.
 
@@ -94,7 +116,8 @@ Desde esa migración, los SMS, WhatsApp, las preguntas y los mensajes ambiguos q
 
 ## Lo que no hace
 
-- **No se conecta directamente con Shalom.** El respaldo usa la API de 17TRACK. Percha no automatiza el CAPTCHA del sitio de Shalom ni pide tus claves de Shalom Pro.
+- **No revisa los envíos sin ti.** Hay que tocar **Revisar mis envíos** en Percha Cobros.
+- **No resuelve ni evita el CAPTCHA de Shalom,** y no te pide tu contraseña fuera de la página de Shalom.
 - **No registra el paquete por ti.** Eso se hace en Shalom.
-- **Puede faltar un movimiento.** Si no hay un aviso ni confirmación del proveedor, se conserva el último estado. Comprueba la orden antes de marcar una llegada o entrega.
-- Los textos de Shalom pueden cambiar. Se ajustan en el servidor (`percha_privado.leer_shalom`), casi siempre sin reinstalar la app.
+- **Puede faltar un movimiento.** Si Shalom no muestra el estado, se conserva el último. Comprueba la orden antes de marcar una llegada o entrega.
+- **Shalom puede cambiar su página.** Entonces la app dirá que no mostró el estado, y habrá que ajustarla.

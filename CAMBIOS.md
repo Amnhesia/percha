@@ -2,6 +2,12 @@
 
 Lo más nuevo, primero.
 
+## 31 de diciembre de 2026
+
+- **Percha Cobros 1.4: tus envíos, con tu cuenta de Shalom Pro.** Entras una vez en la página de Shalom, tocas **Revisar mis envíos** y cada pedido se actualiza con el estado real. Percha no ve tu contraseña.
+- El comprador ya no ve el botón que lo mandaba a la web de Shalom, porque ahora le pediría una cuenta.
+- 17TRACK deja de ofrecerse: consulta la página pública de Shalom, que ahora pide iniciar sesión.
+
 ## 30 de diciembre de 2026
 
 - **Percha Cobros 1.3.** Cada celular queda unido a una sola tienda y no se toman avisos anteriores a la vinculación. Los celulares con la 1.2 siguen vinculados al actualizarse.
