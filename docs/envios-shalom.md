@@ -60,7 +60,7 @@ Shalom pide una cuenta de Shalom Pro para rastrear. [Percha Cobros](percha-cobro
 1. Ten Percha Cobros 1.5 o más nueva en el celular de la tienda.
 2. Toca **Conectar mi cuenta de Shalom** y entra con tu correo y tu contraseña de Shalom Pro.
 
-**Desde ahí se revisan solos,** cada 4 horas de 7 de la mañana a 9 de la noche y cada vez que abres la app. No tienes que dejarla abierta. Android puede retrasar una revisión si el celular ahorra batería.
+**Desde ahí se revisan solos,** cada 4 horas de 7 de la mañana a 10 de la noche y cada vez que abres la app. No tienes que dejarla abierta. Android puede retrasar una revisión si el celular ahorra batería.
 
 Para hacerlo en el momento, toca **Revisar mis envíos ahora**. Para dejar de hacerlo, **Apagar la revisión automática**.
 

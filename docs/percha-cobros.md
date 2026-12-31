@@ -81,7 +81,7 @@ Puedes apagar **Aprobar los pedidos solo** para que Percha solo te sugiera y tú
 Aparece cuando tu tienda ofrece envíos por Shalom.
 
 1. Toca **Conectar mi cuenta de Shalom** y entra con tu cuenta de Shalom Pro.
-2. Desde ahí se revisan solos: cada 4 horas de 7 de la mañana a 9 de la noche, y cada vez que abres la app. Android puede retrasar una revisión si el celular ahorra batería.
+2. Desde ahí se revisan solos: cada 4 horas de 7 de la mañana a 10 de la noche, y cada vez que abres la app. Android puede retrasar una revisión si el celular ahorra batería.
 3. Para hacerlo en el momento, toca **Revisar mis envíos ahora**.
 
 Si Shalom cierra tu sesión o pide comprobar que eres una persona, la app se detiene y te avisa para que entres. No pasa esa comprobación por ti.

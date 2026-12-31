@@ -139,12 +139,19 @@ class Administrar : Activity() {
     private fun ver(u: Uri) = lanzar(intento(Intent.ACTION_VIEW, u).setDataAndType(u, Archivos.tipo(u)))
     private fun lanzar(i: Intent) { try { startActivity(i) } catch (_: Exception) { AlertDialog.Builder(this).setMessage("Este celular no tiene una app para abrir ese archivo. Usa «Enviar o compartir».").setPositiveButton("Entendido", null).show() } }
 
-    private fun alPapel(u: Uri, nombre: String) = getSystemService(PrintManager::class.java).print(nombre, object : PrintDocumentAdapter() {
+    /** Hay celulares sin el servicio de impresión de Android: ahí print() devuelve null aunque diga que no. */
+    private fun alPapel(u: Uri, nombre: String) {
+        val m: PrintManager? = getSystemService(PrintManager::class.java)
+        val sirve = m != null && packageManager.hasSystemFeature(PackageManager.FEATURE_PRINTING) && try { m.print(nombre, Papel(u, nombre), null); true } catch (_: Exception) { false }
+        if (!sirve) AlertDialog.Builder(this).setMessage("Este celular no puede imprimir directo. Usa «Enviar o compartir» para mandarlo a la app de tu impresora.").setPositiveButton("Enviar o compartir") { _, _ -> compartir(u) }.setNegativeButton("Cancelar", null).show()
+    }
+
+    private inner class Papel(private val u: Uri, private val nombre: String) : PrintDocumentAdapter() {
         override fun onLayout(antes: PrintAttributes?, ahora: PrintAttributes, s: CancellationSignal, r: LayoutResultCallback, x: Bundle?) = if (s.isCanceled) r.onLayoutCancelled() else r.onLayoutFinished(PrintDocumentInfo.Builder(nombre).setContentType(PrintDocumentInfo.CONTENT_TYPE_DOCUMENT).build(), antes != ahora)
         override fun onWrite(p: Array<out PageRange>, d: ParcelFileDescriptor, s: CancellationSignal, r: WriteResultCallback) = try {
             contentResolver.openInputStream(u)!!.use { de -> ParcelFileDescriptor.AutoCloseOutputStream(d).use { de.copyTo(it) } }; r.onWriteFinished(arrayOf(PageRange.ALL_PAGES))
         } catch (e: Exception) { r.onWriteFailed(e.message) }
-    }, null).let { }
+    }
 }
 
 /** Presta a otra app, solo mientras la persona la usa, el comprobante que va a enviar o la foto que está tomando. */

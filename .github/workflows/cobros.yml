@@ -42,6 +42,8 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - name: Recorrido en un celular virtual
         uses: reactivecircus/android-emulator-runner@v2
+        # Con [administrar] en el mensaje se prueba solo esa parte: son 5 minutos en vez de 15.
+        env: { SOLO: "${{ contains(github.event.head_commit.message, '[administrar]') && 'administrar' || '' }}" }
         with:
           api-level: 34
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back virtualscene
