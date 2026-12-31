@@ -88,7 +88,7 @@ class Principal : Activity() {
             escrito = campo.text.toString()
             if (escrito.count { it.isLetterOrDigit() } != 8) { falla = "El código tiene 8 letras o números."; pintar(true) } else unir(escrito)
         }.isEnabled = !uniendo
-        texto("Percha Cobros solo mira los avisos de Yape y de los bancos con Plin. De cada pago recibido manda a tu tienda el monto, el nombre y el código de seguridad. No lee tus mensajes ni guarda tus claves. Si activas el rastreo de envíos, también mira los avisos de Shalom. La cámara solo se usa para el QR.", TENUE, 13.5f)
+        texto("Percha Cobros solo mira los avisos de Yape y de los bancos con Plin. De cada pago recibido manda a tu tienda el monto, el nombre y el código de seguridad. No lee tus mensajes ni guarda tus claves. Si conectas tu cuenta de Shalom, mira ahí el estado de tus envíos. La cámara solo se usa para el QR.", TENUE, 13.5f)
     }
 
     private fun unir(codigo: String) {
@@ -142,7 +142,7 @@ class Principal : Activity() {
             tarjeta("Para que no se duerma", "Algunos celulares cierran las apps para ahorrar batería. Busca Percha Cobros y elige «Sin restricciones» o «No optimizar».")
             boton("Abrir ajustes de batería", false) { abrir(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
         }
-        if (a.usaShalom || a.shalom) shalom()
+        if (a.usaShalom || a.shalom || a.cuenta) shalom()
         val l = Cola.de(this).ultimos()
         subtitulo("Últimos pagos")
         if (l.isEmpty()) texto("Aquí saldrá cada Yape o Plin que recibas. Pide que te yapeen S/ 1 para probar.")
@@ -159,18 +159,27 @@ class Principal : Activity() {
 
     // ---------- Shalom ----------
     private fun shalom() {
+        subtitulo("Envíos por Shalom")
+        if (!a.cuenta) {
+            tarjeta("Usa tu cuenta de Shalom Pro", "Entra una vez con tu cuenta y Percha Cobros mirará ahí el estado de cada envío que registraste en Percha. Tu contraseña la escribes en la página de Shalom: Percha no la ve ni la guarda.")
+            boton("Conectar mi cuenta de Shalom") { startActivity(Intent(this, CuentaShalom::class.java)) }
+        } else {
+            texto(if (a.revisado > 0) "Última revisión: ${hora(a.revisado)}" else "Cuenta conectada.")
+            a.revision.lines().filter { it.isNotEmpty() }.forEach { l -> poner(TextView(this).apply { text = l; textSize = 15.5f; setTextColor(TINTA); background = caja(Color.WHITE, 0xFFDDE4E0.toInt()); setPadding(dp(14), dp(11), dp(14), dp(11)) }, 8) }
+            boton("Revisar mis envíos") { startActivity(Intent(this, CuentaShalom::class.java)) }
+            boton("Quitar mi cuenta de Shalom", false) { a.quitarCuenta(); pintar() }
+        }
         if (!a.shalom) {
-            tarjeta("Rastrea tus envíos por Shalom, gratis", "Percha Cobros leerá los avisos de la app de Shalom, y los SMS y WhatsApp que te escriba Shalom, para que tus pedidos avancen solos. De los demás mensajes solo comprueba si son de Shalom; si no lo son, los ignora.")
-            boton("Activar el rastreo") { a.shalom = true; EscuchaPagos.repasar(); Servidor.enviar(this); pintar() }
+            texto("Si la app de Shalom te manda avisos a este celular, Percha Cobros también puede leerlos. De los demás mensajes solo comprueba si son de Shalom; si no lo son, los ignora.")
+            boton("Leer los avisos de Shalom", false) { a.shalom = true; EscuchaPagos.repasar(); Servidor.enviar(this); pintar() }
             return
         }
-        subtitulo("Envíos por Shalom")
         if (runCatching { packageManager.getPackageInfo(Envios.SHALOM, 0) }.isFailure) {
-            tarjeta("Falta la app de Shalom", "Instálala en este celular, entra con la cuenta con la que registras tus envíos y permite sus notificaciones.")
+            tarjeta("Falta la app de Shalom", "Para leer sus avisos, instálala en este celular, entra con la cuenta con la que registras tus envíos y permite sus notificaciones.")
             boton("Instalar la app de Shalom") { tienda(Envios.SHALOM) }
         }
         val l = Cola.de(this).ultimosEnvios()
-        if (l.isEmpty()) texto("Rastreo activado. Aquí saldrá cada aviso que mande Shalom. Deja encendidas las notificaciones de su app.")
+        if (l.isEmpty()) texto("Lectura de avisos encendida. Aquí saldrá cada aviso que mande Shalom.")
         l.forEach { f ->
             val v = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = caja(Color.WHITE, 0xFFDDE4E0.toInt()); setPadding(dp(14), dp(11), dp(14), dp(11)) }
             fun linea(t: String, s: Float, c: Int, fuerte: Boolean = false) = v.addView(TextView(this).apply { text = t; textSize = s; setTextColor(c); if (fuerte) typeface = Typeface.DEFAULT_BOLD })

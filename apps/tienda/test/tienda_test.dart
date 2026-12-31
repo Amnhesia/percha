@@ -481,7 +481,7 @@ void main() {
         'pago': {'destino': '987654321', 'titular': 'Rosa', 'qr': null}, 'envio': {'orden': '12345678', 'codigo': 'C7P9', 'llego_at': null, 'con_clave': true, 'clave': null}};
       x.respuestas['pedido_publico'] = base;
       await abrir(t, '/retama/pedido/abc', tamano: tam, tienda: x);
-      for (final n in ['Tu envío por Shalom', '12345678', 'C7P9', 'Rastrear en la web de Shalom', 'Enviado por Shalom', 'En la agencia', 'Agencia Av Tahuantinsuyo', 'Lo pagas al recoger']) { expect(find.text(n), findsOneWidget, reason: n); }
+      for (final n in ['Tu envío por Shalom', '12345678', 'C7P9', 'Actualizar envío', 'Enviado por Shalom', 'En la agencia', 'Agencia Av Tahuantinsuyo', 'Lo pagas al recoger']) { expect(find.text(n), findsOneWidget, reason: n); }
       expect(find.textContaining('Te faltan S/ 40.00. Cuando completes el pago verás aquí tu clave'), findsOneWidget);
       expect(find.text('Clave de recojo'), findsNothing);
       expect(t.takeException(), isNull);
@@ -494,7 +494,7 @@ void main() {
       await asentar(t);
       expect(find.text('4821'), findsOneWidget);
       expect(find.text('3 de 4 · En la agencia'), findsOneWidget);
-      expect(find.text('Rastrear en la web de Shalom'), findsNothing);
+      expect(find.textContaining('web de Shalom'), findsNothing, reason: 'Shalom le pediría una cuenta al comprador');
       expect(find.textContaining('Tu pedido ya está en la agencia'), findsOneWidget);
       expect(find.textContaining('dentro de 48 horas'), findsOneWidget);
       expect((find.text('En destino').evaluate().length, find.textContaining('Trujillo, 30 dic').evaluate().length, find.text('En tránsito').evaluate().length), (1, 1, 1), reason: 'los movimientos, del más nuevo al más viejo');

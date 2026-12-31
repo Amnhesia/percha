@@ -227,8 +227,7 @@ class _EnvioShalom extends StatelessWidget {
       if (!seguimiento.entregado) ...[
       const SizedBox(height: 10), Wrap(spacing: 10, runSpacing: 10, children: [
         if (_puedeCerrar) FilledButton.icon(onPressed: () => _recogido(context, c), icon: const Icon(Icons.check, size: 20), label: const Text('Ya lo recogí')),
-        if (pagado) OutlinedButton.icon(onPressed: actualizar, icon: const Icon(Icons.refresh, size: 18), label: const Text('Actualizar envío'))
-        else OutlinedButton.icon(onPressed: () => c.abrir(Uri.parse(rastreoShalom)), icon: const Icon(Icons.open_in_new, size: 18), label: const Text('Rastrear en la web de Shalom')),
+        OutlinedButton.icon(onPressed: actualizar, icon: const Icon(Icons.refresh, size: 18), label: const Text('Actualizar envío')),
       ]),
       if (clave != null) ...[dato('Clave de recojo', '$clave', grande: true), Text('Dásela solo a quien va a recoger, y únicamente en la agencia.', style: s.cuerpo(t: 15))]
       else if (envio['con_clave'] == true) Padding(padding: const EdgeInsets.only(top: 14), child: _Nota('Te faltan ${soles(falta)}. Cuando completes el pago verás aquí tu clave de recojo: sin ella Shalom no entrega el paquete.', Icons.lock_outline)),
