@@ -15,6 +15,7 @@ import '../obra.dart';
 import '../piezas/comunes.dart';
 import '../sesion.dart';
 import '../tema.dart';
+import 'constructor_estilo.dart';
 import 'constructor_panel.dart';
 import 'hoy.dart' show pasosMarcha;
 
@@ -53,7 +54,7 @@ class _ConstructorState extends State<Constructor> {
       await s.s.actualizar('tienda_web', {'borrador': b}, {'tienda_id': s.id});
       s.web = {...s.web, 'borrador': b};
     });
-    cargarLetras([d.tema.letraTitulos, d.tema.letraTexto]).then((_) { if (mounted) setState(() {}); });
+    cargarLetras(d.letras).then((_) { if (mounted) setState(() {}); });
   }
 
   @override
@@ -148,7 +149,7 @@ class _ConstructorState extends State<Constructor> {
     ])))));
   }
 
-  Future<void> _logo(Sesion s) => cambiarLogo(context);
+  Future<void> _logo(Sesion s) => cambiarLogo(context, obra: obra);
 
   Widget _barraSimple(String t) => Material(color: Tinte.chilca, child: SafeArea(bottom: false, child: SizedBox(height: 62, child: Row(children: [const SizedBox(width: 6), IconButton(tooltip: 'Volver', onPressed: () => context.go('/web'), icon: const Icon(Icons.arrow_back, color: Colors.white)), const SizedBox(width: 6), Expanded(child: Text(t, style: titular(20, color: Colors.white)))]))));
 
@@ -180,13 +181,16 @@ class _ConstructorState extends State<Constructor> {
       final w = angosto ? m.maxWidth : equipo, aire = angosto ? 0.0 : 22.0, escala = math.min(1.0, (m.maxWidth - aire * 2) / w), margenY = angosto ? 0.0 : 20.0;
       void ir(String a) { if (a.startsWith('pagina:') && o.diseno.pagina(a.substring(7)) != null) { o.abrirPagina(a.substring(7)); } else { avisar(context, 'En tu web, este botón abre otra página.'); } }
       final pagina = MediaQuery(data: MediaQuery.of(context).copyWith(size: Size(w, m.maxHeight / escala)), child: EntornoWeb(datos: datos, diseno: o.diseno, estilo: estilo, ir: ir, whatsapp: (t) => avisar(context, 'Abre WhatsApp con: "$t"'), editando: !probando, mapas: true,
-        child: Theme(data: estilo.material, child: Material(color: estilo.fondo, child: DefaultTextStyle(style: estilo.cuerpo(), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-          IgnorePointer(ignoring: !probando, child: const Encabezado()),
+        child: Theme(data: estilo.material, child: Material(color: estilo.fondo, child: DefaultTextStyle(style: estilo.cuerpo(), child: ArmazonWeb(suelto: true, actual: 'pagina:${o.pagina.id}', quieto: !probando, contenido: (_) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
           probando ? LienzoPagina(bloques: o.bloques) : _pagina(LienzoPagina(bloques: o.bloques, envolver: (b, c, col, hijo) => _cuadro(b, c, col, hijo, escala, w, angosto))),
           if (!probando) _final(escala),
           IgnorePointer(ignoring: !probando, child: const PieWeb()),
-        ]))))));
-      return GestureDetector(onTap: () => o.elegir(null), child: Scrollbar(controller: desliza, child: SingleChildScrollView(controller: desliza, padding: EdgeInsets.symmetric(vertical: margenY), child: Center(child: _Escalado(ancho: w, escala: escala, child: pagina)))));
+        ])))))));
+      final hoja = GestureDetector(onTap: () => o.elegir(null), child: Scrollbar(controller: desliza, child: SingleChildScrollView(controller: desliza, padding: EdgeInsets.symmetric(vertical: margenY), child: Center(child: _Escalado(ancho: w, escala: escala, child: pagina)))));
+      if (lugarMenu(o.diseno, w) != 'abajo') return hoja;
+      // La barra de abajo queda fija sobre la hoja, como la verá el cliente.
+      return Stack(children: [Positioned.fill(child: hoja), Positioned(left: 0, right: 0, bottom: 0, child: Center(heightFactor: 1, child: _Escalado(ancho: w, escala: escala, child: MediaQuery(data: MediaQuery.of(context).copyWith(size: Size(w, m.maxHeight / escala)), child: EntornoWeb(datos: datos, diseno: o.diseno, estilo: estilo, ir: ir, whatsapp: (_) {}, editando: !probando,
+        child: Theme(data: estilo.material, child: IgnorePointer(ignoring: !probando, child: BarraAbajo(actual: 'pagina:${o.pagina.id}')))))))) ]);
     });
   }
 
@@ -263,7 +267,7 @@ class _ConstructorState extends State<Constructor> {
 
   // ---------- Celular ----------
   Widget _pieMovil(DatosTienda datos, Sesion s) => Material(color: Colors.white, elevation: 8, child: SafeArea(top: false, child: SizedBox(height: 62, child: Row(children: [
-    for (final (k, t, i) in const [('cuadros', 'Agregar', Icons.add_box_outlined), ('paginas', 'Páginas', Icons.article_outlined), ('estilo', 'Estilo', Icons.palette_outlined)]) Expanded(child: InkWell(onTap: () => _hoja((c) => PanelIzquierdo(obra: obra!, datos: datos, abierto: k, soloEste: true, alAbrir: (_) {}, alArrastrar: (_) {}, alEmpezar: () {}, alTerminar: () {}, cambiarLogo: () => _logo(s), alAgregar: () => Navigator.pop(c))), child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(i, color: Tinte.chilca), Text(t, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600))]))),
+    for (final (k, t, i) in const [('cuadros', 'Agregar', Icons.add_box_outlined), ('paginas', 'Páginas', Icons.article_outlined), ('menu', 'Menú', Icons.menu_open), ('estilo', 'Estilo', Icons.palette_outlined)]) Expanded(child: InkWell(onTap: () => _hoja((c) => PanelIzquierdo(obra: obra!, datos: datos, abierto: k, soloEste: true, alAbrir: (_) {}, alArrastrar: (_) {}, alEmpezar: () {}, alTerminar: () {}, cambiarLogo: () => _logo(s), alAgregar: () => Navigator.pop(c))), child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(i, color: Tinte.chilca), Text(t, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600))]))),
   ]))));
 
   Future<void> _hoja(Widget Function(BuildContext) f) => showModalBottomSheet<void>(context: context, isScrollControlled: true, useSafeArea: true, barrierColor: Colors.black26, builder: (c) => SizedBox(height: MediaQuery.sizeOf(c).height * .62, child: Padding(padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(c).bottom), child: f(c))));

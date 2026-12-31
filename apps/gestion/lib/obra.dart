@@ -132,7 +132,13 @@ class Obra extends ChangeNotifier {
   void plantilla(Diseno n, {bool conservar = false}) {
     _pagina = 'inicio';
     _elegido = null;
-    cambiar(conservar ? Diseno(plantilla: n.plantilla, tema: n.tema, anuncio: _diseno.anuncio, encabezado: n.encabezado, paginas: _diseno.paginas) : n);
+    cambiar(conservar ? Diseno(plantilla: n.plantilla, tema: n.tema, anuncio: _diseno.anuncio, encabezado: n.encabezado, menu: _menuDe(n), paginas: _diseno.paginas) : n);
+  }
+
+  /// El menú de la plantilla, sin enlaces a páginas que esta web no tiene.
+  MenuWeb _menuDe(Diseno n) {
+    bool hay(String a) => !a.startsWith('pagina:') || _diseno.pagina(a.substring(7)) != null;
+    return n.menu.con({'items': _diseno.menu.items, if (!hay(n.menu.accion)) ...{'boton': _diseno.menu.boton, 'accion': _diseno.menu.accion}});
   }
 
   // ---------- Guardado ----------

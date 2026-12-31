@@ -6,11 +6,13 @@ import 'package:material_ui/material_ui.dart';
 import 'bloques.dart';
 import 'diseno.dart';
 import 'modelos.dart';
+import 'movimiento.dart';
 import 'tema.dart';
+import 'video.dart';
 
 /// Lo que cada cuadro necesita: datos, estilo y qué hacer cuando se toca algo.
 class EntornoWeb extends InheritedWidget {
-  const EntornoWeb({super.key, required this.datos, required this.diseno, required this.estilo, required this.ir, required this.whatsapp, this.editando = false, this.mapas = false, required super.child});
+  const EntornoWeb({super.key, required this.datos, required this.diseno, required this.estilo, required this.ir, required this.whatsapp, this.editando = false, this.mapas = false, this.toca, required super.child});
   final DatosTienda datos;
   final Diseno diseno;
   final Estilo estilo;
@@ -19,6 +21,9 @@ class EntornoWeb extends InheritedWidget {
   final void Function(String accion) ir;
   final void Function(String mensaje) whatsapp;
   final bool editando;
+
+  /// Pregunta si toca mostrar una ventana que sale sola, y recuerda que ya salió. null: siempre toca.
+  final Future<bool> Function(String id, String cada)? toca;
 
   /// Carga el mapa de Google. En las miniaturas se dibuja uno, para no abrir una página de Google por cada una.
   final bool mapas;
@@ -33,8 +38,24 @@ double altoDe(Bloque b, double ancho, [String def = 'M']) => (altoPx[b.t('alto',
 
 /// Cuadros con alto propio: los vecinos de fila se centran a su lado.
 double? altoFijo(Bloque b, double ancho) => switch (b.tipo) {
-  'banner' => altoDe(b, ancho), 'imagen' when b.t('pie').isEmpty => altoDe(b, ancho), 'video' => altoDe(b, ancho), _ => null,
+  'banner' => altoDe(b, ancho), 'imagen' when b.t('pie').isEmpty => altoDe(b, ancho), 'video' when b.t('forma') != 'vertical' => altoDe(b, ancho), 'comparar' => altoDe(b, ancho), 'carrusel' => altoDe(b, ancho, 'L'), _ => null,
 };
+
+/// Un cuadro que todavía no tiene qué mostrar. En la web no ocupa lugar; en el editor sí se ve, para completarlo.
+bool sinNada(Bloque b, DatosTienda d) {
+  bool falta(String k) => b.t(k).isEmpty;
+  bool lista(String k) => b.lista('items').every((x) => '${x[k] ?? ''}'.trim().isEmpty);
+  return switch (b.tipo) {
+    'imagen' => falta('imagen') && falta('dibujo'), 'galeria' || 'marcas' => b.textos('imagenes').isEmpty, 'video' => falta('archivo') && videoDe(b.t('enlace')) == null,
+    'testimonios' || 'botones' => lista('texto'), 'cifras' => lista('numero'), 'pasos' || 'ventajas' => lista('titulo'), 'preguntas' => lista('pregunta'), 'carrusel' || 'tarjetas' => b.lista('items').isEmpty,
+    'puntos' => falta('imagen'), 'comparar' => falta('antes') || falta('despues'), 'marquesina' || 'cinta' || 'texto' => b.t('texto').trim().isEmpty,
+    'cuenta' => switch (finDeCuenta(b.t('hasta'))) { null => true, final f => f.isBefore(DateTime.now().toUtc()) && falta('final') },
+    'pestanas' => b.lista('items').every((x) => d.seleccion('${x['seleccion'] ?? 'nuevas'}', max: 1).isEmpty),
+    'colgador' || 'prendas' => d.seleccion(b.t('seleccion', 'nuevas'), ids: b.textos('ids'), max: 1).isEmpty, 'categorias' => d.categorias.isEmpty,
+    'redes' => const ['instagram', 'facebook', 'tiktok'].every((k) => '${d.web[k] ?? ''}'.isEmpty),
+    _ => false,
+  };
+}
 
 typedef Envoltura = Widget Function(Bloque b, int columnas, double anchoColumna, Widget hijo);
 
@@ -50,11 +71,12 @@ class LienzoPagina extends StatelessWidget {
     final e = EntornoWeb.de(context);
     return LayoutBuilder(builder: (context, m) {
       final w = m.maxWidth, borde = margen(w), separa = w < 640 ? 14.0 : 24.0;
-      final visibles = e.editando ? bloques : bloques.where((b) => !(w < 640 && b.t('movil') == 'oculto')).toList();
-      final filas = filasDe(visibles, w);
+      final visibles = e.editando ? bloques : bloques.where((b) => !(w < 640 && b.t('movil') == 'oculto') && !sinNada(b, e.datos)).toList();
+      final sueltas = [for (final b in visibles) if (b.tipo == 'ventana' && !e.editando) b], filas = filasDe([for (final b in visibles) if (!sueltas.contains(b)) b], w);
       final util = (w - borde * 2).clamp(0.0, e.estilo.tema.ancho);
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         for (final f in filas) _fila(context, e, f, w, util, separa),
+        for (final b in sueltas) BloqueVista(key: ValueKey('v${b.id}'), b, ancho: w, util: util),
       ]);
     });
   }
@@ -63,7 +85,7 @@ class LienzoPagina extends StatelessWidget {
     final unico = fila.length == 1 && fila.first.$2 == 12;
     if (unico && fila.first.$1.si('completo')) {
       final b = fila.first.$1;
-      return _envuelto(b, 12, w / 12, BloqueVista(key: ValueKey('v${b.id}'), b, ancho: w, util: util));
+      return _envuelto(b, 12, w / 12, BloqueVista(key: ValueKey('v${b.id}'), b, ancho: w, util: util, alto: altoFijo(b, w)));
     }
     final col = (util - separa * 11) / 12;
     double anchoDe(int c) => col * c + separa * (c - 1);
@@ -74,11 +96,16 @@ class LienzoPagina extends StatelessWidget {
         for (var i = 0; i < fila.length; i++) ...[
           if (i > 0) SizedBox(width: separa),
           SizedBox(width: anchoDe(fila[i].$2), child: _envuelto(fila[i].$1, fila[i].$2, col + separa,
-            BloqueVista(key: ValueKey('v${fila[i].$1.id}'), fila[i].$1, ancho: anchoDe(fila[i].$2), util: anchoDe(fila[i].$2), altoMinimo: altoFijo(fila[i].$1, w) == null ? altoFila : null))),
+            BloqueVista(key: ValueKey('v${fila[i].$1.id}'), fila[i].$1, ancho: anchoDe(fila[i].$2), util: anchoDe(fila[i].$2), alto: altoFijo(fila[i].$1, w), altoMinimo: altoFijo(fila[i].$1, w) == null ? altoFila : null))),
         ],
       ]),
     )));
   }
 
-  Widget _envuelto(Bloque b, int c, double anchoColumna, Widget hijo) => envolver == null ? hijo : KeyedSubtree(key: ValueKey(b.id), child: envolver!(b, c, anchoColumna, hijo));
+  Widget _envuelto(Bloque b, int c, double anchoColumna, Widget vista) => envolver == null ? _conEntrada(b, vista) : KeyedSubtree(key: ValueKey(b.id), child: envolver!(b, c, anchoColumna, vista));
+
+  Widget _conEntrada(Bloque b, Widget vista) => Builder(builder: (context) {
+    final e = EntornoWeb.de(context), modo = b.t('entrada').isEmpty ? e.estilo.tema.entrada : b.t('entrada');
+    return e.editando || modo == 'nada' || b.tipo == 'ventana' ? vista : Aparece(key: ValueKey('a${b.id}'), modo: modo, child: vista);
+  });
 }

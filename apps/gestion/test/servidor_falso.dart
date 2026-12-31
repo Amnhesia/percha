@@ -124,9 +124,9 @@ class ServidorFalso implements Servidor {
   @override
   Future<void> subir(String ruta, Uint8List bytes, String tipo) async => llamadas.add(('subir', {'ruta': ruta}));
   @override
-  Future<void> borrarArchivos(List<String> rutas) async => llamadas.add(('borrarArchivos', {'rutas': rutas}));
+  Future<void> borrarArchivos(List<String> rutas, {bool videos = false}) async => llamadas.add(('borrarArchivos', {'rutas': rutas}));
   @override
-  Future<List<String>> archivos(String carpeta) async => [];
+  Future<List<String>> archivos(String carpeta, {bool videos = false}) async => [];
   @override
   void Function() escucharPedidos(String tienda, void Function(bool nuevo) alCambiar) { avisoPedido = alCambiar; return () => avisoPedido = null; }
 }

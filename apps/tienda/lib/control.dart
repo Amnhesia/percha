@@ -107,7 +107,7 @@ class Control extends ChangeNotifier {
     datos = DatosTienda(tienda: Mapa.from(r['tienda'] as Map), web: Mapa.from(r['web'] as Map), categorias: [for (final c in listaDe(r['categorias'])) Categoria.de(c)], prendas: [for (final p in listaDe(r['prendas'])) Prenda.de(p)]);
     diseno = dis;
     estilo = Estilo(dis.tema);
-    await cargarLetras([dis.tema.letraTitulos, dis.tema.letraTexto]);
+    await cargarLetras(dis.letras);
     final g = (await SharedPreferences.getInstance()).getString('bolsa_${datos!.slug}');
     try {
       _bolsa = g == null ? {} : {for (final e in (jsonDecode(g) as Map).entries) '${e.key}': entero(e.value)};
@@ -177,7 +177,32 @@ class Control extends ChangeNotifier {
     return 'otro';
   }
 
+  /// Una ventana que sale sola: una vez por visita, por día o por semana. Lo recuerda solo este equipo.
+  final _ventanas = <String>{};
+  Future<bool> tocaVentana(String id, String cada) async {
+    if (!_ventanas.add('${datos?.slug}/$id')) return false;
+    if (cada == 'visita') return true;
+    try {
+      final g = await SharedPreferences.getInstance(), k = 'ventana_${datos!.slug}_$id', antes = DateTime.tryParse(g.getString(k) ?? ''), ahora = DateTime.now();
+      if (antes != null && ahora.difference(antes) < Duration(days: cada == 'semana' ? 7 : 1)) return false;
+      await g.setString(k, ahora.toIso8601String());
+    } catch (_) {/* sin memoria, se muestra */}
+    return true;
+  }
+
   // ---------- Rutas y enlaces ----------
+  /// Lo contrario de [ruta]: qué destino se está viendo, para marcarlo en el menú.
+  String accionDe(Uri u) {
+    final p = u.path.replaceFirst(base, '').replaceAll(RegExp(r'^/+|/+\$'), ''), q = u.queryParameters;
+    if (p.isEmpty) return 'pagina:inicio';
+    if (p.startsWith('p/')) return 'pagina:${p.substring(2)}';
+    if (p.startsWith('prenda/')) return 'prenda:${p.substring(7)}';
+    if (p != 'catalogo') return p;
+    if (q['ofertas'] != null) return 'ofertas';
+    if (q['categoria'] != null) return 'categoria:${q['categoria']}';
+    return q['para'] != null ? 'publico:${q['para']}' : 'catalogo';
+  }
+
   String get base => unica ? '' : '/${datos?.slug ?? clave}';
   String ruta(String accion) {
     if (accion.startsWith('prenda:')) return '$base/prenda/${accion.substring(7)}';

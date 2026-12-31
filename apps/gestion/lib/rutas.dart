@@ -9,6 +9,7 @@ import 'areas/caja.dart';
 import 'areas/clientes.dart';
 import 'areas/constructor.dart';
 import 'areas/hoy.dart';
+import 'areas/impresos.dart';
 import 'areas/ingreso.dart';
 import 'areas/pedidos.dart';
 import 'areas/plataforma.dart';
@@ -102,6 +103,7 @@ GoRouter crearRutas(Sesion s, {String? inicial}) {
         r('/web/cupones', (_) => const WebCupones()),
         r('/web/visitas', (_) => const PantallaVisitas()),
         r('/web/reclamos', (_) => const WebReclamos()),
+        r('/ajustes/comprobantes', (_) => const PantallaImpresos()),
         r('/ajustes', (st) => PantallaAjustes(ver: st.uri.queryParameters['ver'])),
       ]),
     ],

@@ -235,7 +235,8 @@ class _Archivadas extends StatelessWidget {
   ]));
 }
 
-const nombresSilueta = {'polo': 'Polo', 'camisa': 'Camisa', 'polera': 'Polera', 'casaca': 'Casaca', 'vestido': 'Vestido', 'falda': 'Falda', 'pantalon': 'Pantalón', 'jean': 'Jean', 'short': 'Short'};
+/// Dibujos que se pueden elegir para una categoría o una prenda sin foto.
+const nombresSilueta = siluetas;
 
 class _Categorias extends StatefulWidget {
   const _Categorias();

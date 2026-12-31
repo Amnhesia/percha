@@ -1,11 +1,13 @@
 /// Cómo se ve cada cuadro.
 library;
 
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' show PointerDeviceKind;
 
 import 'package:material_ui/material_ui.dart';
 
+import 'colores_logo.dart' show contraste;
 import 'diseno.dart';
 import 'formato.dart';
 import 'iconos.dart';
@@ -13,72 +15,115 @@ import 'lienzo.dart';
 import 'mapa.dart';
 import 'mensajes.dart';
 import 'modelos.dart';
+import 'movimiento.dart';
 import 'siluetas.dart';
 import 'tema.dart';
+import 'texto_rico.dart';
+import 'video.dart';
+
+part 'bloques_mas.dart';
+
+/// Cuadros que pintan su propio fondo, de borde a borde.
+const bloquesPropios = {'portada', 'banner', 'imagen', 'video', 'espacio', 'cinta', 'carrusel', 'marquesina', 'separador', 'comparar', 'ventana'};
 
 CrossAxisAlignment _cruce(String a) => switch (a) { 'centro' => CrossAxisAlignment.center, 'derecha' => CrossAxisAlignment.end, _ => CrossAxisAlignment.start };
 TextAlign _texto(String a) => switch (a) { 'centro' => TextAlign.center, 'derecha' => TextAlign.right, _ => TextAlign.left };
 WrapAlignment _envoltura(String a) => switch (a) { 'centro' => WrapAlignment.center, 'derecha' => WrapAlignment.end, _ => WrapAlignment.start };
 
 class BloqueVista extends StatelessWidget {
-  const BloqueVista(this.b, {super.key, required this.ancho, required this.util, this.altoMinimo});
+  const BloqueVista(this.b, {super.key, required this.ancho, required this.util, this.altoMinimo, this.alto});
   final Bloque b;
 
   /// Ancho del cuadro y ancho del contenido (menor cuando va de borde a borde).
   final double ancho, util;
   final double? altoMinimo;
 
+  /// Alto propio según la pantalla, para que los cuadros de una fila midan lo mismo.
+  final double? alto;
+
   @override
   Widget build(BuildContext context) {
     final e = EntornoWeb.de(context), s = e.estilo;
-    final conFondo = s.fondoDe(b.t('fondo'));
-    final tinta = conFondo == null ? s.texto : (b.t('fondo') == 'suave' ? s.texto : sobre(conFondo));
-    final propio = const {'portada', 'banner', 'imagen', 'video', 'espacio', 'cinta'}.contains(b.tipo);
+    final propio = bloquesPropios.contains(b.tipo), foto = propio ? '' : b.t('fondo_img');
+    final conFondo = s.fondoDe(b.t('fondo')) ?? (foto.isEmpty ? null : s.texto), otro = s.fondoDe(b.t('fondo2'));
+    // Sobre una foto manda el blanco; sobre un degradado, lo que se lea en la mezcla de los dos colores.
+    final tinta = s.fondoDe(b.t('tinta')) ?? (foto.isNotEmpty ? Colors.white : conFondo == null ? s.texto : (b.t('fondo') == 'suave' && otro == null ? s.texto : otro == null ? sobre(conFondo) : _sobreMezcla(b, conFondo, otro)));
     final completo = ancho > util;
     final r = b.t('relleno', conFondo != null && !propio ? 'M' : (completo && b.tipo != 'colgador' ? 'M' : '0'));
     final aire = switch (r) { 'S' => 16.0, 'M' => ancho < 640 ? 24.0 : 32.0, 'L' => ancho < 640 ? 40.0 : 72.0, _ => 0.0 };
     // Con fondo y a lo ancho del contenido, el relleno lateral se descuenta del contenido.
     final lateral = propio || completo ? 0.0 : (conFondo == null ? 0.0 : (aire == 0 ? 0.0 : math.min(aire, 32.0)));
     final dentro = util - lateral * 2;
-    Widget c = _Contenido(b, ancho: propio ? ancho : dentro, util: propio ? util : dentro, tinta: tinta, fondo: conFondo);
+    Widget c = _Contenido(b, ancho: propio ? ancho : dentro, util: propio ? util : dentro, tinta: tinta, fondo: conFondo, alto: alto);
     if (!propio) {
       c = Padding(padding: EdgeInsets.symmetric(vertical: aire == 0 && completo ? 20 : aire, horizontal: lateral), child: completo && b.tipo != 'colgador' ? Center(child: SizedBox(width: util, child: c)) : c);
     }
     if (altoMinimo != null) c = ConstrainedBox(constraints: BoxConstraints(minHeight: altoMinimo!), child: Align(alignment: Alignment.centerLeft, heightFactor: 1, child: SizedBox(width: double.infinity, child: c)));
     c = DefaultTextStyle.merge(style: s.cuerpo(color: tinta), child: IconTheme.merge(data: IconThemeData(color: tinta), child: c));
-    if (propio && b.tipo != 'cinta') return completo ? c : ClipRRect(borderRadius: s.radio, child: c);
+    if (b.tipo == 'ventana' || b.tipo == 'separador') return c;
+    if (propio && b.tipo != 'cinta' && b.tipo != 'marquesina') return completo ? c : ClipRRect(borderRadius: s.radio, child: c);
     if (conFondo == null) return c;
-    return DecoratedBox(decoration: BoxDecoration(color: conFondo, borderRadius: completo ? null : s.radio), child: c);
+    final fondo = DecoratedBox(decoration: BoxDecoration(color: conFondo, gradient: degradado(b, conFondo, otro), borderRadius: completo ? null : s.radio), child: foto.isEmpty ? c : null);
+    if (foto.isEmpty) return fondo;
+    return ClipRRect(borderRadius: completo ? BorderRadius.zero : s.radio, child: Stack(children: [
+      Positioned.fill(child: fondo), Positioned.fill(child: Image.network(Archivos.url(foto), fit: BoxFit.cover, excludeFromSemantics: true, errorBuilder: (_, _, _) => const SizedBox.shrink())),
+      Positioned.fill(child: ColoredBox(color: Colors.black.withValues(alpha: b.n('oscurecer_fondo', 45) / 100))), c]));
   }
 }
 
+/// El color de texto que se lee en toda la zona del degradado donde va escrito.
+Color _sobreMezcla(Bloque b, Color uno, Color dos) {
+  final (desde, hasta) = b.t('fondo_dir').isEmpty ? (.2, .8) : switch (b.t('alineacion', b.tipo == 'redes' ? 'centro' : 'izquierda')) { 'centro' => (.25, .75), 'derecha' => (.45, 1.0), _ => (0.0, .55) };
+  final zona = [for (var i = 0; i <= 4; i++) Color.lerp(uno, dos, desde + (hasta - desde) * i / 4)!];
+  double peor(Color c) => zona.map((f) => contraste(c, f)).reduce(math.min);
+  const oscuro = Color(0xFF14201D);
+  return peor(Colors.white) >= peor(oscuro) ? Colors.white : oscuro;
+}
+
+/// Lo que hace un botón: abre un destino o escribe por WhatsApp.
+void tocarAccion(EntornoWeb e, String accion) => accion == 'whatsapp' ? e.whatsapp(redactar('general', {'tienda': e.datos.nombre}, propios: e.datos.mensajes)) : e.ir(accion);
+
+/// El degradado entre los dos colores de un cuadro, si eligió un segundo color.
+Gradient? degradado(Bloque b, Color uno, Color? dos) => dos == null ? null : LinearGradient(colors: [uno, dos],
+  begin: switch (b.t('fondo_dir')) { 'lado' => Alignment.centerLeft, 'esquina' => Alignment.topLeft, _ => Alignment.topCenter }, end: switch (b.t('fondo_dir')) { 'lado' => Alignment.centerRight, 'esquina' => Alignment.bottomRight, _ => Alignment.bottomCenter });
+
 class _Contenido extends StatelessWidget {
-  const _Contenido(this.b, {required this.ancho, required this.util, required this.tinta, required this.fondo});
+  const _Contenido(this.b, {required this.ancho, required this.util, required this.tinta, required this.fondo, this.alto});
   final Bloque b;
   final double ancho, util;
+  final double? alto;
   final Color tinta;
   final Color? fondo;
 
+  double _alto([String def = 'M']) => alto ?? altoDe(b, ancho, def);
+
   Widget _titulo(Estilo s, String t, {String def = 'M', String? alin}) => t.isEmpty
       ? const SizedBox.shrink()
-      : Semantics(header: true, child: Text(t, textAlign: _texto(alin ?? b.t('alineacion')), style: s.titulo(b.t('talla', def), color: tinta, disponible: util)));
+      : Semantics(header: true, child: Text(t, textAlign: _texto(alin ?? b.t('alineacion')), style: s.titulo(b.t('talla', def), color: tinta, disponible: util, familia: b.t('letra'))));
 
-  Widget _boton(EntornoWeb e, String texto, String accion, {bool principal = true, Color? base}) {
+  Widget _boton(EntornoWeb e, String texto, String accion, {bool principal = true, Color? base, Color? tintaPropia, String? estilo, String icono = '', String tamano = 'M'}) {
     if (texto.isEmpty) return const SizedBox.shrink();
-    final s = e.estilo, sobreColor = base ?? fondo;
+    final s = e.estilo, sobreColor = base ?? fondo, letra = tintaPropia ?? tinta;
     // Sobre un fondo del mismo color primario, el botón se invierte para que se vea.
     final chocan = sobreColor != null && (sobreColor.computeLuminance() - s.primario.computeLuminance()).abs() < .12;
-    final f = principal ? (chocan ? sobre(sobreColor) : s.primario) : Colors.transparent;
-    void tocar() => accion == 'whatsapp' ? e.whatsapp(redactar('general', {'tienda': e.datos.nombre}, propios: e.datos.mensajes)) : e.ir(accion.isEmpty ? 'catalogo' : accion);
-    return principal
-        ? FilledButton(onPressed: tocar, style: FilledButton.styleFrom(backgroundColor: f, foregroundColor: sobre(f)), child: Text(texto))
-        : OutlinedButton(onPressed: tocar, style: OutlinedButton.styleFrom(foregroundColor: tinta, side: BorderSide(color: tinta.withValues(alpha: .55), width: 1.2)), child: Text(texto));
+    final color = chocan ? sobre(sobreColor) : s.primario, como = principal ? (estilo ?? s.tema.estiloBoton) : 'fino';
+    void tocar() => tocarAccion(e, accion.isEmpty ? 'catalogo' : accion);
+    final medida = switch (tamano) { 'S' => const Size(48, 44), 'L' => const Size(64, 60), _ => null }, aire = switch (tamano) { 'S' => const EdgeInsets.symmetric(horizontal: 18), 'L' => const EdgeInsets.symmetric(horizontal: 34), _ => null };
+    final grande = tamano == 'L' ? s.cuerpo(t: 18, peso: 700, altura: 1.2) : null;
+    final hijo = icono.isEmpty ? Text(texto, textAlign: TextAlign.center) : Row(mainAxisSize: MainAxisSize.min, children: [icono == 'whatsapp' ? IconoWhatsapp(t: 19, color: como == 'solido' ? sobre(color) : letra) : Icon(iconoWeb(icono), size: 20), const SizedBox(width: 9), Flexible(child: Text(texto))]);
+    return switch (como) {
+      'borde' => OutlinedButton(onPressed: tocar, style: OutlinedButton.styleFrom(foregroundColor: chocan || sobreColor != null ? letra : color, side: BorderSide(color: chocan || sobreColor != null ? letra : color, width: 1.8), minimumSize: medida, padding: aire, textStyle: grande), child: hijo),
+      'suave' => FilledButton(onPressed: tocar, style: FilledButton.styleFrom(backgroundColor: letra.withValues(alpha: .1), foregroundColor: letra, minimumSize: medida, padding: aire, textStyle: grande), child: hijo),
+      'texto' => TextButton(onPressed: tocar, style: TextButton.styleFrom(foregroundColor: letra, minimumSize: medida, textStyle: grande), child: DefaultTextStyle.merge(style: TextStyle(decoration: TextDecoration.underline, decorationColor: letra), child: hijo)),
+      'fino' => OutlinedButton(onPressed: tocar, style: OutlinedButton.styleFrom(foregroundColor: letra, side: BorderSide(color: letra.withValues(alpha: .55), width: 1.2), minimumSize: medida, padding: aire, textStyle: grande), child: hijo),
+      _ => FilledButton(onPressed: tocar, style: FilledButton.styleFrom(backgroundColor: color, foregroundColor: sobre(color), minimumSize: medida, padding: aire, textStyle: grande), child: hijo),
+    };
   }
 
   Widget _tocable(EntornoWeb e, Widget w) {
     final a = b.t('accion');
     if (a.isEmpty) return w;
-    return MouseRegion(cursor: SystemMouseCursors.click, child: GestureDetector(onTap: () => a == 'whatsapp' ? e.whatsapp(redactar('general', {'tienda': e.datos.nombre}, propios: e.datos.mensajes)) : e.ir(a), child: w));
+    return MouseRegion(cursor: SystemMouseCursors.click, child: GestureDetector(onTap: () => tocarAccion(e, a), child: w));
   }
 
   Widget _red(String ruta, {BoxFit fit = BoxFit.cover}) => Image.network(Archivos.url(ruta), fit: fit, width: double.infinity, height: double.infinity, excludeFromSemantics: true, errorBuilder: (_, _, _) => const _SinImagen());
@@ -112,9 +157,10 @@ class _Contenido extends StatelessWidget {
         ]);
       case 'texto':
         return Align(alignment: al == 'centro' ? Alignment.center : (al == 'derecha' ? Alignment.centerRight : Alignment.centerLeft), heightFactor: 1,
-          child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 700), child: Text(b.t('texto'), textAlign: _texto(al), style: s.cuerpo(t: b.n('tamano', 17).toDouble(), color: tinta, altura: 1.6))));
+          child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 700), child: _rico(e, b.t('texto'), s.cuerpo(t: b.n('tamano', 17).toDouble(), color: tinta, altura: 1.6), al)));
       case 'imagen':
-        final img = SizedBox(height: altoDe(b, ancho), child: b.t('imagen').isEmpty ? _SinImagen(mostrar: e.editando) : _red(b.t('imagen'), fit: b.t('ajuste') == 'contener' ? BoxFit.contain : BoxFit.cover));
+        final img = SizedBox(height: _alto(), child: b.t('imagen').isEmpty ? _SinImagen(mostrar: e.editando) : _red(b.t('imagen'), fit: b.t('ajuste') == 'contener' ? BoxFit.contain : BoxFit.cover));
+        if (b.t('imagen').isEmpty && b.t('dibujo').isNotEmpty) return _tocable(e, Container(height: _alto(), color: fondo ?? s.suave, padding: const EdgeInsets.all(28), child: _Dibujo(b.t('dibujo'), color: tonoDibujo(s, fondo ?? s.suave))));
         if (b.t('imagen').isEmpty && !e.editando) return const SizedBox.shrink();
         return _tocable(e, b.t('pie').isEmpty ? img : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [img, Padding(padding: const EdgeInsets.only(top: 10), child: Text(b.t('pie'), style: s.cuerpo(t: 15, color: s.tenue)))]));
       case 'galeria':
@@ -160,9 +206,11 @@ class _Contenido extends StatelessWidget {
         ]);
       case 'espacio':
         return SizedBox(height: b.n('alto_px', 48).toDouble(), child: b.si('linea') ? Center(child: Container(height: 1, color: s.linea)) : null);
-      default: return const SizedBox.shrink();
+      default: return _mas(e, al);
     }
   }
+
+  Widget _rico(EntornoWeb e, String t, TextStyle estilo, String al) => TextoRico(t, estilo: estilo, enlace: fondo == null ? e.estilo.primario : tinta, alinear: _texto(al), ir: (a) => tocarAccion(e, a));
 
   Widget _vacio(EntornoWeb e, String t) => Container(width: double.infinity, alignment: Alignment.center, padding: const EdgeInsets.all(28),
     decoration: BoxDecoration(border: Border.all(color: tinta.withValues(alpha: .25)), borderRadius: e.estilo.radio), child: Text(t, textAlign: TextAlign.center, style: e.estilo.cuerpo(t: 15, color: tinta.withValues(alpha: .7))));
@@ -174,19 +222,20 @@ class _Contenido extends StatelessWidget {
   }
 
   Widget _portada(EntornoWeb e, String al) {
-    final s = e.estilo, img = b.t('imagen'), alto = altoDe(b, ancho, 'L'), colgar = b.si('colgador'), angosto = util < 820;
-    final color = img.isNotEmpty ? Colors.white : tinta;
+    final s = e.estilo, img = b.t('imagen'), alto = _alto('L'), colgar = b.si('colgador'), angosto = util < 820, conFoto = img.isNotEmpty || b.t('video').isNotEmpty;
+    final color = conFoto && b.t('tinta').isEmpty ? Colors.white : tinta;
     final ps = colgar ? e.datos.seleccion(b.t('seleccion', 'nuevas'), ids: b.textos('ids'), max: angosto ? 6 : 8) : const <Prenda>[];
     final mitad = colgar && !angosto && ps.isNotEmpty;
-    final anchoTexto = mitad ? util * .46 : math.min(util, 860.0);
+    final dibujo = !colgar && !conFoto ? b.t('dibujo') : '', alLado = dibujo.isNotEmpty && util >= 620;
+    final anchoTexto = mitad ? util * .46 : alLado ? util * .54 : math.min(util, 860.0);
     final textos = SizedBox(width: anchoTexto, child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: _cruce(al), children: [
-      if (b.t('titulo').isNotEmpty) Semantics(header: true, child: Text(b.t('titulo'), textAlign: _texto(al), style: s.titulo(b.t('talla', 'XL'), color: color, disponible: anchoTexto * (mitad ? 1.12 : 1)))),
+      if (b.t('titulo').isNotEmpty) Semantics(header: true, child: Text(b.t('titulo'), textAlign: _texto(al), style: s.titulo(b.t('talla', 'XL'), color: color, disponible: anchoTexto * (mitad ? 1.12 : 1), familia: b.t('letra')))),
       if (b.t('bajada').isNotEmpty) Padding(padding: const EdgeInsets.only(top: 18), child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 460), child: Text(b.t('bajada'), textAlign: _texto(al), style: s.cuerpo(t: 18, color: color.withValues(alpha: .88))))),
       if (b.t('boton').isNotEmpty || b.t('boton2').isNotEmpty) Padding(padding: const EdgeInsets.only(top: 26), child: Wrap(spacing: 12, runSpacing: 12, alignment: _envoltura(al), children: [
-        _boton(e, b.t('boton'), b.t('accion')), if (b.t('boton2').isNotEmpty) DefaultTextStyle.merge(style: TextStyle(color: color), child: _boton(e, b.t('boton2'), b.t('accion2'), principal: false)),
+        _boton(e, b.t('boton'), b.t('accion'), base: conFoto ? const Color(0xFF555555) : null, tintaPropia: color), if (b.t('boton2').isNotEmpty) _boton(e, b.t('boton2'), b.t('accion2'), principal: false, tintaPropia: color),
       ])),
     ]));
-    final base = ColoredBox(color: fondo ?? s.suave, child: img.isEmpty ? null : Stack(fit: StackFit.expand, children: [_red(img), ColoredBox(color: Colors.black.withValues(alpha: b.n('oscurecer', 30) / 100))]));
+    final base = _base(e, img, b.t('video'));
     if (mitad) {
       final lado = (ancho - util) / 2;
       return Stack(children: [
@@ -196,6 +245,12 @@ class _Contenido extends StatelessWidget {
       ]);
     }
     final margen = math.max((ancho - util) / 2, ancho > util ? 0.0 : 20.0);
+    if (dibujo.isNotEmpty) {
+      final figura = _Dibujo(dibujo, color: tonoDibujo(s, fondo ?? s.suave));
+      return Stack(children: [Positioned.fill(child: base), ConstrainedBox(constraints: BoxConstraints(minHeight: alto), child: Padding(padding: EdgeInsets.symmetric(horizontal: margen, vertical: 36), child: alLado
+          ? Row(children: [textos, SizedBox(width: util * .05), Expanded(child: SizedBox(height: alto * .82, child: figura))])
+          : Column(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: _cruce(al), children: [textos, const SizedBox(height: 22), SizedBox(height: 210, width: double.infinity, child: figura)])))]);
+    }
     return Stack(children: [
       Positioned.fill(child: base),
       ConstrainedBox(constraints: BoxConstraints(minHeight: colgar && ps.isNotEmpty ? 0 : alto), child: Column(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -205,16 +260,29 @@ class _Contenido extends StatelessWidget {
     ]);
   }
 
+  /// El fondo de una portada o un anuncio: color, degradado, foto o video corto.
+  Widget _base(EntornoWeb e, String img, String video) {
+    final s = e.estilo, uno = fondo ?? s.suave, foto = img.isNotEmpty || video.isNotEmpty;
+    return DecoratedBox(decoration: BoxDecoration(color: uno, gradient: degradado(b, uno, s.fondoDe(b.t('fondo2')))), child: !foto ? const SizedBox.expand() : Stack(fit: StackFit.expand, children: [
+      if (video.isNotEmpty && !e.editando) VideoPropio(video, solo: true, portada: img) else if (img.isNotEmpty) _red(img) else const ColoredBox(color: Color(0xFF3A3F45), child: Center(child: Icon(Icons.videocam_outlined, size: 54, color: Colors.white38))),
+      ColoredBox(color: Colors.black.withValues(alpha: b.n('oscurecer', 30) / 100)),
+    ]));
+  }
+
   Widget _banner(EntornoWeb e, String al) {
-    final s = e.estilo, img = b.t('imagen'), color = img.isNotEmpty ? Colors.white : tinta;
+    final s = e.estilo, img = b.t('imagen'), foto = img.isNotEmpty || b.t('video').isNotEmpty, color = foto && b.t('tinta').isEmpty ? Colors.white : tinta, alto = _alto();
     final v = switch (b.t('vertical', 'abajo')) { 'arriba' => MainAxisAlignment.start, 'centro' => MainAxisAlignment.center, _ => MainAxisAlignment.end };
     final m = ancho > util ? math.max((ancho - util) / 2, 18.0) : (ancho < 420 ? 20.0 : 32.0);
-    return _tocable(e, ConstrainedBox(constraints: BoxConstraints(minHeight: altoDe(b, ancho)), child: Stack(children: [
-      Positioned.fill(child: ColoredBox(color: fondo ?? s.suave, child: img.isEmpty ? null : Stack(fit: StackFit.expand, children: [_red(img), ColoredBox(color: Colors.black.withValues(alpha: b.n('oscurecer', 30) / 100))]))),
-      ConstrainedBox(constraints: BoxConstraints(minHeight: altoDe(b, ancho)), child: Padding(padding: EdgeInsets.symmetric(horizontal: m, vertical: 30), child: Column(mainAxisSize: MainAxisSize.min, mainAxisAlignment: v, crossAxisAlignment: _cruce(al), children: [
-        SizedBox(width: double.infinity, child: Text(b.t('titulo'), textAlign: _texto(al), style: s.titulo(b.t('talla', 'M'), color: color, disponible: ancho - m * 2))),
-        if (b.t('bajada').isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: Text(b.t('bajada'), textAlign: _texto(al), style: s.cuerpo(t: 16, color: color.withValues(alpha: .88)))),
-        if (b.t('boton').isNotEmpty) Padding(padding: const EdgeInsets.only(top: 18), child: _boton(e, b.t('boton'), b.t('accion'), base: img.isNotEmpty ? const Color(0xFF555555) : null)),
+    final dibujo = foto ? '' : b.t('dibujo'), alLado = dibujo.isNotEmpty && ancho >= 460, figura = dibujo.isEmpty ? null : _Dibujo(dibujo, color: tonoDibujo(s, fondo ?? s.suave));
+    final libre = ancho - m * 2, textos = alLado ? libre * .56 : libre;
+    return _tocable(e, ConstrainedBox(constraints: BoxConstraints(minHeight: alto), child: Stack(fit: StackFit.passthrough, children: [
+      Positioned.fill(child: _base(e, img, b.t('video'))),
+      if (alLado) Positioned(right: m * .6, top: alto * .08, bottom: alto * .08, width: libre * .38, child: figura!),
+      ConstrainedBox(constraints: BoxConstraints(minHeight: alto), child: Padding(padding: EdgeInsets.fromLTRB(m, 30, m + (alLado ? libre * .44 : 0), 30.0 + b.n('aire_abajo', 0)), child: Column(mainAxisSize: MainAxisSize.min, mainAxisAlignment: v, crossAxisAlignment: _cruce(al), children: [
+        if (figura != null && !alLado) Padding(padding: const EdgeInsets.only(bottom: 18), child: SizedBox(height: math.max(120, alto * .42), width: libre, child: figura)),
+        if (b.t('titulo').isNotEmpty) SizedBox(width: double.infinity, child: Semantics(header: true, child: Text(b.t('titulo'), textAlign: _texto(al), style: s.titulo(b.t('talla', 'M'), color: color, disponible: textos, familia: b.t('letra'))))),
+        if (b.t('bajada').isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 560), child: Text(b.t('bajada'), textAlign: _texto(al), style: s.cuerpo(t: 16, color: color.withValues(alpha: .88))))),
+        if (b.t('boton').isNotEmpty) Padding(padding: const EdgeInsets.only(top: 18), child: _boton(e, b.t('boton'), b.t('accion'), base: foto ? const Color(0xFF555555) : null, tintaPropia: color)),
       ]))),
     ])));
   }
@@ -222,7 +290,7 @@ class _Contenido extends StatelessWidget {
   Widget _prenda(EntornoWeb e) {
     final s = e.estilo, p = e.datos.prenda(b.t('prenda_id')) ?? (e.editando ? e.datos.prendas.firstOrNull : null);
     if (p == null) return e.editando ? _vacio(e, 'Escoge la prenda de este cuadro') : const SizedBox.shrink();
-    final lado = b.t('forma') == 'lado' && util > 420, alto = altoDe(b, ancho);
+    final lado = b.t('forma') == 'lado' && util > 420, alto = _alto();
     final img = GestureDetector(onTap: () => e.ir('prenda:${p.id}'), child: MouseRegion(cursor: SystemMouseCursors.click, child: b.t('imagen').isEmpty ? ImagenPrenda(p, margen: .06) : _red(b.t('imagen'))));
     final datos = Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(b.t('titulo', '').isEmpty ? p.nombre : b.t('titulo'), style: s.titulo(b.t('talla', 'S'), color: tinta, disponible: lado ? util / 2 : util)),
@@ -262,18 +330,17 @@ class _Contenido extends StatelessWidget {
   }
 
   Widget _video(EntornoWeb e) {
-    final id = RegExp(r'(?:v=|youtu\.be/|shorts/|embed/)([\w-]{11})').firstMatch(b.t('enlace'))?.group(1);
-    if (id == null) return e.editando ? SizedBox(height: altoDe(b, ancho), child: _vacio(e, 'Pega el enlace de un video de YouTube')) : const SizedBox.shrink();
-    return MouseRegion(cursor: SystemMouseCursors.click, child: GestureDetector(onTap: () => e.ir('url:https://www.youtube.com/watch?v=$id'), child: SizedBox(height: altoDe(b, ancho), child: Stack(fit: StackFit.expand, children: [
-      Image.network('https://img.youtube.com/vi/$id/hqdefault.jpg', fit: BoxFit.cover, errorBuilder: (_, _, _) => const ColoredBox(color: Color(0xFF222222))),
-      const ColoredBox(color: Color(0x44000000)),
-      const Center(child: Icon(Icons.play_circle_fill, size: 72, color: Colors.white, semanticLabel: 'Ver video')),
-      if (b.t('titulo').isNotEmpty) Positioned(left: 20, right: 20, bottom: 18, child: Text(b.t('titulo'), style: e.estilo.titulo('S', color: Colors.white))),
-    ]))));
+    final propio = b.t('archivo'), v = videoDe(b.t('enlace')), forma = b.t('forma', 'horizontal');
+    if (propio.isEmpty && v == null) {
+      return e.editando ? SizedBox(height: _alto(), child: _vacio(e, problemaVideo(b.t('enlace')) ?? 'Pega el enlace de un video o sube uno corto')) : const SizedBox.shrink();
+    }
+    final vertical = forma == 'vertical' || (forma == 'horizontal' && b.p['forma'] == null && (v?.vertical ?? false));
+    final alto = vertical ? math.min(_alto() * 1.5, ancho * 16 / 9) : _alto();
+    final w = CuadroVideo(enlace: propio.isEmpty ? v : null, archivo: propio, portada: b.t('portada'), titulo: b.t('titulo'), solo: b.si('solo'), quieto: e.editando, estilo: e.estilo);
+    return SizedBox(height: alto, child: vertical ? ColoredBox(color: fondo ?? Colors.transparent, child: Center(child: AspectRatio(aspectRatio: 9 / 16, child: ClipRRect(borderRadius: e.estilo.radio, child: w)))) : w);
   }
 }
 
-/// Dónde estamos: el mapa de Google con la tienda y, si se quiere, lugares cercanos para ubicarse.
 class _Ubicacion extends StatefulWidget {
   const _Ubicacion(this.b, this.tinta, this.ancho, this.util);
   final Bloque b;
@@ -363,7 +430,7 @@ class _PreguntaState extends State<_Pregunta> {
         Expanded(child: Text(widget.p, style: s.cuerpo(t: 17, peso: 600, color: widget.tinta, altura: 1.3))), AnimatedRotation(turns: abierta ? .125 : 0, duration: const Duration(milliseconds: 160), child: Icon(Icons.add, color: widget.tinta)),
       ])))),
       AnimatedSize(duration: const Duration(milliseconds: 180), alignment: Alignment.topLeft, curve: Curves.easeOut,
-        child: abierta ? Padding(padding: const EdgeInsets.only(bottom: 20, right: 40), child: Text(widget.r, style: s.cuerpo(color: widget.tinta.withValues(alpha: .85)))) : const SizedBox(width: double.infinity)),
+        child: abierta ? Padding(padding: const EdgeInsets.only(bottom: 20, right: 40), child: TextoRico(widget.r, estilo: s.cuerpo(color: widget.tinta.withValues(alpha: .85)), enlace: widget.tinta, ir: (a) => tocarAccion(EntornoWeb.de(context), a))) : const SizedBox(width: double.infinity)),
     ]));
   }
 }
@@ -410,29 +477,60 @@ class TarjetaPrenda extends StatefulWidget {
 
 class _TarjetaPrendaState extends State<TarjetaPrenda> {
   String? color;
+  bool encima = false;
+
+  /// La segunda foto, la que se ve al apuntar la prenda.
+  String? get _otra {
+    final p = widget.p, actual = p.foto(color)?.path;
+    return p.fotos.where((f) => f.path != actual && (color == null || f.color == null || f.color == color)).firstOrNull?.path;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final e = EntornoWeb.de(context), s = e.estilo, p = widget.p, tinta = widget.tinta ?? s.texto, marco = s.tema.tarjeta == 'marco', etiqueta = s.tema.tarjeta == 'etiqueta';
-    final agotada = p.stock == 0;
-    final cuerpo = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      ClipRRect(borderRadius: marco ? BorderRadius.zero : s.radio, child: AspectRatio(aspectRatio: .82, child: Stack(fit: StackFit.expand, children: [
-        Opacity(opacity: agotada ? .5 : 1, child: ImagenPrenda(p, color: color, fondo: tinta == s.texto ? s.suave : Colors.white.withValues(alpha: .92))),
-        if (p.enOferta && !agotada && e.datos.conPrecios) Positioned(left: 0, top: 14, child: Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5), color: s.acento, child: Text('${p.descuento} % menos', style: s.cuerpo(t: 13, peso: 700, color: sobre(s.acento), altura: 1.2)))),
-        if (!agotada && e.datos.conPrecios) if (e.datos.promoDe(p) case final k?) Positioned(left: 0, top: p.enOferta ? 46 : 14, child: Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5), color: s.primario, child: Text(k.corta, style: s.cuerpo(t: 13, peso: 700, color: sobre(s.primario), altura: 1.2)))),
-        if (agotada) Positioned(left: 0, top: 14, child: Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5), color: s.texto, child: Text('Agotada', style: s.cuerpo(t: 13, peso: 600, color: s.fondo, altura: 1.2)))),
-        if (etiqueta && e.datos.conPrecios && p.precio != null) Positioned(right: 10, bottom: 12, child: EtiquetaColgante(soles(p.precioFinal), fondo: s.primario)),
-      ]))),
-      Padding(padding: marco ? const EdgeInsets.all(12) : const EdgeInsets.only(top: 12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(p.nombre, maxLines: 2, overflow: TextOverflow.ellipsis, style: s.cuerpo(t: widget.ancho < 180 ? 14.5 : 16, color: tinta, peso: 600, altura: 1.25)),
-        if (!etiqueta && e.datos.conPrecios) Padding(padding: const EdgeInsets.only(top: 4), child: PrecioPrenda(p, tinta: tinta)),
-        if (p.colores.length > 1) Padding(padding: const EdgeInsets.only(top: 8), child: Wrap(spacing: 2, children: [
-          for (final c in p.colores.take(6)) Tooltip(message: c.$1, child: Semantics(button: true, label: 'Ver en ${c.$1}', child: InkResponse(radius: 16, onTap: () => setState(() => color = c.$1), child: Padding(padding: const EdgeInsets.all(4), child: Container(width: 18, height: 18,
-            decoration: BoxDecoration(color: colorHex(c.$2), shape: BoxShape.circle, border: Border.all(color: (color ?? p.colores.first.$1) == c.$1 ? tinta : tinta.withValues(alpha: .25), width: (color ?? p.colores.first.$1) == c.$1 ? 2 : 1))))))),
-        ])),
-      ])),
+    final e = EntornoWeb.de(context), s = e.estilo, p = widget.p, m = s.tema, tarjeta = m.tarjeta, marco = tarjeta == 'marco' || tarjeta == 'sombra', etiqueta = tarjeta == 'etiqueta', sobreFoto = tarjeta == 'encima';
+    final agotada = p.stock == 0, precio = e.datos.conPrecios, centro = m.textoTarjeta == 'centro', mueve = !MediaQuery.disableAnimationsOf(context);
+    final base = tarjeta == 'sombra' ? Color.alphaBlend(Colors.white.withValues(alpha: s.fondo.computeLuminance() > .4 ? .7 : .06), s.fondo) : null;
+    final tinta = tarjeta == 'sombra' ? s.texto : (widget.tinta ?? s.texto), letra = sobreFoto ? Colors.white : tinta, propia = widget.tinta == null || widget.tinta == s.texto;
+    Widget cinta(String t, Color c, double y) => Positioned(left: 0, top: y, child: Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5), color: c, child: Text(t, style: s.cuerpo(t: 13, peso: 700, color: sobre(c), altura: 1.2))));
+    final otra = m.pasar == 'foto' ? _otra : null;
+    Widget imagen = ImagenPrenda(p, color: color, fondo: propia || tarjeta == 'sombra' ? s.suave : Colors.white.withValues(alpha: .92));
+    if (m.pasar == 'acercar') imagen = AnimatedScale(scale: encima && mueve ? 1.06 : 1, duration: const Duration(milliseconds: 260), curve: Curves.easeOut, child: imagen);
+    if (otra != null) imagen = Stack(fit: StackFit.expand, children: [imagen, AnimatedOpacity(opacity: encima ? 1 : 0, duration: const Duration(milliseconds: 200), child: Image.network(Archivos.url(otra), fit: BoxFit.cover, excludeFromSemantics: true, errorBuilder: (_, _, _) => const SizedBox.shrink()))]);
+    final muestras = p.colores.length < 2 ? null : Wrap(spacing: 2, children: [
+      for (final c in p.colores.take(6)) Tooltip(message: c.$1, child: Semantics(button: true, label: 'Ver en ${c.$1}', child: InkResponse(radius: 16, onTap: () => setState(() => color = c.$1), child: Padding(padding: const EdgeInsets.all(4), child: Container(width: 18, height: 18,
+        decoration: BoxDecoration(color: colorHex(c.$2), shape: BoxShape.circle, border: Border.all(color: (color ?? p.colores.first.$1) == c.$1 ? letra : letra.withValues(alpha: .3), width: (color ?? p.colores.first.$1) == c.$1 ? 2 : 1))))))),
     ]);
-    return Semantics(container: true, child: MouseRegion(cursor: SystemMouseCursors.click, child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => e.ir('prenda:${p.id}'),
-      child: marco ? DecoratedBox(decoration: BoxDecoration(border: Border.all(color: tinta.withValues(alpha: .2)), borderRadius: s.radio), child: ClipRRect(borderRadius: s.radio, child: cuerpo)) : cuerpo)));
+    final textos = Column(crossAxisAlignment: centro ? CrossAxisAlignment.center : CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+      Text(p.nombre, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: centro ? TextAlign.center : null, style: s.cuerpo(t: widget.ancho < 180 ? 14.5 : 16, color: letra, peso: 600, altura: 1.25)),
+      if (!etiqueta && precio) Padding(padding: const EdgeInsets.only(top: 4), child: PrecioPrenda(p, tinta: letra)),
+      if (muestras != null) Padding(padding: const EdgeInsets.only(top: 8), child: muestras),
+      if (m.botonTarjeta.trim().isNotEmpty && !agotada) Padding(padding: const EdgeInsets.only(top: 10), child: _botonTarjeta(e, m.botonTarjeta.trim(), letra)),
+    ]);
+    final foto = AspectRatio(aspectRatio: s.proporcion, child: Stack(fit: StackFit.expand, children: [
+      ClipRect(child: Opacity(opacity: agotada ? .5 : 1, child: imagen)),
+      if (p.enOferta && !agotada && precio) cinta('${p.descuento} % menos', s.acento, 14),
+      if (!agotada && precio) if (e.datos.promoDe(p) case final k?) cinta(k.corta, s.primario, p.enOferta ? 46 : 14),
+      if (agotada) cinta('Agotada', s.texto, 14),
+      if (etiqueta && precio && p.precio != null) Positioned(right: 10, bottom: 12, child: EtiquetaColgante(soles(p.precioFinal), fondo: s.primario)),
+    ]));
+    final radio = marco ? BorderRadius.zero : s.radio;
+    final Widget cuerpo = sobreFoto
+        ? ClipRRect(borderRadius: radio, child: Stack(children: [foto, Positioned(left: 0, right: 0, bottom: 0, child: Container(padding: const EdgeInsets.fromLTRB(12, 34, 12, 12), decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x00000000), Color(0xB8000000), Color(0xDD000000)], stops: [0, .45, 1])), child: textos))]))
+        : Column(crossAxisAlignment: centro ? CrossAxisAlignment.center : CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [ClipRRect(borderRadius: radio, child: foto), Padding(padding: marco ? const EdgeInsets.all(12) : const EdgeInsets.only(top: 12), child: textos)]);
+    Widget w = switch (tarjeta) {
+      'marco' => DecoratedBox(decoration: BoxDecoration(border: Border.all(color: tinta.withValues(alpha: .2)), borderRadius: s.radio), child: ClipRRect(borderRadius: s.radio, child: cuerpo)),
+      'sombra' => AnimatedContainer(duration: const Duration(milliseconds: 160), clipBehavior: Clip.antiAlias, decoration: BoxDecoration(color: base, borderRadius: s.radio, boxShadow: [BoxShadow(color: s.texto.withValues(alpha: encima ? .2 : .11), blurRadius: encima ? 22 : 12, offset: Offset(0, encima ? 8 : 4))]), child: cuerpo),
+      _ => cuerpo,
+    };
+    if (m.pasar == 'levantar') w = AnimatedSlide(offset: Offset(0, encima && mueve ? -.02 : 0), duration: const Duration(milliseconds: 160), curve: Curves.easeOut, child: w);
+    return Semantics(container: true, child: MouseRegion(cursor: SystemMouseCursors.click, onEnter: m.pasar == 'nada' ? null : (_) => setState(() => encima = true), onExit: m.pasar == 'nada' ? null : (_) => setState(() => encima = false),
+      child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => e.ir('prenda:${p.id}'), child: SizedBox(width: double.infinity, child: w))));
+  }
+
+  Widget _botonTarjeta(EntornoWeb e, String texto, Color letra) {
+    final s = e.estilo, borde = s.tema.estiloBoton == 'borde' || s.tema.tarjeta == 'encima', fondo = switch (s.tema.estiloBoton) { _ when borde => null, 'suave' => letra.withValues(alpha: .1), _ => s.primario }, tinta = borde || s.tema.estiloBoton == 'suave' ? letra : sobre(s.primario);
+    return Semantics(button: true, label: '$texto, ${widget.p.nombre}', excludeSemantics: true, child: Material(color: fondo ?? Colors.transparent, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(s.radioBoton), side: borde ? BorderSide(color: tinta, width: 1.4) : BorderSide.none), clipBehavior: Clip.antiAlias,
+      child: InkWell(onTap: () => e.ir('prenda:${widget.p.id}'), child: Container(width: double.infinity, constraints: const BoxConstraints(minHeight: 44), alignment: Alignment.center, padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8), child: Text(texto, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: s.cuerpo(t: 15, peso: 600, color: tinta, altura: 1.2))))));
   }
 }
 

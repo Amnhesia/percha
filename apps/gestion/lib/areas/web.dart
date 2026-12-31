@@ -10,6 +10,7 @@ import '../piezas/matriz.dart' show CurvaTallas;
 import '../sesion.dart';
 import '../tema.dart';
 import 'constructor.dart' show FaltaGestion, publicarWeb;
+import 'constructor_estilo.dart' show MiniaturaWeb;
 import 'hoy.dart' show pasosMarcha;
 import 'prendas.dart' show CheckWeb;
 import 'vender.dart' show PrecioPrendaTexto;
@@ -88,11 +89,9 @@ class _Vista extends StatefulWidget {
 
 class _VistaState extends State<_Vista> {
   @override
-  void initState() { super.initState(); cargarLetras([widget.d.tema.letraTitulos, widget.d.tema.letraTexto]).then((_) { if (mounted) setState(() {}); }); }
+  void initState() { super.initState(); cargarLetras(widget.d.letras).then((_) { if (mounted) setState(() {}); }); }
   @override
   Widget build(BuildContext context) {
-    final e = Estilo(widget.d.tema);
-    return IgnorePointer(child: ExcludeSemantics(child: ClipRect(child: OverflowBox(alignment: Alignment.topLeft, maxHeight: double.infinity, child: FittedBox(fit: BoxFit.fitWidth, alignment: Alignment.topLeft, child: SizedBox(width: 1240, child: EntornoWeb(datos: widget.datos, diseno: widget.d, estilo: e, ir: (_) {}, whatsapp: (_) {}, editando: true,
-      child: Theme(data: e.material, child: Material(color: e.fondo, child: DefaultTextStyle(style: e.cuerpo(), child: Column(mainAxisSize: MainAxisSize.min, children: [const Encabezado(), LienzoPagina(bloques: widget.d.inicio.bloques.take(4).toList())])))))))))));
+    return MiniaturaWeb(widget.d, widget.datos);
   }
 }

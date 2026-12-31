@@ -1,2 +1,3 @@
-Archivo, Bodoni Moda, Baloo 2, Josefin Sans, Nunito, Barlow Condensed y Zilla Slab se distribuyen bajo la
-SIL Open Font License 1.1 (https://openfontlicense.org). Aquí van reducidas a los caracteres latinos.
+Archivo, Bodoni Moda, Baloo 2, Josefin Sans, Nunito, Barlow Condensed, Zilla Slab, Cormorant, Syne, Anton,
+Unbounded, Young Serif, Figtree, Caveat y Courier Prime se distribuyen bajo la SIL Open Font License 1.1
+(https://openfontlicense.org). Aquí van reducidas a los caracteres latinos; las de la carpeta impresos son para los PDF.

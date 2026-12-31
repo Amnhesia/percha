@@ -35,8 +35,15 @@ const letras = [
   Letra('ZillaSlab', 'Zilla, de taller', archivo: 'ZillaSlab.ttf', variable: false, peso: 600, altura: 1.05),
   Letra('Baloo2', 'Baloo, para niños', archivo: 'Baloo2.ttf', peso: 700, altura: 1),
   Letra('Nunito', 'Nunito, redonda', archivo: 'Nunito.ttf', peso: 800, altura: 1.08),
+  Letra('Cormorant', 'Cormorant, de gala', archivo: 'Cormorant.ttf', peso: 600, altura: 1, escala: 1.12),
+  Letra('YoungSerif', 'Young Serif, artesanal', archivo: 'YoungSerif.ttf', variable: false, peso: 400, altura: 1.1),
+  Letra('Syne', 'Syne, de autor', archivo: 'Syne.ttf', peso: 700, altura: 1.08),
+  Letra('Unbounded', 'Unbounded, de calle', archivo: 'Unbounded.ttf', peso: 700, altura: 1.12, escala: .8),
+  Letra('Anton', 'Anton, deportiva', archivo: 'Anton.ttf', variable: false, peso: 400, altura: 1.08),
+  Letra('Figtree', 'Figtree, limpia', archivo: 'Figtree.ttf', peso: 700, altura: 1.08),
+  Letra('Caveat', 'Caveat, a mano', archivo: 'Caveat.ttf', peso: 700, altura: 1, escala: 1.25),
 ];
-const letrasTexto = ['Archivo', 'Nunito', 'JosefinSans'];
+const letrasTexto = ['Archivo', 'Nunito', 'JosefinSans', 'Figtree'];
 Letra letraDe(String f) => letras.firstWhere((l) => l.familia == f, orElse: () => letras.first);
 
 final _cargadas = <String>{};
@@ -72,9 +79,15 @@ class Estilo {
   Color get linea => Color.lerp(texto, fondo, .84)!;
   BorderRadius get radio => BorderRadius.circular(tema.esquinas);
 
+  /// Redondeo de los botones, según la forma elegida.
+  double get radioBoton => switch (tema.formaBoton) { 'recto' => 0, 'redondo' => 12, 'pildora' => 40, _ => tema.esquinas.clamp(0, 28).toDouble() };
+
+  /// Alto de la foto de una prenda, según su ancho.
+  double get proporcion => switch (tema.foto) { 'cuadrada' => 1, 'larga' => .68, _ => .82 };
+
   /// [disponible] = ancho del cuadro; el título se achica para no partirse en pantallas pequeñas.
-  TextStyle titulo(String talla, {Color? color, double? disponible}) {
-    final l = letraDe(tema.letraTitulos);
+  TextStyle titulo(String talla, {Color? color, double? disponible, String familia = ''}) {
+    final l = letraDe(familia.isEmpty ? tema.letraTitulos : familia);
     var t = (_tamano[talla] ?? 32) * l.escala;
     if (disponible != null) t = t.clamp(18.0, (disponible / 8.2).clamp(20.0, 200.0)).toDouble();
     return TextStyle(
@@ -99,7 +112,7 @@ class Estilo {
     final base = ThemeData(useMaterial3: true, brightness: fondo.computeLuminance() < .3 ? Brightness.dark : Brightness.light,
       colorScheme: ColorScheme.fromSeed(seedColor: primario, primary: primario, onPrimary: sobre(primario), surface: fondo, onSurface: texto,
         brightness: fondo.computeLuminance() < .3 ? Brightness.dark : Brightness.light));
-    final forma = RoundedRectangleBorder(borderRadius: BorderRadius.circular(tema.esquinas.clamp(0, 28).toDouble()));
+    final forma = RoundedRectangleBorder(borderRadius: BorderRadius.circular(radioBoton));
     return base.copyWith(
       scaffoldBackgroundColor: fondo, splashFactory: InkSparkle.splashFactory,
       textTheme: base.textTheme.apply(fontFamily: tema.letraTexto, bodyColor: texto, displayColor: texto).copyWith(

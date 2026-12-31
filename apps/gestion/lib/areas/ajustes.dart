@@ -5,6 +5,7 @@ import 'dart:convert';
 
 import 'package:comun/comun.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../config.dart';
@@ -29,7 +30,7 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
   late String ver = widget.ver ?? 'tienda';
   @override
   Widget build(BuildContext context) => Pantalla(titulo: 'Ajustes', ancho: 940, hijos: [
-    Opciones(ver, const {'tienda': 'Datos de la tienda', 'sunat': 'Facturación SUNAT', 'mapa': 'Mapa', 'locales': 'Locales', 'venta': 'Reglas de venta', 'equipo': 'Equipo', 'cambios': 'Registro de cambios'}, (v) => setState(() => ver = v)), const SizedBox(height: 18),
+    Opciones(ver, const {'tienda': 'Datos de la tienda', 'sunat': 'Facturación SUNAT', 'mapa': 'Mapa', 'locales': 'Locales', 'venta': 'Reglas de venta', 'impresos': 'Diseño de comprobantes', 'equipo': 'Equipo', 'cambios': 'Registro de cambios'}, (v) => v == 'impresos' ? context.go('/ajustes/comprobantes') : setState(() => ver = v)), const SizedBox(height: 18),
     switch (ver) { 'sunat' => const _Sunat(), 'mapa' => const AjustesMapa(), 'locales' => const AjustesLocales(), 'venta' => const _Reglas(), 'cambios' => const RegistroCambios(), 'equipo' => const _Equipo(), _ => const _Datos() },
   ]);
 }

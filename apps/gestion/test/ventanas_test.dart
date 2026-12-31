@@ -106,7 +106,7 @@ void main() {
       expect(t.takeException(), isNull);
       for (final x in tiposBloque) {
         final cuadro = find.byWidgetPredicate((w) => w is DragTarget<String> && w.key is GlobalKey).at(tiposBloque.indexOf(x));
-        await Scrollable.maybeOf(t.element(cuadro))!.position.ensureVisible(t.renderObject(cuadro), alignment: .3);
+        await Scrollable.maybeOf(t.element(cuadro))!.position.ensureVisible(t.renderObject(cuadro), alignment: t.getSize(cuadro).height > 400 ? 0 : .3);
         await asentar(t);
         await t.tapAt(t.getTopLeft(cuadro) + const Offset(24, 12));
         await asentar(t);

@@ -75,7 +75,7 @@ void main() {
     addTearDown(t.view.reset);
     final e = Estilo(dis.tema);
     await t.pumpWidget(MaterialApp(theme: e.material, home: Scaffold(body: EntornoWeb(datos: d, diseno: dis, estilo: e, ir: (_) {}, whatsapp: (_) {}, editando: editando, mapas: mapas,
-      child: SingleChildScrollView(child: Column(children: [const Encabezado(enBolsa: 2), for (final p in dis.paginas) LienzoPagina(bloques: p.bloques), const PieWeb()]))))));
+      child: SingleChildScrollView(child: Column(children: [ArmazonWeb(suelto: true, enBolsa: 2, contenido: (_) => Column(mainAxisSize: MainAxisSize.min, children: [for (final p in dis.paginas) LienzoPagina(bloques: p.bloques)])), const BarraAbajo(enBolsa: 2), const PieWeb()]))))));
     await t.pump(const Duration(seconds: 2));
     expect(t.takeException(), isNull);
   }
@@ -139,6 +139,35 @@ void main() {
           expect(b.length, greaterThan(5000));
           final dir = Platform.environment['GUARDAR_PDF'];
           if (dir != null && n == 1) File('$dir/$tipo${ruc ? '' : '-personal'}-${tk ? 'ticket' : 'a4'}.pdf').writeAsBytesSync(b);
+        }
+      }
+    }
+  });
+
+  test('los quince diseños de comprobante, en hoja y ticket', () async {
+    expect(plantillasCpe.length, 15);
+    expect({for (final p in plantillasCpe) p.$1}.length, 15);
+    final logo = Platform.environment['LOGO'], img = logo == null ? null : File(logo).readAsBytesSync(), dir = Platform.environment['GUARDAR_PDF'];
+    Future<ByteData> leer(String r) async => ByteData.sublistView(File(r.replaceFirst('packages/comun/', 'lib/')).readAsBytesSync());
+    // Todo lo que se puede apagar, apagado: lo que pide SUNAT debe seguir saliendo.
+    const minimo = {'nombre': false, 'telefono': false, 'correo': false, 'cobro': false, 'codigo': false, 'con_logo': false};
+    for (final p in plantillasCpe) {
+      for (final (caso, extra) in [('normal', <String, dynamic>{'web': true, 'redes': true, 'condiciones': 'Cambios hasta 7 días con la etiqueta puesta y tu comprobante.'}), ('minimo', {...minimo, 'hoja': 'A5', 'rollo': 58})]) {
+        final i = conPlantillaCpe(Impresion(extra), p.$1), l = await LetrasPdf.cargar(i, leer);
+        expect(i.m['hoja'], extra['hoja'], reason: 'la plantilla no cambia la hoja de la tienda');
+        for (final (tipo, n) in [('01', 3), if (caso == 'normal') ('03', 45)]) {
+          final d = {
+            'comprobante': {'tipo': tipo, 'serie': tipo == '01' ? 'F001' : 'B001', 'numero': 12, 'entorno': 'produccion', 'estado': 'aceptado', 'fecha_emision': '2026-12-28', 'hora_emision': '14:05:00', 'total': 298.3, 'total_igv': 45.43, 'total_gravado': 252.37, 'total_icbper': .5,
+              'cliente_tipo_doc': '6', 'cliente_num_doc': '20600055519', 'cliente_nombre': 'COMERCIAL ANDINA S.A.C.', 'cliente_direccion': 'Av. Arequipa 1234, Lince, Lima', 'hash': 'abcDEF123='},
+            'items': [for (var j = 0; j < n; j++) {'cantidad': 2, 'descripcion': 'Jean recto índigo talla ${28 + j}', 'codigo': 'P1-IND-${28 + j}', 'precio': 129.9, 'descuento': j == 0 ? 5 : 0, 'total': 259.8, 'icbper': 0}],
+            'pagos': [{'medio': 'yape', 'monto': 98.3}], if (tipo == '01') 'credito': {'monto': 200, 'cuotas': [{'monto': 100, 'vence': '2027-01-28'}, {'monto': 100, 'vence': '2027-02-28'}]},
+            'emisor': {'nombre': 'Retama', 'razon_social': 'INVERSIONES TEXTILES RETAMA DEL SUR S.A.C.', 'ruc': '20131312955', 'direccion': 'Jr. Gamarra 740, stand 215', 'distrito': 'La Victoria', 'provincia': 'Lima', 'departamento': 'Lima', 'telefono': '987654321', 'correo': 'hola@retama.test', 'web': 'retama.test', 'instagram': 'retama', 'pie': 'Gracias por tu compra', 'impresion': i.aMapa()},
+          };
+          for (final tk in [true, false]) {
+            final b = await comprobantePdf(d, ticket: tk, letras: l, logo: img);
+            expect(b.length, greaterThan(5000), reason: '${p.$1} $caso');
+            if (dir != null) File('$dir/${p.$1}-$caso-$tipo-${tk ? 'ticket' : 'hoja'}.pdf').writeAsBytesSync(b);
+          }
         }
       }
     }

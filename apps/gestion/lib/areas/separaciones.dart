@@ -60,7 +60,7 @@ Future<Mapa> _completa(Sesion s, String id) async => (await s.s.leer('separacion
 
 Future<void> imprimirSeparacion(BuildContext c, String id) => intentar(c, () async {
   final s = Alcance.leer(c), x = await _completa(s, id);
-  try { imprimirPdf(await separacionPdf(x, tienda: '${s.tienda!['nombre']}', direccion: '${s.local?['direccion'] ?? s.tienda!['direccion'] ?? ''}', letras: await letrasPdf())); } catch (_) { throw ErrorServidor('No se pudo armar la constancia. Intenta de nuevo.'); }
+  try { final f = await disenoTicket(s); imprimirPdf(await separacionPdf(x, tienda: '${s.tienda!['nombre']}', direccion: '${s.local?['direccion'] ?? s.tienda!['direccion'] ?? ''}', letras: f.letras, diseno: f.diseno, logo: f.logo)); } catch (_) { throw ErrorServidor('No se pudo armar la constancia. Intenta de nuevo.'); }
 });
 
 Future<void> _wa(BuildContext c, Mapa x, String clave, String titulo) async {

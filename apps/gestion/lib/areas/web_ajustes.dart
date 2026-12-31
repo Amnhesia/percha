@@ -12,7 +12,7 @@ import '../piezas/ubicar.dart';
 import '../sesion.dart';
 import '../tema.dart';
 import 'constructor.dart' show FaltaGestion;
-import 'constructor_panel.dart' show cambiarLogo;
+import 'constructor_estilo.dart' show cambiarLogo, proponerColores;
 import 'pagos.dart' show columnasTelefono, enContacto, paginaApp, vincularCelular;
 
 String? _n(TextEditingController t) => t.text.trim().isEmpty ? null : t.text.trim();
@@ -303,6 +303,7 @@ class _WebDatosState extends State<WebDatos> {
       Hoja(titulo: 'Logo', nota: 'Sale en tu web y en los comprobantes impresos.', hijo: Wrap(spacing: 16, runSpacing: 12, crossAxisAlignment: WrapCrossAlignment.center, children: [
         Container(width: 210, height: 96, padding: const EdgeInsets.all(10), decoration: BoxDecoration(border: Border.all(color: Tinte.linea), borderRadius: BorderRadius.circular(8)), child: logo == null ? Center(child: Text('${sesion.tienda!['nombre']}', textAlign: TextAlign.center, style: titular(20))) : Image.network(Archivos.url(logo), fit: BoxFit.contain, semanticLabel: 'Logo de la tienda')),
         OutlinedButton.icon(onPressed: () => cambiarLogo(context), icon: const Icon(Icons.upload_outlined, size: 20), label: Text(logo == null ? 'Subir logo' : 'Cambiar logo')), if (logo != null) TextButton(onPressed: () => intentar(context, () => s.guardarWeb({'logo_path': null})), child: const Text('Quitar')),
+        if (logo != null && sesion.web['borrador'] != null) BotonEspera('Usar sus colores en mi web', icono: Icons.palette_outlined, tenue: true, alTocar: () => proponerColores(context, logo)),
       ])), const SizedBox(height: 18),
       const AjustesMapa(), const SizedBox(height: 18),
       Hoja(titulo: 'La tienda', hijo: Campos([CampoTexto('Horario', horario, max: 200, pista: 'Lunes a sábado de 10 a 20 h'), Ancho(CampoTexto('Cambios y devoluciones', cambios, lineas: 4, max: 1500, ayuda: 'Vacío = se muestra un texto general según tu política de cambios')), Ancho(Interruptor('Mostrar precios en la web', precios, (v) => setState(() => precios = v), nota: 'Si lo apagas, el cliente consulta por WhatsApp y no puede pedir en línea'))])), const SizedBox(height: 18),

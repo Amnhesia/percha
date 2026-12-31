@@ -2,6 +2,7 @@ library;
 
 export 'src/formato.dart';
 export 'src/seguimiento_shalom.dart';
+export 'src/impresion.dart';
 export 'src/modelos.dart';
 export 'src/mapa.dart';
 export 'src/promos.dart';
@@ -15,4 +16,8 @@ export 'src/bloques.dart';
 export 'src/marco.dart';
 export 'src/plantillas.dart';
 export 'src/iconos.dart';
+export 'src/video.dart';
+export 'src/movimiento.dart';
+export 'src/colores_logo.dart';
+export 'src/texto_rico.dart';
 export 'src/talla.dart';

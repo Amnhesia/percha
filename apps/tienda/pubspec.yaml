@@ -40,4 +40,25 @@ flutter:
     - packages/comun/letras/Nunito.ttf
     - packages/comun/letras/BarlowCondensed.ttf
     - packages/comun/letras/ZillaSlab.ttf
+    - packages/comun/letras/Cormorant.ttf
+    - packages/comun/letras/YoungSerif.ttf
+    - packages/comun/letras/Syne.ttf
+    - packages/comun/letras/Unbounded.ttf
+    - packages/comun/letras/Anton.ttf
+    - packages/comun/letras/Figtree.ttf
+    - packages/comun/letras/Caveat.ttf
     - packages/comun/letras/LICENCIAS.txt
+    - packages/comun/letras/impresos/BarlowCondensed-Bold.ttf
+    - packages/comun/letras/impresos/BarlowCondensed-Regular.ttf
+    - packages/comun/letras/impresos/BodoniModa-Bold.ttf
+    - packages/comun/letras/impresos/Cormorant-Bold.ttf
+    - packages/comun/letras/impresos/CourierPrime-Bold.ttf
+    - packages/comun/letras/impresos/CourierPrime-Regular.ttf
+    - packages/comun/letras/impresos/Figtree-Bold.ttf
+    - packages/comun/letras/impresos/Figtree-Regular.ttf
+    - packages/comun/letras/impresos/JosefinSans-Bold.ttf
+    - packages/comun/letras/impresos/Nunito-Bold.ttf
+    - packages/comun/letras/impresos/Nunito-Regular.ttf
+    - packages/comun/letras/impresos/Syne-Bold.ttf
+    - packages/comun/letras/impresos/ZillaSlab-Bold.ttf
+    - packages/comun/letras/impresos/ZillaSlab-Regular.ttf

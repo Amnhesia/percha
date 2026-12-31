@@ -2,13 +2,12 @@
 library;
 
 import 'package:comun/comun.dart';
-import 'package:comun/comprobante_pdf.dart' show LetrasPdf;
 import 'package:comun/descarga.dart';
 import 'package:comun/provisional_pdf.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../piezas/comunes.dart';
-import '../piezas/emision.dart' show letrasPdf;
+import '../piezas/emision.dart' show disenoTicket;
 import '../servidor.dart';
 import '../sesion.dart';
 import '../tema.dart';
@@ -54,6 +53,5 @@ Future<void> mostrarProvisional(BuildContext c, Mapa v, {double vuelto = 0}) => 
 
 Future<void> imprimirProvisional(BuildContext c, Mapa v) => intentar(c, () async {
   final s = Alcance.leer(c);
-  final LetrasPdf l = await letrasPdf();
-  try { imprimirPdf(await provisionalPdf(v, tienda: '${s.tienda!['nombre']}', direccion: '${s.local?['direccion'] ?? s.tienda!['direccion'] ?? ''}', letras: l)); } catch (_) { throw ErrorServidor('No se pudo armar la constancia.'); }
+  try { final f = await disenoTicket(s); imprimirPdf(await provisionalPdf(v, tienda: '${s.tienda!['nombre']}', direccion: '${s.local?['direccion'] ?? s.tienda!['direccion'] ?? ''}', letras: f.letras, diseno: f.diseno, logo: f.logo)); } catch (_) { throw ErrorServidor('No se pudo armar la constancia.'); }
 });

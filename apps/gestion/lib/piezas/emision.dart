@@ -14,20 +14,32 @@ import '../sesion.dart';
 import '../tema.dart';
 import 'comunes.dart';
 
-Future<LetrasPdf> letrasPdf() async => LetrasPdf(await rootBundle.load('packages/comun/letras/Archivo-Regular.ttf'), await rootBundle.load('packages/comun/letras/Archivo-Bold.ttf'));
+Impresion disenoCpe(Sesion s) => Impresion.de(s.tienda?['impresion']);
+Future<LetrasPdf> letrasPdf([Impresion diseno = const Impresion()]) => LetrasPdf.cargar(diseno, rootBundle.load);
+
+/// El logo para imprimir. El PDF no acepta WebP; sin logo igual sale el comprobante.
+Future<Uint8List?> bajarLogo(String? ruta) async {
+  if (ruta == null || ruta.endsWith('.webp')) return null;
+  try {
+    final f = await http.get(Uri.parse(Archivos.url(ruta))).timeout(const Duration(seconds: 8));
+    return f.statusCode == 200 ? f.bodyBytes : null;
+  } catch (_) { return null; }
+}
+
+/// Lo que necesita un ticket interno (separación, constancia) para salir con el diseño de la tienda.
+Future<({Impresion diseno, LetrasPdf letras, Uint8List? logo})> disenoTicket(Sesion s) async {
+  final d = disenoCpe(s);
+  return (diseno: d, letras: await letrasPdf(d), logo: d.conLogo ? await bajarLogo(d.logo ?? s.web['logo_path'] as String?) : null);
+}
+
+/// Pone en [emisor] la dirección de la web de la tienda, sin «https://».
+Mapa conWeb(Sesion s, Mapa emisor) => {...emisor, 'web': s.enlaceWeb().replaceFirst(RegExp(r'^https?://'), '').replaceFirst(RegExp(r'/$'), '')};
 
 Future<Uint8List> pdfDe(Sesion s, String token, {required bool ticket}) async {
   final r = await s.s.rpc('comprobante_publico', {'p_token': token});
   if (r == null) throw ErrorServidor('El comprobante no existe.');
-  final d = Mapa.from(r as Map), ruta = (d['emisor'] as Map)['logo_path'] as String?;
-  Uint8List? logo;
-  if (ruta != null && !ruta.endsWith('.webp')) {
-    try {
-      final f = await http.get(Uri.parse(Archivos.url(ruta))).timeout(const Duration(seconds: 8));
-      if (f.statusCode == 200) logo = f.bodyBytes;
-    } catch (_) {/* sin logo, pero con comprobante */}
-  }
-  return comprobantePdf(d, ticket: ticket, letras: await letrasPdf(), logo: logo);
+  final d = Mapa.from(r as Map), e = d['emisor'] = conWeb(s, Mapa.from(d['emisor'] as Map)), i = Impresion.de(e['impresion']);
+  return comprobantePdf(d, ticket: ticket, letras: await letrasPdf(i), logo: i.conLogo ? await bajarLogo(i.logo ?? e['logo_path'] as String?) : null);
 }
 
 Future<void> imprimir(BuildContext c, Mapa comp, {required bool ticket}) => intentar(c, () async {
@@ -139,7 +151,7 @@ class _EmitidoState extends State<_Emitido> {
       const SizedBox(height: 18),
       Row(children: [
         Expanded(child: BotonEspera('Ticket', tenue: true, icono: Icons.receipt_long_outlined, alTocar: () => imprimir(context, c, ticket: true))), const SizedBox(width: 10),
-        Expanded(child: BotonEspera('Hoja A4', tenue: true, icono: Icons.print_outlined, alTocar: () => imprimir(context, c, ticket: false))),
+        Expanded(child: BotonEspera('Hoja ${disenoCpe(s).hoja}', tenue: true, icono: Icons.print_outlined, alTocar: () => imprimir(context, c, ticket: false))),
       ]),
       const SizedBox(height: 10),
       OutlinedButton.icon(onPressed: () => enviarComprobante(context, c, celular: widget.celular), icon: const IconoWhatsapp(t: 20, color: Color(0xFF1B7F4B)), label: const Text('Enviar por WhatsApp')),

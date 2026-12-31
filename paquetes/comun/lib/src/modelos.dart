@@ -14,6 +14,9 @@ int entero(Object? v) => v == null ? 0 : (v is num ? v.toInt() : int.tryParse('$
 class Archivos {
   static String base = '';
   static String url(String ruta) => ruta.startsWith('http') ? ruta : '$base/storage/v1/object/public/percha-tiendas/$ruta';
+
+  /// Los videos cortos van en su propio almacén, con su propio límite.
+  static String video(String ruta) => ruta.startsWith('http') ? ruta : '$base/storage/v1/object/public/percha-videos/$ruta';
 }
 
 class Variante {

@@ -5,6 +5,7 @@ import 'package:comun/comprobante_pdf.dart' deferred as pdf;
 import 'package:comun/descarga.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
+import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 
 import '../control.dart';
@@ -310,8 +311,12 @@ class _TicketPagoState extends State<_TicketPago> {
       final normal = await rootBundle.load('packages/comun/letras/Archivo-Regular.ttf');
       final negrita = await rootBundle.load('packages/comun/letras/Archivo-Bold.ttf');
       if (!mounted) return;
-      final pedido = widget.pedido;
-      final b = await pdf.ticketPagoPdf(pedido, widget.tienda, letras: pdf.LetrasPdf(normal, negrita));
+      final pedido = widget.pedido, ruta = context.getInheritedWidgetOfExactType<Alcance>()?.notifier?.datos?.logo;
+      Uint8List? logo;
+      if (ruta != null && !ruta.endsWith('.webp')) {
+        try { final r = await http.get(Uri.parse(Archivos.url(ruta))).timeout(const Duration(seconds: 8)); if (r.statusCode == 200) logo = r.bodyBytes; } catch (_) {/* sin logo igual sirve */}
+      }
+      final b = await pdf.ticketPagoPdf(pedido, widget.tienda, letras: pdf.LetrasPdf(normal, negrita), logo: logo);
       if (mounted) descargar(b, 'ticket-${pedido['numero']}.pdf', 'application/pdf');
     } catch (_) {
       if (mounted) avisar(context, 'No se pudo preparar el ticket. Intenta de nuevo.');

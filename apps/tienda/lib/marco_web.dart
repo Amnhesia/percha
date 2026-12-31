@@ -43,25 +43,42 @@ class _MarcoWebState extends State<MarcoWeb> {
     final d = c.datos!, dis = c.diseno!, s = c.estilo;
     tituloPagina(widget.titulo.isEmpty ? d.nombre : '${widget.titulo}, ${d.nombre}');
     void ir(String a) => irA(context, c, a);
-    return Theme(data: s.material, child: EntornoWeb(datos: d, diseno: dis, estilo: s, ir: ir, whatsapp: c.escribir, mapas: true, child: Scaffold(
-      key: llave,
-      drawer: _Menu(ir: (a) { llave.currentState?.closeDrawer(); ir(a); }),
-      floatingActionButton: d.whatsapp == null ? null : _BotonWhatsapp(alTocar: () => c.escribir(widget.mensaje?.call() ?? redactar('general', {'tienda': d.nombre}, propios: d.mensajes))),
-      body: Column(children: [
-        if (Config.demo) const AvisoDemo(),
-        Encabezado(enBolsa: c.enBolsa, abrirMenu: () => llave.currentState?.openDrawer()),
-        // Solo el contenido se puede seleccionar: si abarca los avisos, falla al aparecer uno.
-        Expanded(child: SelectionArea(child: SingleChildScrollView(child: LayoutBuilder(builder: (context, m) {
-          final margen = LienzoPagina.margen(m.maxWidth);
-          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            ConstrainedBox(constraints: BoxConstraints(minHeight: MediaQuery.sizeOf(context).height * .55), child: widget.ancho
-                ? Center(heightFactor: 1, child: ConstrainedBox(constraints: BoxConstraints(maxWidth: s.tema.ancho + margen * 2), child: Padding(padding: EdgeInsets.fromLTRB(margen, 28, margen, 64), child: widget.hijo)))
-                : Padding(padding: const EdgeInsets.only(bottom: 56), child: widget.hijo)),
-            const PieWeb(),
-          ]);
-        })))),
-      ]),
-    )));
+    final menu = dis.menu, actual = c.accionDe(GoRouterState.of(context).uri), derecha = menu.lugar == 'derecha', izquierda = menu.whatsapp == 'izquierda';
+    void abrir() => derecha ? llave.currentState?.openEndDrawer() : llave.currentState?.openDrawer();
+    final cajon = _Menu(actual: actual, ir: (a) { derecha ? llave.currentState?.closeEndDrawer() : llave.currentState?.closeDrawer(); ir(a); });
+    return Theme(data: s.material, child: EntornoWeb(datos: d, diseno: dis, estilo: s, ir: ir, whatsapp: c.escribir, mapas: true, toca: c.tocaVentana, child: LayoutBuilder(builder: (context, k) {
+      final abajo = lugarMenu(dis, k.maxWidth) == 'abajo';
+      final boton = d.whatsapp == null || menu.whatsapp == 'no' ? null : _BotonWhatsapp(alTocar: () => c.escribir(widget.mensaje?.call() ?? redactar('general', {'tienda': d.nombre}, propios: d.mensajes)));
+      return Scaffold(
+        key: llave, drawer: derecha ? null : cajon, endDrawer: derecha ? cajon : null,
+        // La barra de abajo no debe quedar tapada por el botón.
+        floatingActionButton: boton == null ? null : Padding(padding: EdgeInsets.only(bottom: abajo ? 66 : 0), child: boton),
+        floatingActionButtonLocation: izquierda ? FloatingActionButtonLocation.startFloat : FloatingActionButtonLocation.endFloat,
+        body: Column(children: [
+          if (Config.demo) const AvisoDemo(),
+          // Solo el contenido se puede seleccionar: si abarca los avisos, falla al aparecer uno.
+          Expanded(child: ArmazonWeb(enBolsa: c.enBolsa, actual: actual, abrirMenu: abrir, buscar: () => _buscar(context, c), contenido: (arriba) => SelectionArea(child: SingleChildScrollView(child: LayoutBuilder(builder: (context, m) {
+            final margen = LienzoPagina.margen(m.maxWidth);
+            return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              ?arriba,
+              ConstrainedBox(constraints: BoxConstraints(minHeight: MediaQuery.sizeOf(context).height * .55), child: widget.ancho
+                  ? Center(heightFactor: 1, child: ConstrainedBox(constraints: BoxConstraints(maxWidth: s.tema.ancho + margen * 2), child: Padding(padding: EdgeInsets.fromLTRB(margen, 28, margen, 64), child: widget.hijo)))
+                  : Padding(padding: const EdgeInsets.only(bottom: 56), child: widget.hijo)),
+              const PieWeb(),
+            ]);
+          }))))),
+        ]),
+      );
+    })));
+  }
+
+  /// La lupa: escribe y va directo a los resultados.
+  Future<void> _buscar(BuildContext context, Control c) async {
+    final s = c.estilo, t = TextEditingController();
+    final q = await showDialog<String>(context: context, builder: (x) => Theme(data: s.material, child: Dialog(alignment: Alignment.topCenter, insetPadding: const EdgeInsets.fromLTRB(16, 24, 16, 24), backgroundColor: s.fondo, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 560), child: Padding(padding: const EdgeInsets.all(14), child: TextField(
+      controller: t, autofocus: true, textInputAction: TextInputAction.search, onSubmitted: (v) => Navigator.pop(x, v.trim()),
+      decoration: InputDecoration(hintText: 'Busca por prenda, color o marca', prefixIcon: const Icon(Icons.search), suffixIcon: IconButton(tooltip: 'Buscar ahora', icon: const Icon(Icons.arrow_forward), onPressed: () => Navigator.pop(x, t.text.trim())))))))));
+    if (q != null && q.isNotEmpty && context.mounted) context.go(Uri(path: '${c.base}/catalogo', queryParameters: {'q': q}).toString());
   }
 }
 
@@ -74,18 +91,24 @@ class AvisoDemo extends StatelessWidget {
 }
 
 class _Menu extends StatelessWidget {
-  const _Menu({required this.ir});
+  const _Menu({required this.ir, required this.actual});
   final void Function(String) ir;
+  final String actual;
   @override
   Widget build(BuildContext context) {
-    final e = EntornoWeb.de(context), s = e.estilo, d = e.datos;
-    Widget op(String n, String a, {bool chico = false}) => ListTile(title: Text(n, style: chico ? s.cuerpo(t: 16) : s.titulo('S')), onTap: () => ir(a), minTileHeight: 48);
+    final e = EntornoWeb.de(context), s = e.estilo, d = e.datos, l = enlacesMenu(e.diseno, d), puestos = {for (final x in l) x.accion};
+    Widget op(String n, String a, {bool chico = false, String icono = ''}) => ListTile(selected: a == actual, selectedColor: s.primario, leading: icono.isEmpty ? null : Icon(iconoWeb(icono), color: a == actual ? s.primario : s.texto),
+      title: Text(n, style: (chico ? s.cuerpo(t: 16) : s.titulo('S')).copyWith(color: a == actual ? s.primario : null)), onTap: () => ir(a), minTileHeight: 48);
+    bool falta(String a) => !puestos.contains(a);
     return Drawer(backgroundColor: s.fondo, child: SafeArea(child: ListView(padding: const EdgeInsets.symmetric(vertical: 16), children: [
-      op('Inicio', 'pagina:inicio'), op('Todo el catálogo', 'catalogo'), if (d.prendas.any((p) => p.enOferta)) op('Ofertas', 'ofertas'),
+      if (falta('pagina:inicio')) op('Inicio', 'pagina:inicio'),
+      for (final x in l) op(x.texto, x.accion, icono: e.diseno.menu.items.isEmpty ? '' : x.icono),
+      if (falta('ofertas') && d.prendas.any((p) => p.enOferta)) op('Ofertas', 'ofertas'),
+      if (e.diseno.menu.boton.trim().isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(16, 10, 16, 4), child: FilledButton(onPressed: () => ir(e.diseno.menu.accion.isEmpty ? 'catalogo' : e.diseno.menu.accion), child: Text(e.diseno.menu.boton))),
+      if (d.categorias.any((c) => falta('categoria:${c.id}'))) const Divider(height: 24),
+      for (final c in d.categorias) if (falta('categoria:${c.id}')) op(c.nombre, 'categoria:${c.id}', chico: true),
       const Divider(height: 24),
-      for (final c in d.categorias) op(c.nombre, 'categoria:${c.id}', chico: true),
-      const Divider(height: 24),
-      for (final p in e.diseno.paginas) if (!p.esInicio) op(p.titulo, 'pagina:${p.id}', chico: true),
+      for (final p in e.diseno.paginas) if (!p.esInicio && p.enMenu && falta('pagina:${p.id}')) op(p.titulo, 'pagina:${p.id}', chico: true),
       if (d.permiteMapa) op('Dónde estamos', 'ubicacion', chico: true), op('Cambios y devoluciones', 'cambios', chico: true), if (!d.personal) op('Busca tu comprobante', 'comprobante', chico: true), op('Libro de reclamaciones', 'reclamos', chico: true),
     ])));
   }

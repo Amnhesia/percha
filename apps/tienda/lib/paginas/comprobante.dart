@@ -108,14 +108,15 @@ class _PaginaComprobanteState extends State<PaginaComprobante> {
     setState(() => armando = true);
     try {
       await pdf.loadLibrary();
-      final l = [await rootBundle.load('packages/comun/letras/Archivo-Regular.ttf'), await rootBundle.load('packages/comun/letras/Archivo-Bold.ttf')];
+      final e = Mapa.from(d['emisor'] as Map), i = Impresion.de(e['impresion']), ruta = i.logo ?? e['logo_path'] as String?;
+      final l = await pdf.LetrasPdf.cargar(i, rootBundle.load);
       Uint8List? logo;
-      final ruta = (d['emisor'] as Map)['logo_path'] as String?;
-      if (ruta != null) {
+      if (ruta != null && i.conLogo && !ruta.endsWith('.webp')) {
         final r = await http.get(Uri.parse(Archivos.url(ruta)));
-        if (r.statusCode == 200 && !ruta.endsWith('.webp')) logo = r.bodyBytes;
+        if (r.statusCode == 200) logo = r.bodyBytes;
       }
-      final b = await pdf.comprobantePdf(d, ticket: ticket, letras: pdf.LetrasPdf(l[0], l[1]), logo: logo);
+      final u = Uri.base, sitio = e['dominio'] != null ? '${e['dominio']}' : '${u.host}${u.path}#/${e['slug']}';
+      final b = await pdf.comprobantePdf({...d, 'emisor': {...e, 'web': sitio}}, ticket: ticket, letras: l, logo: logo);
       final c = d['comprobante'] as Map;
       descargar(b, '${numeroComprobante(c['serie'], c['numero'])}.pdf', 'application/pdf');
     } catch (_) {

@@ -136,7 +136,7 @@ class _DetalleState extends State<_Detalle> {
       for (final p in listaDe(c['comprobante_pagos'])) Renglon('${p['medio'] == 'credito' ? (tipo == '07' ? 'Descontado de su' : 'Quedó al') : tipo == '07' ? 'Devuelto en' : 'Pagó con'} ${nombresMedio['${p['medio']}']!.toLowerCase()}${'${p['referencia'] ?? ''}'.isEmpty ? '' : ' (${p['referencia']})'}', soles(decimal(p['monto']))),
       const SizedBox(height: 20),
       Wrap(spacing: 10, runSpacing: 10, children: [
-        BotonEspera('Ticket', tenue: true, icono: Icons.receipt_long_outlined, alTocar: () => imprimir(context, c, ticket: true)), BotonEspera('Hoja A4', tenue: true, icono: Icons.print_outlined, alTocar: () => imprimir(context, c, ticket: false)), BotonEspera('PDF', tenue: true, icono: Icons.download_outlined, alTocar: () => bajarPdf(context, c)),
+        BotonEspera('Ticket', tenue: true, icono: Icons.receipt_long_outlined, alTocar: () => imprimir(context, c, ticket: true)), BotonEspera('Hoja ${disenoCpe(Alcance.leer(context)).hoja}', tenue: true, icono: Icons.print_outlined, alTocar: () => imprimir(context, c, ticket: false)), BotonEspera('PDF', tenue: true, icono: Icons.download_outlined, alTocar: () => bajarPdf(context, c)),
         OutlinedButton.icon(onPressed: () => enviarComprobante(context, c), icon: const IconoWhatsapp(t: 20, color: Color(0xFF1B7F4B)), label: const Text('WhatsApp')),
         if (c['xml_path'] != null) OutlinedButton(onPressed: () => s.abrir(Uri.parse(enlaceArchivo(c, 'xml'))), child: const Text('XML')), if (c['cdr_path'] != null) OutlinedButton(onPressed: () => s.abrir(Uri.parse(enlaceArchivo(c, 'cdr'))), child: const Text('CDR de SUNAT')),
       ]),

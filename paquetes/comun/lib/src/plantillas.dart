@@ -5,9 +5,17 @@ import 'diseno.dart';
 import 'formato.dart';
 import 'modelos.dart';
 
+part 'plantillas_mas.dart';
+
+/// Para filtrar las plantillas por lo que se vende.
+const gruposPlantilla = {'ropa': 'Ropa', 'calzado': 'Calzado y carteras', 'accesorios': 'Joyas y accesorios', 'deporte': 'Deporte y playa', 'familia': 'Bebés y niños', 'ocasion': 'Novias y ocasiones', 'negocio': 'Por mayor y uniformes'};
+
 class Plantilla {
-  const Plantilla(this.clave, this.nombre, this.para, this.crear);
+  const Plantilla(this.clave, this.nombre, this.para, this.crear, {this.grupos = const ['ropa']});
   final String clave, nombre, para;
+
+  /// Claves de [gruposPlantilla] en las que aparece.
+  final List<String> grupos;
   final Diseno Function(DatosTienda d) crear;
 }
 
@@ -39,7 +47,9 @@ Pagina _nosotros(DatosTienda d) => Pagina(id: 'nosotros', titulo: 'Nosotros', bl
   _b('ubicacion', {'titulo': 'Visítanos', 'fondo': 'suave'}),
 ]);
 
-final plantillas = <Plantilla>[
+final plantillas = <Plantilla>[..._primeras, ..._mas];
+
+final _primeras = <Plantilla>[
   Plantilla('colgador', 'Colgador', 'Boutique o tienda de todo un poco', (d) => Diseno(
     plantilla: 'colgador', tema: const Tema(fondo: '#FFFFFF', suave: '#F1EEF2', texto: '#231722', primario: '#A3154C', acento: '#F2B632', esquinas: 4),
     paginas: [Pagina(id: 'inicio', titulo: 'Inicio', bloques: [
@@ -75,7 +85,7 @@ final plantillas = <Plantilla>[
       _b('prendas', {'titulo': 'Todo el catálogo', 'seleccion': 'nuevas', 'cantidad': 15, 'columnas': 5, 'boton': 'Ver más prendas', 'accion': 'catalogo', 'alineacion': 'izquierda'}),
       _b('whatsapp', {'titulo': 'Compra por docena', 'texto': 'Dinos qué prenda y qué tallas necesitas.', 'boton': 'Pedir precio por mayor', 'mensaje': 'Hola, ${d.nombre}. Quisiera el precio por docena de: ', 'fondo': 'primario'}),
       _b('ubicacion', {'titulo': 'Encuéntranos'}),
-    ])])),
+    ])]), grupos: const ['ropa', 'negocio']),
   Plantilla('basicos', 'Básicos', 'Pocas prendas, muy bien mostradas', (d) => Diseno(
     plantilla: 'basicos', encabezado: 'centrado', tema: const Tema(fondo: '#FBFCFA', suave: '#E6EDE4', texto: '#15251F', primario: '#1E5A47', acento: '#E8C547', letraTitulos: 'JosefinSans', esquinas: 0, ancho: 1120),
     paginas: [Pagina(id: 'inicio', titulo: 'Inicio', bloques: [
@@ -96,7 +106,7 @@ final plantillas = <Plantilla>[
       _b('prendas', {'titulo': 'Recién llegado', 'seleccion': 'nuevas', 'cantidad': 8, 'columnas': 4, 'alineacion': 'centro'}),
       _b('ventajas', {'items': _ventajas(d), 'fondo': 'suave'}),
       _b('whatsapp', {'titulo': '¿Qué talla usa?', 'texto': 'Dinos su edad y su estatura, y te ayudamos.', 'boton': 'Preguntar', 'mensaje': 'Hola, ${d.nombre}. Mi hijo tiene __ años y mide __ cm. ¿Qué talla le queda?', 'fondo': 'acento'}),
-    ]), _nosotros(d)])),
+    ]), _nosotros(d)]), grupos: const ['familia']),
   Plantilla('gala', 'Gala', 'Vestidos, noche y ocasiones', (d) {
     final v = _cat(d, ['vestido', 'falda']);
     return Diseno(plantilla: 'gala', encabezado: 'centrado', tema: const Tema(fondo: '#1B1622', suave: '#2A2333', texto: '#F3EEF5', primario: '#D7A6C8', acento: '#C9B27C', letraTitulos: 'BodoniModa', esquinas: 2),
@@ -108,7 +118,7 @@ final plantillas = <Plantilla>[
         _b('whatsapp', {'titulo': '', 'texto': '', 'boton': 'Reservar por WhatsApp', 'mensaje': 'Hola, ${d.nombre}. Quisiera reservar una prueba en tienda para el día: ', 'alineacion': 'centro'}),
         _b('ubicacion', {'titulo': 'La tienda', 'fondo': 'suave'}),
       ]), _nosotros(d)]);
-  }),
+  }, grupos: const ['ocasion']),
 ];
 
 const tipoPreguntas = <String, dynamic>{'titulo': 'Antes de comprar', 'items': [

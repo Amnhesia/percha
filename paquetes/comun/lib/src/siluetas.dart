@@ -8,8 +8,12 @@ import 'tema.dart';
 
 const siluetas = {
   'polo': 'Polo', 'camisa': 'Camisa o blusa', 'polera': 'Polera o chompa', 'casaca': 'Casaca', 'vestido': 'Vestido', 'falda': 'Falda',
-  'pantalon': 'Pantalón', 'jean': 'Jean', 'short': 'Short', 'bolso': 'Bolso o accesorio',
+  'pantalon': 'Pantalón', 'jean': 'Jean', 'short': 'Short', 'novia': 'Vestido largo', 'terno': 'Saco o terno', 'mameluco': 'Mameluco de bebé', 'bano': 'Ropa de baño',
+  'zapatilla': 'Zapatilla', 'taco': 'Zapato de taco', 'bolso': 'Cartera o bolso', 'mochila': 'Mochila', 'gorra': 'Gorra', 'lentes': 'Lentes', 'reloj': 'Reloj', 'anillo': 'Anillo', 'collar': 'Collar',
 };
+
+/// Lo que no se cuelga de los hombros: pende de un hilo, desde esta altura.
+const _conHilo = {'zapatilla': 41.0, 'taco': 50.0, 'mochila': 14.0, 'gorra': 25.0, 'lentes': 54.0, 'reloj': 8.0, 'anillo': 18.0, 'collar': 12.0};
 
 Path _svg(String d) {
   final p = Path();
@@ -61,6 +65,42 @@ final _formas = <String, _Forma>{
       'M 25 34 L 75 34 M 50 34 L 50 60 M 28 34 C 29 43 26 48 23 50 M 72 34 C 71 43 74 48 77 50 M 14 81 L 45 85 M 55 85 L 86 81 M 46 34 L 44 46 M 54 34 L 56 46', sombras: 'M 50 60 C 47 68 45 78 44 90 L 38 89 C 41 78 45 68 50 60 Z'),
   'bolso': _Forma('M 16 48 L 84 48 L 90 104 C 90 109 87 112 82 112 L 18 112 C 13 112 10 109 10 104 Z',
       'M 32 58 L 32 40 C 32 14 68 14 68 40 L 68 58 M 15 58 L 85 58 M 40 82 L 60 82', sombras: 'M 16 48 L 84 48 L 85 58 L 15 58 Z', contraste: true),
+  'zapatilla': _Forma('M 6 80 C 6 69 20 64 33 57 C 43 51 49 43 54 34 C 62 38 72 38 80 34 C 81 47 85 55 95 59 C 98 68 98 76 97 84 L 97 90 C 97 94 94 96 90 96 L 14 96 C 8 96 5 92 5 87 Z',
+      'M 5 85 C 30 89 70 89 97 84 M 33 57 C 40 62 47 67 53 72 C 64 72 76 68 86 60 M 39 53 L 48 61 M 45 47 L 55 56 M 50 40 L 61 50 M 80 34 C 77 48 78 58 84 66 M 14 91 L 88 91',
+      sombras: 'M 5 85 C 30 89 70 89 97 84 L 97 96 L 5 96 Z'),
+  'taco': _Forma('M 5 92 C 7 84 21 80 33 70 C 47 58 57 42 73 30 C 82 29 91 34 95 41 C 92 57 88 78 88 99 L 82 99 C 82 83 80 74 74 68 C 62 76 52 92 38 97 L 10 98 C 6 98 4 95 5 92 Z',
+      'M 33 70 C 48 72 64 60 95 41 M 6 93 C 18 95 30 95 38 92 C 52 85 62 72 76 63',
+      sombras: 'M 33 70 C 48 72 64 60 95 41 C 92 34 82 29 73 30 C 57 42 47 58 33 70 Z'),
+  'mochila': _Forma('M 26 40 C 26 21 74 21 74 40 L 81 62 L 81 104 C 81 109 78 112 73 112 L 27 112 C 22 112 19 109 19 104 L 19 62 Z',
+      'M 41 26 C 41 11 59 11 59 26 M 30 72 L 70 72 L 70 102 L 30 102 Z M 30 82 L 70 82 M 25 48 L 75 48 M 46 82 L 46 90 L 54 90 L 54 82 M 14 66 C 12 80 12 94 19 100 M 86 66 C 88 80 88 94 81 100',
+      sombras: 'M 19 62 L 27 62 L 27 112 C 22 112 19 109 19 104 Z'),
+  'gorra': _Forma('M 15 72 C 12 44 32 27 55 27 C 79 27 91 48 89 73 C 70 66 50 66 37 70 C 31 82 17 89 4 88 C 0 82 6 74 15 72 Z',
+      'M 15 72 C 22 68 30 68 37 70 M 55 27 C 46 40 42 54 42 69 M 55 27 C 67 38 74 52 76 69 M 51 26 C 53 23 57 23 59 26 M 6 84 C 17 84 27 79 33 71',
+      sombras: 'M 15 72 C 22 68 30 68 37 70 C 31 82 17 89 4 88 C 0 82 6 74 15 72 Z'),
+  'lentes': _Forma('M 3 52 L 45 54 C 48 53 52 53 55 54 L 97 52 L 97 62 C 97 80 89 90 76 90 C 64 90 57 82 56 68 C 53 63 47 63 44 68 C 43 82 36 90 24 90 C 11 90 3 80 3 62 Z',
+      'M 9 59 L 39 60 C 40 76 34 84 24 84 C 14 84 8 76 9 59 Z M 61 60 L 91 59 C 92 76 86 84 76 84 C 66 84 60 76 61 60 Z M 15 65 L 22 65 M 67 65 L 74 65',
+      sombras: 'M 9 59 L 39 60 C 40 76 34 84 24 84 C 14 84 8 76 9 59 Z M 61 60 L 91 59 C 92 76 86 84 76 84 C 66 84 60 76 61 60 Z'),
+  'reloj': _Forma('M 37 8 L 63 8 L 66 38 C 76 43 81 51 81 60 C 81 69 76 77 66 82 L 63 112 L 37 112 L 34 82 C 24 77 19 69 19 60 C 19 51 24 43 34 38 Z',
+      'M 50 38 C 62 38 72 48 72 60 C 72 72 62 82 50 82 C 38 82 28 72 28 60 C 28 48 38 38 50 38 M 50 45 L 50 60 L 60 66 M 39 17 L 61 17 M 38 26 L 62 26 M 38 94 L 62 94 M 39 103 L 61 103',
+      sombras: 'M 37 8 L 63 8 L 66 38 C 56 33 44 33 34 38 Z M 34 82 C 44 87 56 87 66 82 L 63 112 L 37 112 Z'),
+  'anillo': _Forma('M 50 44 C 67.7 44 82 58.3 82 76 C 82 93.7 67.7 108 50 108 C 32.3 108 18 93.7 18 76 C 18 58.3 32.3 44 50 44 Z M 50 52 C 36.7 52 26 62.7 26 76 C 26 89.3 36.7 100 50 100 C 63.3 100 74 89.3 74 76 C 74 62.7 63.3 52 50 52 Z M 38 18 L 62 18 L 72 30 L 50 50 L 28 30 Z',
+      'M 28 30 L 72 30 M 38 18 L 42 30 L 50 50 L 58 30 L 62 18 M 42 30 L 50 18 L 58 30',
+      sombras: 'M 28 30 L 42 30 L 50 50 Z M 58 30 L 72 30 L 50 50 Z'),
+  'collar': _Forma('M 13 14 C 13 60 30 86 50 86 C 70 86 87 60 87 14 L 83 14 C 82 56 67 80 50 80 C 33 80 18 56 17 14 Z M 50 83 L 61 95 L 50 112 L 39 95 Z',
+      'M 39 95 L 61 95 M 50 83 L 45 95 L 50 112 L 55 95 Z',
+      sombras: 'M 39 95 L 45 95 L 50 112 Z M 55 95 L 61 95 L 50 112 Z'),
+  'bano': _Forma('M 31 9 L 37 9 C 37 28 43 37 50 37 C 57 37 63 28 63 9 L 69 9 C 69 28 71 40 73 48 C 69 60 71 71 79 86 C 67 88 58 99 55 112 L 45 112 C 42 99 33 88 21 86 C 29 71 31 60 27 48 C 29 40 31 28 31 9 Z',
+      'M 27 48 C 40 57 60 57 73 48 M 50 37 L 50 53 M 24 85 C 36 88 44 98 47 111 M 76 85 C 64 88 56 98 53 111',
+      sombras: 'M 27 48 C 31 60 29 71 21 86 L 30 88 C 36 72 36 58 34 51 Z'),
+  'mameluco': _Forma('M 36 14 C 40 22 60 22 64 14 L 78 20 C 85 29 89 39 91 49 L 78 54 L 73 45 C 73 60 77 72 79 84 C 80 95 78 105 76 113 L 57 113 C 57 105 54 99 50 98 C 46 99 43 105 43 113 L 24 113 C 22 105 20 95 21 84 C 23 72 27 60 27 45 L 22 54 L 9 49 C 11 39 15 29 22 20 Z',
+      'M 50 20 L 50 98 M 34 15 C 40 26 60 26 66 15 M 13 44 L 25 49 M 87 44 L 75 49 M 23 107 L 43 108 M 57 108 L 77 107 M 60 52 C 60 47 67 47 67 52 C 67 47 74 47 74 52 C 74 57 67 61 67 63 C 67 61 60 57 60 52 Z',
+      sombras: 'M 27 45 C 27 60 23 72 21 84 L 28 86 C 31 72 32 58 27 45 Z', botones: [Offset(50, 32), Offset(50, 48), Offset(50, 64), Offset(50, 80)]),
+  'terno': _Forma('M 38 10 L 50 44 L 62 10 L 80 18 C 88 40 93 64 96 92 L 83 95 C 81 78 78 64 75 52 L 78 108 C 66 111 56 110 50 104 C 44 110 34 111 22 108 L 25 52 C 22 64 19 78 17 95 L 4 92 C 7 64 12 40 20 18 Z',
+      'M 38 10 L 28 28 L 37 33 L 33 38 L 50 66 L 50 104 M 62 10 L 72 28 L 63 33 L 67 38 L 50 66 M 61 52 L 71 50 M 28 82 L 41 82 L 41 87 L 28 87 Z M 59 82 L 72 82 L 72 87 L 59 87 Z',
+      sombras: 'M 25 52 C 29 70 28 92 22 108 L 32 110 C 34 90 32 68 25 52 Z', botones: [Offset(47, 74), Offset(47, 88)]),
+  'novia': _Forma('M 35 8 C 38 17 45 21 50 17 C 55 21 62 17 65 8 L 69 11 C 69 25 65 34 62 44 C 69 66 84 92 97 111 C 74 120 26 120 3 111 C 16 92 31 66 38 44 C 35 34 31 25 31 11 Z',
+      'M 38 44 C 44 48 56 48 62 44 M 44 47 C 40 72 30 97 18 115 M 56 47 C 60 72 70 97 82 115 M 50 48 C 50 72 50 96 50 118 M 42 20 L 45 46 M 58 20 L 55 46',
+      sombras: 'M 44 47 C 38 70 24 96 10 113 L 18 115 C 30 97 40 72 44 47 Z M 56 47 C 58 72 62 98 68 117 L 82 115 C 70 97 60 72 56 47 Z'),
 };
 
 class PintorPrenda extends CustomPainter {
@@ -83,8 +123,10 @@ class PintorPrenda extends CustomPainter {
     if (percha != null) {
       final g = Paint()..color = percha!..style = PaintingStyle.stroke..strokeWidth = 1.8..strokeCap = StrokeCap.round..strokeJoin = StrokeJoin.round;
       const tope = {'pantalon': 8.0, 'jean': 8.0, 'short': 26.0, 'falda': 20.0, 'bolso': 22.0};
-      final y = tope[silueta];
-      if (y == null) {
+      final y = tope[silueta], hilo = _conHilo[silueta];
+      if (hilo != null) {
+        canvas.drawPath(_svg('M 50 $hilo L 50 1 C 50 -4 57 -5 57 -11 C 57 -18 46 -19 44 -12${silueta == 'collar' ? ' M 15 13 L 85 13' : ''}'), g);
+      } else if (y == null) {
         canvas.drawPath(_svg('M 50 12 L 50 1 C 50 -4 57 -5 57 -11 C 57 -18 46 -19 44 -12'), g);
         canvas.drawPath(_svg('M 26 21 L 50 11 L 74 21'), g);
       } else {

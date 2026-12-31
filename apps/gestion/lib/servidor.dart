@@ -37,8 +37,8 @@ abstract class Servidor {
   Future<void> borrar(String tabla, Map<String, Object> donde);
   Future<Mapa> funcion(String nombre, Mapa cuerpo);
   Future<void> subir(String ruta, Uint8List bytes, String tipo);
-  Future<void> borrarArchivos(List<String> rutas);
-  Future<List<String>> archivos(String carpeta);
+  Future<void> borrarArchivos(List<String> rutas, {bool videos = false});
+  Future<List<String>> archivos(String carpeta, {bool videos = false});
 
   /// Avisa cuando entra o cambia un pedido de la tienda. Devuelve cómo dejar de escuchar.
   void Function() escucharPedidos(String tienda, void Function(bool nuevo) alCambiar);
@@ -145,12 +145,13 @@ class ServidorSupabase implements Servidor {
   Future<Mapa> funcion(String nombre, Mapa cuerpo) => _intentar(() async => Mapa.from((await db.functions.invoke('percha-$nombre', body: cuerpo)).data as Map));
   @override
   Future<void> subir(String ruta, Uint8List bytes, String tipo) =>
-      _intentar(() => db.storage.from('percha-tiendas').uploadBinary(ruta, bytes, fileOptions: FileOptions(contentType: tipo, cacheControl: '31536000')));
+      _intentar(() => db.storage.from(_almacen(tipo.startsWith('video/'))).uploadBinary(ruta, bytes, fileOptions: FileOptions(contentType: tipo, cacheControl: '31536000')));
   @override
-  Future<void> borrarArchivos(List<String> rutas) => _intentar(() => db.storage.from('percha-tiendas').remove(rutas));
+  Future<void> borrarArchivos(List<String> rutas, {bool videos = false}) => _intentar(() => db.storage.from(_almacen(videos)).remove(rutas));
+  static String _almacen(bool videos) => videos ? 'percha-videos' : 'percha-tiendas';
   @override
-  Future<List<String>> archivos(String carpeta) => _intentar(() async => [
-    for (final f in await db.storage.from('percha-tiendas').list(path: carpeta, searchOptions: const SearchOptions(limit: 500, sortBy: SortBy(column: 'created_at', order: 'desc'))))
+  Future<List<String>> archivos(String carpeta, {bool videos = false}) => _intentar(() async => [
+    for (final f in await db.storage.from(_almacen(videos)).list(path: carpeta, searchOptions: const SearchOptions(limit: 500, sortBy: SortBy(column: 'created_at', order: 'desc'))))
       if (f.id != null) '$carpeta/${f.name}',
   ]);
 
