@@ -10,6 +10,8 @@ import '../tema.dart';
 
 const _origen = {'directo': 'Enlace directo', 'instagram': 'Instagram', 'facebook': 'Facebook', 'tiktok': 'TikTok', 'google': 'Google', 'whatsapp': 'WhatsApp', 'otro': 'Otras páginas'};
 
+String visitasTexto(double v) => '${v.round()} ${v.round() == 1 ? 'visita' : 'visitas'}';
+
 class PantallaVisitas extends StatefulWidget {
   const PantallaVisitas({super.key});
   @override
@@ -27,7 +29,7 @@ class _PantallaVisitasState extends State<PantallaVisitas> {
         final visitas = entero(d['visitas']), pasos = [('Entraron', visitas), ('Miraron una prenda', entero(d['vieron'])), ('Pusieron algo en la bolsa', entero(d['bolsa'])), ('Hicieron un pedido', entero(d['pedidos'])), ('Pagaron', entero(d['pagados']))];
         if (visitas == 0 && pasos.every((x) => x.$2 == 0)) return const Hoja(hijo: Vacio(silueta: 'vestido', texto: 'Todavía no hay visitas en estas fechas. Comparte tu web por WhatsApp e Instagram para empezar a medir.'));
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 18, children: [
-          Hoja(titulo: '$visitas ${visitas == 1 ? 'visita' : 'visitas'}', hijo: BarrasDias([for (final x in listaDe(d['por_dia'])) (DateTime.parse('${x['dia']}T00:00:00Z'), decimal(x['total']))], alto: 180)),
+          Hoja(titulo: '$visitas ${visitas == 1 ? 'visita' : 'visitas'}', hijo: BarrasDias([for (final x in listaDe(d['por_dia'])) (DateTime.parse('${x['dia']}T00:00:00Z'), decimal(x['total']))], alto: 180, que: 'Visitas', valor: visitasTexto)),
           Campos([
             Hoja(titulo: 'De la visita a la compra', hijo: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               BarrasLista([for (final x in pasos) (x.$1, x.$2.toDouble())], valor: (v) => '${v.round()}${visitas > 0 && v.round() != visitas ? ' (${(v * 100 / visitas).toStringAsFixed(v * 100 / visitas < 10 ? 1 : 0)} %)' : ''}'),

@@ -45,7 +45,7 @@ Future<Uint8List> pdfDe(Sesion s, String token, {required bool ticket}) async {
 Future<void> imprimir(BuildContext c, Mapa comp, {required bool ticket}) => intentar(c, () async {
   final s = Alcance.leer(c);
   try {
-    imprimirPdf(await pdfDe(s, comp['token'] as String, ticket: ticket));
+    imprimirPdf(await pdfDe(s, comp['token'] as String, ticket: ticket), nombre: '${numeroComprobante(comp['serie'], comp['numero'])}.pdf');
   } on ErrorServidor {
     rethrow;
   } catch (_) {

@@ -1,11 +1,14 @@
 /// Barra superior: las áreas cuelgan de un riel y la abierta es una etiqueta de prenda.
 library;
 
+import 'package:comun/descarga.dart' show verCobros;
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'areas/caja.dart' show abrirCaja;
+import 'areas/pagos.dart' show paginaApp;
 import 'areas/pendientes.dart';
+import 'celular.dart';
 import 'piezas/comunes.dart';
 import 'sesion.dart';
 import 'tema.dart';
@@ -14,6 +17,10 @@ import 'version.dart';
 const _areas = [
   ('/hoy', 'Hoy', Icons.wb_sunny_outlined), ('/vender', 'Vender', Icons.sell_outlined), ('/prendas', 'Prendas', Icons.dry_cleaning_outlined),
   ('/ventas', 'Ventas', Icons.receipt_long_outlined), ('/web', 'Mi web', Icons.storefront_outlined),
+];
+/// En la app se administra: abajo va lo de todos los días y lo demás queda en «Más».
+const _enApp = [
+  ('/hoy', 'Resumen', Icons.insights_outlined), ('/vender', 'Vender', Icons.sell_outlined), ('/ventas/pedidos', 'Pedidos', Icons.shopping_bag_outlined), ('/prendas', 'Prendas', Icons.dry_cleaning_outlined), ('/mas', 'Más', Icons.menu),
 ];
 const _secciones = {
   '/prendas': [('/prendas', 'Catálogo', false), ('/prendas/ingreso', 'Ingresar mercadería', true), ('/prendas/traslados', 'Traslados', true), ('/prendas/promociones', 'Promociones', true), ('/prendas/medidas', 'Medidas', true), ('/prendas/avisos', 'Esperan su talla', false)],
@@ -31,40 +38,76 @@ class Marco extends StatelessWidget {
     final s = Alcance.de(context);
     if (s.tienda == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
     final ancho = MediaQuery.sizeOf(context).width, angosto = ancho < 920;
-    final areas = [for (final a in _areas) if (a.$1 != '/web' || s.esAdmin) a];
-    final actual = areas.indexWhere((a) => ruta == a.$1 || ruta.startsWith('${a.$1}/'));
-    final todas = actual < 0 ? null : _secciones[areas[actual].$1];
-    final secciones = [for (final x in todas ?? const <(String, String, bool)>[]) if ((!x.$3 || s.esAdmin) && (x.$1 != '/prendas/traslados' || s.variosLocales) && (x.$1 != '/ventas/guias' || !s.personal)) x];
+    final app = angosto && Celular.enApp, areas = [for (final a in app ? _enApp : _areas) if (a.$1 != '/web' || s.esAdmin) a];
+    var actual = areas.indexWhere((a) => ruta == a.$1 || ruta.startsWith('${a.$1}/'));
+    if (app && actual < 0) actual = areas.length - 1;
+    final secciones = actual < 0 ? const <(String, String, bool)>[] : seccionesDe(s, areas[actual].$1);
     final avisos = <Widget>[
       if (s.sinConexion || s.porEnviar.isNotEmpty) AvisoSinConexion(s),
+      if (Celular.enApp && Celular.version! < Celular.ultima) Aviso('Hay una versión nueva de Percha Cobros.', clase: 'info', accion: TextButton(onPressed: () => s.abrir(Uri.parse(paginaApp)), child: const Text('Actualizar'))),
       if (!s.activa) const Aviso('La tienda está suspendida: puedes consultar y descargar, pero no vender ni editar. Comunícate con quien te dio el servicio.', clase: 'mal'),
       if (s.plataforma && s.tiendas.every((t) => t['tienda_id'] != s.id)) Aviso('Estás ayudando en ${s.tienda!['nombre']} como plataforma.', clase: 'info', accion: TextButton(onPressed: () { s.cerrarTienda(); context.go('/plataforma'); }, child: const Text('Volver a las tiendas'))),
     ];
     return Scaffold(
       body: SafeArea(bottom: false, child: Column(children: [
-        _Barra(areas: areas, actual: actual, angosto: angosto, apretado: ancho < 1180),
+        _Barra(areas: areas, actual: actual, angosto: angosto, apretado: ancho < 1180, volver: app && actual == areas.length - 1 && ruta != '/mas'),
         if (secciones.length > 1) _Secciones(secciones, ruta),
         if (!s.sinConexion) const AvisoVersion(),
         for (final a in avisos) Padding(padding: const EdgeInsets.fromLTRB(16, 10, 16, 0), child: a),
         Expanded(child: hijo),
       ])),
       bottomNavigationBar: !angosto ? null : NavigationBar(selectedIndex: actual < 0 ? 0 : actual, onDestinationSelected: (i) => context.go(areas[i].$1), destinations: [
-        for (final a in areas) NavigationDestination(icon: Badge(isLabelVisible: a.$1 == '/ventas' && s.pedidosNuevos > 0, label: Text('${s.pedidosNuevos}'), child: Icon(a.$3)), label: a.$2),
+        for (final a in areas) NavigationDestination(icon: Badge(isLabelVisible: (a.$1 == '/ventas' || a.$1 == '/ventas/pedidos') && s.pedidosNuevos > 0, label: Text('${s.pedidosNuevos}'), child: Icon(a.$3)), label: a.$2),
       ]),
     );
   }
 }
 
-class _Barra extends StatelessWidget {
-  const _Barra({required this.areas, required this.actual, required this.angosto, required this.apretado});
-  final List<(String, String, IconData)> areas;
-  final int actual;
-  final bool angosto, apretado;
+List<(String, String, bool)> seccionesDe(Sesion s, String area) => [for (final x in _secciones[area] ?? const <(String, String, bool)>[]) if ((!x.$3 || s.esAdmin) && (x.$1 != '/prendas/traslados' || s.variosLocales) && (x.$1 != '/ventas/guias' || !s.personal)) x];
+
+/// En la app: todo lo que no cabe en la barra de abajo. El diseño queda para la computadora.
+class PantallaMas extends StatelessWidget {
+  const PantallaMas({super.key});
+  static const _dibujos = {
+    '/ventas': Icons.receipt_long_outlined, '/ventas/separaciones': Icons.bookmark_outline, '/ventas/caja': Icons.point_of_sale, '/ventas/cobrar': Icons.event_note_outlined, '/ventas/guias': Icons.local_shipping_outlined, '/ventas/pagos': Icons.qr_code_2, '/ventas/gastos': Icons.payments_outlined, '/ventas/clientes': Icons.people_outline, '/ventas/reportes': Icons.bar_chart,
+    '/web': Icons.checklist, '/web/visitas': Icons.visibility_outlined, '/web/reclamos': Icons.menu_book_outlined, '/web/cupones': Icons.confirmation_number_outlined, '/web/entregas': Icons.moped_outlined,
+    '/prendas/ingreso': Icons.add_box_outlined, '/prendas/traslados': Icons.swap_horiz, '/prendas/promociones': Icons.percent, '/prendas/avisos': Icons.notifications_none,
+  };
   @override
   Widget build(BuildContext context) {
     final s = Alcance.de(context);
-    return Container(color: Tinte.chilca, height: angosto ? 60 : 72, padding: EdgeInsets.only(left: angosto ? 16 : 28, right: angosto ? 6 : 18), child: Row(children: [
-      ConstrainedBox(constraints: BoxConstraints(maxWidth: angosto ? 210 : (apretado ? 150 : 230)), child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+    Widget fila(IconData i, String t, VoidCallback f, {String? nota}) => InkWell(onTap: f, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13), child: Row(children: [
+      Icon(i, color: Tinte.chilca, size: 23), const SizedBox(width: 15), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(t, style: const TextStyle(fontWeight: FontWeight.w500)), if (nota != null) Text(nota, style: const TextStyle(fontSize: 14, color: Tinte.tenue))])), const Icon(Icons.chevron_right, color: Tinte.tenue),
+    ])));
+    List<Widget> de(String area) => [for (final x in seccionesDe(s, area)) if (_dibujos[x.$1] != null) fila(_dibujos[x.$1]!, x.$1 == '/web' ? 'Qué prendas se ven' : x.$2, () => context.go(x.$1))];
+    Widget grupo(String t, List<Widget> l) => l.isEmpty ? const SizedBox.shrink() : Padding(padding: const EdgeInsets.only(bottom: 16), child: Hoja(titulo: t, relleno: 0, hijo: Padding(padding: const EdgeInsets.fromLTRB(0, 6, 0, 8), child: Column(children: l))));
+    return Pantalla(titulo: 'Más', ancho: 640, hijos: [
+      grupo('Ventas y dinero', de('/ventas')),
+      grupo('Tu web', [...de('/web'), if (s.enLinea) fila(Icons.open_in_new, 'Ver mi web', () => s.abrir(Uri.parse(s.enlaceWeb())))]),
+      grupo('Prendas', de('/prendas')),
+      grupo('Tu cuenta', [
+        if (Celular.enApp) fila(Icons.notifications_active_outlined, 'Cobros de este celular', verCobros, nota: 'Yape, Plin y envíos por Shalom'),
+        if (s.esAdmin) fila(Icons.settings_outlined, 'Ajustes de la tienda', () => context.go('/ajustes')),
+        fila(Icons.lock_outline, 'Cambiar mi contraseña', () => cambiarMiClave(context)),
+        if (s.plataforma) fila(Icons.store_outlined, 'Todas las tiendas', () => context.go('/plataforma')) else if (s.tiendas.length > 1) fila(Icons.store_outlined, 'Cambiar de tienda', () => context.go('/elegir')),
+        fila(Icons.logout, 'Salir', () => intentar(context, s.salir)),
+      ]),
+      if (s.esAdmin) const Text('El diseño de tu web y de tus comprobantes se arma en la computadora, desde la misma gestión.', style: TextStyle(color: Tinte.tenue)),
+    ]);
+  }
+}
+
+class _Barra extends StatelessWidget {
+  const _Barra({required this.areas, required this.actual, required this.angosto, required this.apretado, this.volver = false});
+  final List<(String, String, IconData)> areas;
+  final int actual;
+  final bool angosto, apretado, volver;
+  @override
+  Widget build(BuildContext context) {
+    final s = Alcance.de(context);
+    return Container(color: Tinte.chilca, height: angosto ? 60 : 72, padding: EdgeInsets.only(left: volver ? 4 : (angosto ? 16 : 28), right: angosto ? 6 : 18), child: Row(children: [
+      if (volver) IconButton(tooltip: 'Volver a Más', color: Colors.white, onPressed: () => context.go('/mas'), icon: const Icon(Icons.arrow_back)),
+      ConstrainedBox(constraints: BoxConstraints(maxWidth: angosto ? (volver ? 170 : 210) : (apretado ? 150 : 230)), child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('${s.tienda!['nombre']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: titular(s.variosLocales ? 19 : 22, color: Colors.white)),
         if (s.variosLocales) const _EnLocal(),
       ])),
@@ -157,11 +200,13 @@ class _MenuCuenta extends StatelessWidget {
       const PopupMenuItem(value: 'clave', child: Text('Cambiar mi contraseña')),
       if (s.plataforma) const PopupMenuItem(value: '/plataforma', child: Text('Todas las tiendas'))
       else if (s.tiendas.length > 1) const PopupMenuItem(value: '/elegir', child: Text('Cambiar de tienda')),
+      if (Celular.enApp) const PopupMenuItem(value: 'cobros', child: Text('Cobros de este celular')),
       const PopupMenuItem(value: 'salir', child: Text('Salir')),
     ], onSelected: (v) {
       switch (v) {
         case 'web': s.abrir(Uri.parse(s.enlaceWeb()));
         case 'clave': cambiarMiClave(context);
+        case 'cobros': verCobros();
         case 'salir': intentar(context, s.salir);
         default: context.go(v);
       }

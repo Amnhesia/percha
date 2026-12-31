@@ -18,7 +18,6 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
-import android.view.WindowInsets
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -48,16 +47,12 @@ class Principal : Activity() {
         cuerpo = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(18), dp(20), dp(28)) }
         val cabeza = TextView(this).apply { text = "Percha Cobros"; textSize = 21f; setTextColor(Color.WHITE); typeface = Typeface.create("sans-serif-medium", Typeface.BOLD); setBackgroundColor(CHILCA); setPadding(dp(20), dp(16), dp(20), dp(16)) }
         val raiz = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(CHILCA); addView(cabeza, MATCH_PARENT, WRAP_CONTENT); addView(ScrollView(context).apply { setBackgroundColor(getColor(R.color.fondo)); isFillViewport = true; addView(cuerpo) }, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f)) }
-        raiz.setOnApplyWindowInsetsListener { v, i ->
-            if (android.os.Build.VERSION.SDK_INT >= 30) { val s = i.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.ime() or WindowInsets.Type.displayCutout()); v.setPadding(s.left, s.top, s.right, s.bottom) }
-            else @Suppress("DEPRECATION") v.setPadding(i.systemWindowInsetLeft, i.systemWindowInsetTop, i.systemWindowInsetRight, i.systemWindowInsetBottom)
-            i
-        }
+        raiz.dentroDeLaPantalla()
         setContentView(raiz)
-        if (b == null) recibir(intent)
+        if (b == null) { if (a.administra && intent?.data == null) administrar() else recibir(intent) }
     }
 
-    override fun onResume() { super.onResume(); Servidor.alCambiar = { ui.post { if (!isFinishing) pintar() } }; pintar(); if (a.llave != null) Servidor.enviar(this)
+    override fun onResume() { super.onResume(); Servidor.alCambiar = { ui.post { if (!isFinishing) pintar() } }; pintar(); if (a.llave != null) { Servidor.enviar(this); RevisionSola.siToca(this, true) }
         // Recién abierta, Android tarda un momento en conectar el servicio: solo se avisa si pasado ese tiempo sigue cortado.
         dormida = false; EscuchaPagos.reconectar(this); ui.postDelayed(revisar, 5000) }
     override fun onPause() { super.onPause(); Servidor.alCambiar = null; ui.removeCallbacks(revisar) }
@@ -67,8 +62,13 @@ class Principal : Activity() {
         val foco = (currentFocus as? EditText) != null
         if (ya) currentFocus?.clearFocus() else if (a.llave == null && foco) return          // no borrar lo que se está escribiendo
         cuerpo.removeAllViews()
+        boton("Administrar mi tienda") { administrar() }
+        texto("Ventas, pedidos, visitas y caja, con tu correo y tu contraseña de Percha.", s = 14.5f)
+        espacio()
         when { a.llave == null -> vincular(); !EscuchaPagos.conPermiso(this) -> permiso(); else -> escuchando() }
     }
+
+    private fun administrar() = startActivity(Intent(this, Administrar::class.java))
 
     // ---------- Vincular ----------
     private fun vincular() {
@@ -77,7 +77,7 @@ class Principal : Activity() {
         if (a.error.isNotEmpty()) texto(a.error, COCHINILLA)
         paso("1", "En Percha, entra a Ventas, Yape y Plin, y toca Vincular celular.")
         paso("2", "Escanea el código QR que aparece.")
-        boton(if (uniendo) "Vinculando" else "Escanear el código QR") { falla = ""; startActivityForResult(Intent(this, Escaner::class.java), 1) }.isEnabled = !uniendo
+        boton(if (uniendo) "Vinculando" else "Escanear el código QR", false) { falla = ""; startActivityForResult(Intent(this, Escaner::class.java), 1) }.isEnabled = !uniendo
         if (falla.isNotEmpty()) texto(falla, COCHINILLA).accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         subtitulo("O escribe el código")
         val campo = EditText(this).apply {
@@ -161,12 +161,15 @@ class Principal : Activity() {
     private fun shalom() {
         subtitulo("Envíos por Shalom")
         if (!a.cuenta) {
-            tarjeta("Usa tu cuenta de Shalom Pro", "Entra una vez con tu cuenta y Percha Cobros mirará ahí el estado de cada envío que registraste en Percha. Tu contraseña la escribes en la página de Shalom: Percha no la ve ni la guarda.")
+            tarjeta("Usa tu cuenta de Shalom Pro", "Entra una vez con tu cuenta y Percha Cobros mirará sola el estado de cada envío que registraste en Percha. Tu contraseña la escribes en la página de Shalom: Percha no la ve ni la guarda.")
             boton("Conectar mi cuenta de Shalom") { startActivity(Intent(this, CuentaShalom::class.java)) }
         } else {
-            texto(if (a.revisado > 0) "Última revisión: ${hora(a.revisado)}" else "Cuenta conectada.")
+            if (a.avisoShalom.isNotEmpty()) tarjeta(if (a.salio) "Vuelve a entrar a Shalom" else "Shalom detuvo la revisión", a.avisoShalom)
+            texto(if (RevisionSola.ocupada) "Revisando tus envíos ahora." else if (a.revisado > 0) "Última revisión: ${hora(a.revisado)}" else "Cuenta conectada.")
+            texto(if (a.sola) "Se revisan solos cada 4 horas, de 7 de la mañana a 10 de la noche, y al abrir la app." else "La revisión automática está apagada.", s = 14.5f)
             a.revision.lines().filter { it.isNotEmpty() }.forEach { l -> poner(TextView(this).apply { text = l; textSize = 15.5f; setTextColor(TINTA); background = caja(Color.WHITE, 0xFFDDE4E0.toInt()); setPadding(dp(14), dp(11), dp(14), dp(11)) }, 8) }
-            boton("Revisar mis envíos") { startActivity(Intent(this, CuentaShalom::class.java)) }
+            boton(if (a.salio) "Entrar a Shalom" else "Revisar mis envíos ahora") { startActivity(Intent(this, CuentaShalom::class.java)) }
+            boton(if (a.sola) "Apagar la revisión automática" else "Encender la revisión automática", false) { a.sola = !a.sola; if (!a.sola) RevisionSola.parar(); pintar() }
             boton("Quitar mi cuenta de Shalom", false) { a.quitarCuenta(); pintar() }
         }
         if (!a.shalom) {
@@ -202,6 +205,7 @@ class Principal : Activity() {
     private fun hora(t: Long) = SimpleDateFormat("d MMM, HH:mm", Locale("es", "PE")).format(Date(t))
     private fun caja(fondo: Int, borde: Int) = GradientDrawable().apply { setColor(fondo); cornerRadius = dp(9).toFloat(); setStroke(dp(1), borde) }
     private fun poner(v: View, arriba: Int = 0) = cuerpo.addView(v, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(arriba) })
+    private fun espacio() = cuerpo.addView(View(this).apply { setBackgroundColor(0xFFDDE4E0.toInt()) }, LinearLayout.LayoutParams(MATCH_PARENT, dp(1)).apply { topMargin = dp(22); bottomMargin = dp(22) })
     private fun titulo(t: String) = poner(TextView(this).apply { text = t; textSize = 26f; setTextColor(TINTA); typeface = Typeface.DEFAULT_BOLD; if (android.os.Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true })
     private fun subtitulo(t: String) = poner(TextView(this).apply { text = t; textSize = 19f; setTextColor(TINTA); typeface = Typeface.DEFAULT_BOLD }, 24)
     private fun texto(t: String, c: Int = TENUE, s: Float = 16f) = TextView(this).apply { text = t; textSize = s; setTextColor(c); setLineSpacing(0f, 1.15f) }.also { poner(it, 10) }

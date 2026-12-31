@@ -19,10 +19,13 @@ double _tope(double m) {
 
 /// Ventas por día. La última barra (hoy) va en cochinilla.
 class BarrasDias extends StatefulWidget {
-  const BarrasDias(this.puntos, {super.key, this.alto = 190, this.resaltarUltima = false});
+  const BarrasDias(this.puntos, {super.key, this.alto = 190, this.resaltarUltima = false, this.que = 'Ventas', this.valor = soles});
   final List<(DateTime, double)> puntos;
   final double alto;
   final bool resaltarUltima;
+  /// Qué se cuenta y cómo se escribe cada valor.
+  final String que;
+  final String Function(double) valor;
   @override
   State<BarrasDias> createState() => _BarrasDiasState();
 }
@@ -37,7 +40,7 @@ class _BarrasDiasState extends State<BarrasDias> {
       final util = m.maxWidth - eje, paso = util / p.length, cada = (p.length * 52 / util).ceil().clamp(1, 400);
       int? en(double x) => x < eje || x > m.maxWidth ? null : ((x - eje) / paso).floor().clamp(0, p.length - 1);
       final i = sobre;
-      return Semantics(label: 'Ventas por día: ${[for (final x in p) if (x.$2 != 0) '${fechaCorta(x.$1)} ${soles(x.$2)}'].join(', ')}', excludeSemantics: true, child: MouseRegion(
+      return Semantics(label: '${widget.que} por día: ${[for (final x in p) if (x.$2 != 0) '${fechaCorta(x.$1)} ${widget.valor(x.$2)}'].join(', ')}', excludeSemantics: true, child: MouseRegion(
         onHover: (e) => setState(() => sobre = en(e.localPosition.dx)), onExit: (_) => setState(() => sobre = null),
         child: GestureDetector(behavior: HitTestBehavior.opaque, onTapDown: (e) => setState(() => sobre = en(e.localPosition.dx)), child: SizedBox(height: widget.alto + 28, child: Stack(clipBehavior: Clip.none, children: [
           for (final k in const [0.0, .5, 1.0]) Positioned(left: 0, right: 0, top: widget.alto * (1 - k), child: Row(children: [
@@ -50,7 +53,7 @@ class _BarrasDiasState extends State<BarrasDias> {
           for (var j = p.length - 1; j >= 0; j -= cada) Positioned(left: eje + paso * (j + .5) - 30, width: 60, bottom: 0, child: Text(widget.resaltarUltima && j == p.length - 1 ? 'Hoy' : fechaCorta(p[j].$1), textAlign: TextAlign.center, maxLines: 1, style: const TextStyle(fontSize: 12, color: Tinte.tenue))),
           if (i != null) Positioned(left: (eje + paso * (i + .5) - 70).clamp(0.0, m.maxWidth - 140), width: 140, top: (widget.alto * (1 - (p[i].$2.clamp(0, tope)) / tope) - 58).clamp(-14.0, widget.alto), child: IgnorePointer(child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7), decoration: BoxDecoration(color: Tinte.tinta, borderRadius: BorderRadius.circular(7)),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [Text(fecha(p[i].$1), style: const TextStyle(fontSize: 12, color: Colors.white70, height: 1.3)), Text(soles(p[i].$2), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Colors.white, height: 1.3, fontFeatures: cifras))])))),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [Text(fecha(p[i].$1), style: const TextStyle(fontSize: 12, color: Colors.white70, height: 1.3)), Text(widget.valor(p[i].$2), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Colors.white, height: 1.3, fontFeatures: cifras))])))),
         ])))));
     });
   }

@@ -4,11 +4,13 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Solo para avisar que un envío llegó o que Shalom pide entrar otra vez. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <!-- Para decir si falta instalar la app de Shalom. No da acceso a ella. -->
     <queries><package android:name="pe.com.shalom.overskull" /></queries>
     <application android:label="Percha Cobros" android:icon="@mipmap/icono" android:allowBackup="false" android:dataExtractionRules="@xml/sin_copias" android:fullBackupContent="false" android:theme="@style/Tema">
-        <activity android:name=".Principal" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize">
+        <activity android:name=".Principal" android:exported="true" android:launchMode="singleTop" android:windowSoftInputMode="adjustResize">
             <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
             <!-- El QR leído con la cámara del celular abre la página de la app, y de ahí se llega aquí con el código. -->
             <intent-filter><action android:name="android.intent.action.VIEW" /><category android:name="android.intent.category.DEFAULT" /><category android:name="android.intent.category.BROWSABLE" /><data android:scheme="perchacobros" android:host="vincular" /></intent-filter>
@@ -16,6 +18,9 @@
         <activity android:name=".Escaner" android:exported="false" android:screenOrientation="portrait" />
         <!-- La página de Shalom, para que la persona entre con su cuenta. -->
         <activity android:name=".CuentaShalom" android:exported="false" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode" android:windowSoftInputMode="adjustResize" />
+        <!-- La gestión de la tienda, para administrar desde el celular. -->
+        <activity android:name=".Administrar" android:exported="false" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode|density" android:windowSoftInputMode="adjustResize" />
+        <provider android:name=".Archivos" android:authorities="${applicationId}.archivos" android:exported="false" android:grantUriPermissions="true" />
         <service android:name=".EscuchaPagos" android:label="Percha Cobros" android:exported="true" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter>
         </service>

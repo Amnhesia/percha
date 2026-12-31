@@ -13,10 +13,11 @@ android {
         applicationId = "pe.percha.cobros"
         minSdk = 26
         targetSdk = 35
-        versionCode = 5
-        versionName = "1.4"
+        versionCode = 6
+        versionName = "1.5"
         buildConfigField("String", "SERVIDOR", "\"$servidor\"")
         buildConfigField("String", "SHALOM", "\"${findProperty("shalom") ?: "https://shalom.com.pe"}\"")
+        buildConfigField("String", "GESTION", "\"${findProperty("gestion") ?: "https://amnhesia.github.io/percha/gestion/"}\"")
         buildConfigField("String", "MARCA", "\"${findProperty("marca") ?: ""}\"")       // solo en las pruebas: el emulador no es Xiaomi
         buildConfigField("String", "LLAVE_PUBLICA", "\"${publico["SUPABASE_ANON_KEY"]}\"")
     }

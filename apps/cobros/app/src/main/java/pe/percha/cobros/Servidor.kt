@@ -7,6 +7,8 @@ import android.app.job.JobService
 import android.content.ComponentName
 import android.content.Context
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -21,7 +23,7 @@ import java.util.concurrent.Executors
 class ErrorPercha(m: String, val desvinculado: Boolean = false) : Exception(m)
 
 /** Lo que se sabe de la vinculación. La llave solo vive en este celular. */
-class Ajustes(c: Context) {
+class Ajustes(private val c: Context) {
     private val p = c.applicationContext.getSharedPreferences("percha", Context.MODE_PRIVATE)
     // Se conserva al desvincular. Solo la tienda anterior puede liberar la instalación.
     val instalacion: String get() = p.getString("instalacion", null) ?: UUID.randomUUID().toString().also {
@@ -54,9 +56,20 @@ class Ajustes(c: Context) {
     /** Lo último que se vio en Shalom: cuándo, y una línea por envío. */
     var revisado: Long get() = p.getLong("revisado", 0); set(v) = p.edit().putLong("revisado", v).apply()
     var revision: String get() = p.getString("revision", "") ?: ""; set(v) = p.edit().putString("revision", v).apply()
+    /** Revisar sin tocar nada. Encendido de fábrica: la persona ya conectó su cuenta para eso. */
+    var sola: Boolean get() = p.getBoolean("sola", true); set(v) = p.edit().putBoolean("sola", v).apply()
+    /** Cuándo se intentó por última vez y, si Shalom puso un freno, hasta cuándo esperar. */
+    var intento: Long get() = p.getLong("intento", 0); set(v) = p.edit().putLong("intento", v).apply()
+    var pausa: Long get() = p.getLong("pausa", 0); set(v) = p.edit().putLong("pausa", v).apply()
+    /** Shalom cerró la sesión: no se insiste hasta que la persona entre otra vez. */
+    var salio: Boolean get() = p.getBoolean("salio", false); set(v) = p.edit().putBoolean("salio", v).apply()
+    var avisoShalom: String get() = p.getString("avisoShalom", "") ?: ""; set(v) = p.edit().putString("avisoShalom", v).apply()
+    var pidioAvisos: Boolean get() = p.getBoolean("pidioAvisos", false); set(v) = p.edit().putBoolean("pidioAvisos", v).apply()
+    /** Lo último que usó fue la administración: la app abre ahí. */
+    var administra: Boolean get() = p.getBoolean("administra", false); set(v) = p.edit().putBoolean("administra", v).apply()
     fun quitarCuenta() {
-        if (cuenta) CuentaShalom.olvidar()
-        p.edit().remove("cuenta").remove("revisado").remove("revision").apply()
+        if (cuenta) CuentaShalom.olvidar(c)
+        p.edit().remove("cuenta").remove("revisado").remove("revision").remove("intento").remove("pausa").remove("salio").remove("avisoShalom").remove("sola").apply()
     }
     var error: String get() = p.getString("error", "") ?: ""; set(v) = p.edit().putString("error", v).apply()
 }
@@ -156,8 +169,14 @@ object Servidor {
 
 /** Reintenta cuando vuelve el internet, y cada 15 minutos avisa que el celular sigue encendido. */
 class Tarea : JobService() {
-    override fun onStartJob(p: JobParameters): Boolean { EscuchaPagos.reconectar(this); Servidor.enviar(this) { bien -> jobFinished(p, !bien) }; return true }
-    override fun onStopJob(p: JobParameters) = true
+    private val ui = Handler(Looper.getMainLooper())
+    override fun onStartJob(p: JobParameters): Boolean {
+        EscuchaPagos.reconectar(this)
+        // La revisión de Shalom necesita el hilo principal, y que Android no cierre la app mientras dura.
+        Servidor.enviar(this) { bien -> ui.post { val fin = { jobFinished(p, !bien) }; if (!RevisionSola.siToca(this, false, fin)) fin() } }
+        return true
+    }
+    override fun onStopJob(p: JobParameters): Boolean { RevisionSola.parar(); return true }
 
     companion object {
         private fun armar(c: Context, id: Int) = JobInfo.Builder(id, ComponentName(c, Tarea::class.java)).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)

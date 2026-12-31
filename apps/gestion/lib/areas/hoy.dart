@@ -10,6 +10,7 @@ import '../piezas/graficos.dart';
 import '../piezas/matriz.dart' show fondoStock;
 import '../sesion.dart';
 import '../tema.dart';
+import 'visitas.dart' show visitasTexto;
 
 const pasosMarcha = {
   'datos': ('Completa los datos de la tienda', 'Dirección, distrito y teléfono: salen en tus comprobantes.', '/ajustes'),
@@ -68,6 +69,7 @@ class PantallaHoy extends StatelessWidget {
     ], hijos: [
       if (s.esAdmin && s.marcha['publicada_at'] == null) const Padding(padding: EdgeInsets.only(bottom: 20), child: PuestaEnMarcha()),
       Leer<Mapa>(vuelta: s.vueltaPedidos, que: (s) async => Mapa.from(await s.s.rpc('resumen_hoy', {'p_tienda': s.id}) as Map), ver: (_, d, _) => _Resumen(d)),
+      if (s.esAdmin) const Padding(padding: EdgeInsets.only(top: 20), child: _Analisis()),
     ]);
   }
 }
@@ -120,5 +122,45 @@ class _Resumen extends StatelessWidget {
         ]))),
       ], minimo: 330)),
     ]));
+  }
+}
+
+/// Cómo va el negocio y la web en los últimos días, sin entrar a los reportes.
+class _Analisis extends StatefulWidget {
+  const _Analisis();
+  @override
+  State<_Analisis> createState() => _AnalisisState();
+}
+
+class _AnalisisState extends State<_Analisis> {
+  int dias = 7;
+  @override
+  Widget build(BuildContext context) {
+    final s = Alcance.de(context), hasta = hoyLima(), rango = {'p_tienda': s.id, 'p_desde': fechaIso(hasta.subtract(Duration(days: dias - 1))), 'p_hasta': fechaIso(hasta)};
+    return Hoja(titulo: 'Tu negocio y tu web', hijo: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Opciones(dias, const {1: 'Hoy', 7: '7 días', 30: '30 días'}, (v) => setState(() => dias = v)), const SizedBox(height: 18),
+      Leer<List<Mapa>>(vuelta: '$dias${s.vueltaPedidos}', que: (s) async => [for (final r in await Future.wait([s.s.rpc('reporte', {...rango, 'p_local': null}), s.s.rpc('estadisticas_web', rango)])) Mapa.from(r as Map)], ver: (_, l, _) => _cuerpo(l[0], l[1])),
+    ]));
+  }
+
+  Widget _cuerpo(Mapa r, Mapa w) {
+    final ventas = decimal(r['ventas']), antes = decimal(r['ventas_antes']), costo = decimal(r['costo']), gana = redondear(decimal(r['sin_igv']) - costo - decimal(r['gastos'] ?? 0)), visitas = entero(w['visitas']), pedidos = entero(w['pedidos']);
+    final cambio = antes <= 0 ? null : ((ventas - antes) * 100 / antes).round(), n = entero(r['comprobantes']);
+    Widget dato(String t, String v, String nota, String ruta) => InkWell(borderRadius: BorderRadius.circular(8), onTap: () => context.go(ruta), child: Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(t, style: const TextStyle(color: Tinte.tenue)), FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(v, style: titular(27).copyWith(fontFeatures: cifras))), Text(nota, style: const TextStyle(fontSize: 14, height: 1.3, color: Tinte.tenue)),
+    ])));
+    final top = listaDe(r['por_prenda']).take(5).toList(), diasWeb = listaDe(w['por_dia']);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Campos([
+        dato('Vendido', soles(ventas), cambio == null ? '$n ${n == 1 ? 'venta' : 'ventas'}' : (cambio == 0 ? 'Igual que antes' : '${cambio.abs()} % ${cambio > 0 ? 'más' : 'menos'} que antes'), '/ventas/reportes'),
+        dato('Ganancia', gana < 0 ? '−${soles(-gana)}' : soles(gana), costo == 0 && ventas > 0 ? 'Registra el costo de tus prendas' : 'Después de IGV, costos y gastos', '/ventas/reportes'),
+        dato('Visitas a tu web', '$visitas', '${entero(w['vieron'])} miraron una prenda', '/web/visitas'),
+        dato('Pedidos de la web', '$pedidos', '${entero(w['pagados'])} ${entero(w['pagados']) == 1 ? 'pagado' : 'pagados'}', '/ventas/pedidos'),
+      ], minimo: 135, separa: 18),
+      if (diasWeb.length > 1 && visitas > 0) ...[const SizedBox(height: 24), Text('Visitas por día', style: titular(16)), const SizedBox(height: 26), BarrasDias([for (final x in diasWeb) (DateTime.parse('${x['dia']}T00:00:00Z'), decimal(x['total']))], alto: 110, que: 'Visitas', valor: visitasTexto)],
+      if (top.isNotEmpty) ...[const SizedBox(height: 24), Text('Lo que más sale', style: titular(16)), const SizedBox(height: 12), BarrasLista([for (final x in top) ('${x['nombre']}', decimal(x['unidades']))], valor: (v) => '${v.round()} ${v.round() == 1 ? 'unidad' : 'unidades'}')],
+      const SizedBox(height: 14),
+      Wrap(spacing: 8, children: [TextButton(onPressed: () => context.go('/ventas/reportes'), child: const Text('Ver reportes')), TextButton(onPressed: () => context.go('/web/visitas'), child: const Text('Ver visitas'))]),
+    ]);
   }
 }

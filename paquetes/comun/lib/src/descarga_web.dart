@@ -1,12 +1,30 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:js_interop';
+import 'dart:js_interop_unsafe';
 import 'dart:typed_data';
 
 import 'package:web/web.dart' as web;
 
 String _url(Uint8List b, String tipo) => web.URL.createObjectURL(web.Blob([b.toJS].toJS, web.BlobPropertyBag(type: tipo)));
 
+/// Lo que presta la app del celular (apps/cobros, Administrar.kt) cuando la gestión se abre dentro de ella.
+extension type _App(JSObject o) implements JSObject {
+  external int version();
+  external void imprimir(String datos, String nombre);
+  external void guardar(String datos, String nombre);
+  external void cobros();
+}
+_App? get _app => web.window.has('PerchaApp') ? _App(web.window['PerchaApp']) : null;
+
+/// La versión de Percha Cobros que tiene abierta la gestión, o null en un navegador.
+int? versionApp() => _app?.version();
+/// Vuelve a la pantalla de los cobros en la app.
+void verCobros() => _app?.cobros();
+
 void descargar(Uint8List bytes, String nombre, String tipo) {
+  final app = _app;
+  if (app != null) return app.guardar(base64Encode(bytes), nombre);
   final u = _url(bytes, tipo);
   final a = web.HTMLAnchorElement()..href = u..download = nombre;
   web.document.body!.append(a);
@@ -16,7 +34,9 @@ void descargar(Uint8List bytes, String nombre, String tipo) {
 }
 
 /// Abre el diálogo de impresión del navegador; si no puede (celulares), abre el PDF.
-void imprimirPdf(Uint8List bytes) {
+void imprimirPdf(Uint8List bytes, {String nombre = 'percha.pdf'}) {
+  final app = _app;
+  if (app != null) return app.imprimir(base64Encode(bytes), nombre);
   final u = _url(bytes, 'application/pdf');
   final movil = RegExp('Android|iPhone|iPad').hasMatch(web.window.navigator.userAgent);
   if (movil) {

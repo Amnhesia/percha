@@ -77,6 +77,7 @@ GoRouter crearRutas(Sesion s, {String? inicial}) {
       r('/web/diseno', (_) => const Constructor()),
       ShellRoute(pageBuilder: (_, st, hijo) => NoTransitionPage(child: Marco(ruta: st.uri.path, hijo: hijo)), routes: [
         r('/hoy', (_) => const PantallaHoy()),
+        r('/mas', (_) => const PantallaMas()),
         r('/vender', (_) => const PantallaVender()),
         r('/prendas', (st) => PantallaPrendas(filtro: st.uri.queryParameters['ver'])),
         r('/prendas/nueva', (_) => const EditorPrenda()),
