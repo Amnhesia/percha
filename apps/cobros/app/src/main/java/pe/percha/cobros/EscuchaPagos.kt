@@ -9,7 +9,7 @@ import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import java.security.MessageDigest
 
-/** Android le avisa de cada notificación. Solo mira las de Yape y los bancos con Plin y, si la tienda lo activó, las de Shalom; las demás ni las abre. */
+/** Android le avisa de cada notificación. Solo mira las de Yape y los bancos de [Lector.apps] y, si la tienda lo activó, las de Shalom; las demás ni las abre. */
 class EscuchaPagos : NotificationListenerService() {
     override fun onListenerConnected() {
         conectado = true; yo = this
@@ -52,7 +52,9 @@ class EscuchaPagos : NotificationListenerService() {
         val cuerpo = listOfNotNull(x.getCharSequence(Notification.EXTRA_BIG_TEXT), x.getCharSequence(Notification.EXTRA_TEXT)).map { it.toString() }
         val lineas = x.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)?.map { it.toString() } ?: emptyList()
         val cuando = n.notification.`when`.takeIf { it > 0 } ?: n.postTime
-        val pagos = (listOfNotNull(Lector.leer(n.packageName, cuerpo)) + lineas.mapNotNull { Lector.leer(n.packageName, listOf(it)) }).distinct()
+        val titulo = (x.getCharSequence(Notification.EXTRA_TITLE_BIG) ?: x.getCharSequence(Notification.EXTRA_TITLE) ?: "").toString()
+        val pagos = (listOfNotNull(Lector.leer(n.packageName, cuerpo, titulo)) + lineas.mapNotNull { Lector.leer(n.packageName, listOf(it), titulo) }).distinct()
+        if (pagos.isEmpty()) Lector.duda(n.packageName, titulo, cuerpo.firstOrNull() ?: "")?.let { d -> val a = Ajustes(this); if (d !in a.dudas) { a.dudas = a.dudas + d; Servidor.alCambiar?.invoke() } }
         var nuevo = false
         for (p in pagos) {
             // Con código de seguridad, el mismo pago tiene siempre la misma clave aunque el aviso se repita.

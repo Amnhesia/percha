@@ -328,7 +328,7 @@ class _CobroState extends State<_Cobro> {
     if (r == null || !mounted) return;
     setState(() {
       if (r['app'] != null) p.medio = '${r['app']}';
-      final t = [if ('${r['nombre'] ?? ''}'.isNotEmpty) '${r['nombre']}', if (r['codigo'] != null) 'cód. ${r['codigo']}'].join(', ');
+      final t = [if ('${r['nombre'] ?? ''}'.isNotEmpty) '${r['nombre']}', if (r['codigo'] != null) 'cód. ${r['codigo']}', if (r['app'] == 'transferencia' && r['banco'] != null) '${r['banco']}'].join(', ');
       if (t.isNotEmpty) p.ref.text = t.length > 60 ? t.substring(0, 60) : t;
     });
     if (falta == 0) await _cobrar();
@@ -355,7 +355,7 @@ class _CobroState extends State<_Cobro> {
           if (p.medio != 'efectivo' && p.medio != 'credito') ...[if (pagos.length > 1 || p.medio == 'vale') const SizedBox(width: 10), Expanded(child: CampoTexto(p.medio == 'vale' ? 'Código del vale' : 'N.° de operación (opcional)', p.ref, max: 60, alEnviar: p.medio == 'vale' ? (_) => _vale(p) : null, sufijo: p.medio == 'vale' ? IconButton(tooltip: 'Consultar el saldo', onPressed: () => _vale(p), icon: const Icon(Icons.search)) : null))],
         ]),
       ],
-      for (final p in pagos) if (const ['yape', 'plin'].contains(p.medio) && _de(p) > 0) Padding(padding: const EdgeInsets.only(top: 12), child: OutlinedButton.icon(onPressed: () => _qr(p), icon: const Icon(Icons.qr_code_2, size: 21), label: Text('Mostrar QR de ${soles(_de(p))}'))),
+      for (final p in pagos) if (const ['yape', 'plin', 'transferencia'].contains(p.medio) && _de(p) > 0) Padding(padding: const EdgeInsets.only(top: 12), child: OutlinedButton.icon(onPressed: () => _qr(p), icon: Icon(p.medio == 'transferencia' ? Icons.account_balance_outlined : Icons.qr_code_2, size: 21), label: Text(p.medio == 'transferencia' ? 'Mostrar mis cuentas' : 'Mostrar QR de ${soles(_de(p))}'))),
       for (final p in pagos) if (p.medio == 'credito') _credito(p),
       if (efectivo > 0) ...[
         const SizedBox(height: 14),

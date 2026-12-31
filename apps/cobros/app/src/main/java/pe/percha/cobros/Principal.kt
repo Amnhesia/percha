@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.Rect
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
@@ -18,6 +19,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.view.inputmethod.EditorInfo
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -73,9 +75,9 @@ class Principal : Activity() {
     // ---------- Vincular ----------
     private fun vincular() {
         titulo("Vincula este celular")
-        texto("Debe ser el celular donde te llegan los avisos de Yape o Plin de la tienda.")
+        texto("Debe ser el celular donde te llegan los avisos de Yape, Plin o tu banco.")
         if (a.error.isNotEmpty()) texto(a.error, COCHINILLA)
-        paso("1", "En Percha, entra a Ventas, Yape y Plin, y toca Vincular celular.")
+        paso("1", "En Percha, entra a Ventas, Yape, Plin y bancos, y toca Vincular celular.")
         paso("2", "Escanea el código QR que aparece.")
         boton(if (uniendo) "Vinculando" else "Escanear el código QR", false) { falla = ""; startActivityForResult(Intent(this, Escaner::class.java), 1) }.isEnabled = !uniendo
         if (falla.isNotEmpty()) texto(falla, COCHINILLA).accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
@@ -84,11 +86,15 @@ class Principal : Activity() {
             hint = "Tu código"; textSize = 24f; letterSpacing = .12f; gravity = Gravity.CENTER; setText(escrito); inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             filters = arrayOf(InputFilter.LengthFilter(9), InputFilter.AllCaps()); contentDescription = "Código para vincular"; background = caja(Color.WHITE, 0xFFB9C4BF.toInt()); setPadding(dp(12), dp(14), dp(12), dp(14)) }
         poner(campo, arriba = 10)
-        boton("Vincular", false) {
+        val listo = {
             escrito = campo.text.toString()
             if (escrito.count { it.isLetterOrDigit() } != 8) { falla = "El código tiene 8 letras o números."; pintar(true) } else unir(escrito)
-        }.isEnabled = !uniendo
-        texto("Percha Cobros solo mira los avisos de Yape y de los bancos con Plin. De cada pago recibido manda a tu tienda el monto, el nombre y el código de seguridad. No lee tus mensajes ni guarda tus claves. Si conectas tu cuenta de Shalom, mira ahí el estado de tus envíos. La cámara solo se usa para el QR.", TENUE, 13.5f)
+        }
+        val v = boton("Vincular", false) { listo() }; v.isEnabled = !uniendo
+        // El teclado tapaba el botón: se sube la pantalla y también vale la tecla de aceptar.
+        campo.imeOptions = EditorInfo.IME_ACTION_DONE; campo.setOnEditorActionListener { _, _, _ -> if (!uniendo) listo(); true }
+        campo.setOnFocusChangeListener { _, si -> if (si) v.postDelayed({ v.requestRectangleOnScreen(Rect(0, 0, v.width, v.height)) }, 450) }
+        texto("Percha Cobros solo mira los avisos de Yape, BCP, Interbank, BBVA, Banco de la Nación, Scotiabank y BanBif. De cada pago recibido manda a tu tienda el monto, el nombre y el código de seguridad. No lee tus mensajes ni guarda tus claves. Si conectas tu cuenta de Shalom, mira ahí el estado de tus envíos. La cámara solo se usa para el QR.", TENUE, 13.5f)
     }
 
     private fun unir(codigo: String) {
@@ -106,8 +112,8 @@ class Principal : Activity() {
     private fun recibir(i: Intent?) {
         val codigo = Qr.codigo(i?.dataString) ?: return
         i?.data = null
-        if (a.llave != null) { AlertDialog.Builder(this).setTitle("Este celular ya está vinculado").setMessage("Manda sus pagos a ${a.tienda}. Para cambiar de tienda, la administración debe quitarlo en Yape y Plin.").setPositiveButton("Entendido", null).show(); return }
-        AlertDialog.Builder(this).setTitle("¿Vincular este celular?").setMessage("Sus pagos de Yape y Plin se mandarán a la tienda que te dio el código ${codigo.chunked(4).joinToString(" ")}.").setNegativeButton("Cancelar", null).setPositiveButton("Vincular") { _, _ -> unir(codigo) }.show()
+        if (a.llave != null) { AlertDialog.Builder(this).setTitle("Este celular ya está vinculado").setMessage("Manda sus pagos a ${a.tienda}. Para cambiar de tienda, la administración debe quitarlo en Yape, Plin y bancos.").setPositiveButton("Entendido", null).show(); return }
+        AlertDialog.Builder(this).setTitle("¿Vincular este celular?").setMessage("Los pagos que reciba por Yape, Plin o banco se mandarán a la tienda que te dio el código ${codigo.chunked(4).joinToString(" ")}.").setNegativeButton("Cancelar", null).setPositiveButton("Vincular") { _, _ -> unir(codigo) }.show()
     }
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); recibir(i) }
 
@@ -145,16 +151,29 @@ class Principal : Activity() {
         if (a.usaShalom || a.shalom || a.cuenta) shalom()
         val l = Cola.de(this).ultimos()
         subtitulo("Últimos pagos")
-        if (l.isEmpty()) texto("Aquí saldrá cada Yape o Plin que recibas. Pide que te yapeen S/ 1 para probar.")
+        if (l.isEmpty()) texto("Aquí saldrá cada Yape, Plin o transferencia que recibas. Pide que te manden S/ 1 para probar.")
         l.forEach { f ->
             val v = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = caja(Color.WHITE, 0xFFDDE4E0.toInt()); setPadding(dp(14), dp(11), dp(14), dp(11)) }
             fun linea(t: String, s: Float, c: Int, fuerte: Boolean = false) = v.addView(TextView(this).apply { text = t; textSize = s; setTextColor(c); if (fuerte) typeface = Typeface.DEFAULT_BOLD })
             linea("S/ %,.2f".format(Locale.US, f.pago.monto.toDouble()), 18f, TINTA, true)
-            linea("${f.pago.nombre.ifEmpty { "Sin nombre" }}, ${if (f.pago.app == "yape") "Yape" else "Plin"}, ${hora(f.fecha)}", 14.5f, TENUE)
+            linea("${f.pago.nombre.ifEmpty { "Sin nombre" }}, ${medio(f.pago)}, ${hora(f.fecha)}", 14.5f, TENUE)
             linea(when (f.estado) { "asignado" -> f.detalle.ifEmpty { "Confirmado" } + if (f.detalle.startsWith("Pedido")) " confirmado" else ""; "pendiente" -> "Por enviar a la tienda"; else -> f.detalle.ifEmpty { "Recibido" } }, 14.5f, if (f.estado == "asignado") 0xFF1B6B47.toInt() else 0xFF8A5A00.toInt(), true)
             poner(v, arriba = 8)
         }
+        dudas()
         desvincular()
+    }
+
+    private fun medio(p: Pago) = when (p.app) { "yape" -> "Yape"; "plin" -> if (p.banco.isEmpty()) "Plin" else "Plin de ${p.banco}"; else -> if (p.banco.isEmpty()) "Transferencia" else "Transferencia en ${p.banco}" }
+
+    /** Los bancos cambian cómo escriben sus avisos. Lo que no se entendió se muestra, y la persona decide si lo manda. */
+    private fun dudas() {
+        val l = a.dudas; if (l.isEmpty()) return
+        subtitulo("Avisos del banco que no entendí")
+        texto("Si alguno es un pago recibido, compártelo con quien te dio Percha para que la app aprenda a leerlo. Los números van tapados.")
+        l.forEach { d -> poner(TextView(this).apply { text = d; textSize = 15f; setTextColor(TINTA); background = caja(Color.WHITE, 0xFFDDE4E0.toInt()); setPadding(dp(14), dp(11), dp(14), dp(11)) }, 8) }
+        boton("Compartir", false) { startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, l.joinToString("\n\n")), "Compartir")) }
+        boton("Borrar esta lista", false) { a.dudas = emptyList(); pintar() }
     }
 
     // ---------- Shalom ----------
@@ -196,7 +215,7 @@ class Principal : Activity() {
     private fun tienda(paquete: String) = try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$paquete"))) } catch (_: Exception) { abrir(Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=$paquete"))) }
 
     private fun desvincular() = boton("Desvincular este celular", false) {
-        AlertDialog.Builder(this).setTitle("¿Desvincular?").setMessage("Se detendrán los pagos y el rastreo de Shalom. Para usar otra tienda, la administración debe quitar este celular en Yape y Plin.").setNegativeButton("Cancelar", null)
+        AlertDialog.Builder(this).setTitle("¿Desvincular?").setMessage("Se detendrán los pagos y el rastreo de Shalom. Para usar otra tienda, la administración debe quitar este celular en Yape, Plin y bancos.").setNegativeButton("Cancelar", null)
             .setPositiveButton("Desvincular") { _, _ -> a.desconectar(); a.error = ""; Cola.de(this).vaciar(); Tarea.parar(this); pintar() }.show()
     }
 

@@ -252,7 +252,7 @@ class _Pedido extends StatelessWidget {
 
   Future<void> _quitar(BuildContext c, Mapa g) async {
     final s = Alcance.leer(c);
-    if (!await confirmar(c, titulo: '¿Quitar este pago de ${soles(decimal(g['monto']))}?', texto: g['pago_id'] != null ? 'Volverá a «Por reconocer», en Yape y Plin, para que elijas de quién es.' : 'El pedido volverá a mostrar ese monto como pendiente.', si: 'Quitar', peligro: true) || !c.mounted) return;
+    if (!await confirmar(c, titulo: '¿Quitar este pago de ${soles(decimal(g['monto']))}?', texto: g['pago_id'] != null ? 'Volverá a «Por reconocer», en Yape, Plin y bancos, para que elijas de quién es.' : 'El pedido volverá a mostrar ese monto como pendiente.', si: 'Quitar', peligro: true) || !c.mounted) return;
     if (await intentar(c, () => s.s.rpc('quitar_parte', {'p_id': g['id']}), listo: 'Pago quitado')) { s.contarPedidos().ignore(); s.refrescarCaja().ignore(); otra(); }
   }
 

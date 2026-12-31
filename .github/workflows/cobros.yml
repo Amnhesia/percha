@@ -28,7 +28,7 @@ jobs:
         run: |
           gradle :app:assemblePrueba :falsa:assembleDebug -Pservidor=http://10.0.2.2:8099 -Pshalom=http://10.0.2.2:8099 -Pgestion=http://10.0.2.2:8099/percha/gestion/ -Pmarca=Xiaomi
           mkdir -p salida && cp app/build/outputs/apk/prueba/app-prueba.apk salida/app-debug.apk && cp falsa/build/outputs/apk/debug/falsa-debug.apk salida/falsa-debug.apk
-          for x in otra=com.otra.app shalom=pe.com.shalom.overskull mensajes=com.whatsapp; do
+          for x in otra=com.otra.app shalom=pe.com.shalom.overskull mensajes=com.whatsapp banco=com.bcp.bank.bcp; do
             gradle :falsa:assembleDebug -Ppaquete=${x#*=} && cp falsa/build/outputs/apk/debug/falsa-debug.apk salida/${x%%=*}-debug.apk
           done
       - name: La firma de la app publicada
@@ -50,7 +50,7 @@ jobs:
           profile: pixel_6
           disable-animations: true
           working-directory: apps/cobros
-          script: adb install salida/publicada-debug.apk && adb uninstall pe.percha.cobros && adb install -g salida/app-debug.apk && adb install -g salida/falsa-debug.apk && adb install -g salida/otra-debug.apk && adb install -g salida/mensajes-debug.apk && node prueba/recorrido.mjs
+          script: adb install salida/publicada-debug.apk && adb uninstall pe.percha.cobros && adb install -g salida/app-debug.apk && adb install -g salida/falsa-debug.apk && adb install -g salida/otra-debug.apk && adb install -g salida/mensajes-debug.apk && adb install -g salida/banco-debug.apk && node prueba/recorrido.mjs
       - name: Dejar el resultado
         if: always()
         run: |

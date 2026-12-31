@@ -234,7 +234,7 @@ class _PaginaBolsaState extends State<PaginaBolsa> {
         ],
         seccion('Pago'), error('metodo_pago'),
         RadioGroup<String>(groupValue: met, onChanged: (v) => setState(() { pago = v; errores = {...errores}..remove('metodo_pago'); }), child: Column(children: [for (final x in pagos) RadioListTile<String>(value: x, contentPadding: EdgeInsets.zero, title: Text(x == 'contraentrega' ? 'Pago al recibir' : nombresMedio[x] ?? x, style: s.cuerpo(peso: 600)), subtitle: x == 'contraentrega' ? null : const Text('Verás los datos para pagar en el siguiente paso'))])),
-        if (const ['yape', 'plin'].contains(met)) campo('paga', 'Si va a pagar otra persona, su nombre (opcional)'),
+        if (const ['yape', 'plin', 'transferencia'].contains(met)) campo('paga', 'Si va a pagar otra persona, su nombre (opcional)'),
         campo('nota', 'Nota para la tienda (opcional)', lineas: 2),
         const SizedBox(height: 14),
         CheckboxListTile(key: claves['acepta'], value: acepta, onChanged: (v) => setState(() { acepta = v ?? false; errores = {...errores}..remove('acepta'); }), controlAffinity: ListTileControlAffinity.leading, contentPadding: EdgeInsets.zero, isError: errores['acepta'] != null,

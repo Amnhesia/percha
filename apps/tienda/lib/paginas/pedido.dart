@@ -401,14 +401,19 @@ class _CuadroPagoState extends State<_CuadroPago> {
         ]),
       ])),
     ];
+    Widget copia(String t, double n, [String antes = '']) => Row(children: [Flexible(child: Text('$antes$t', style: s.cuerpo(t: n, peso: 700))), IconButton(tooltip: 'Copiar', onPressed: () { Clipboard.setData(ClipboardData(text: t)); avisar(context, 'Copiado'); }, icon: const Icon(Icons.copy, size: 20))]);
     final fallo = error == null ? null : Padding(padding: const EdgeInsets.only(bottom: 10), child: Semantics(liveRegion: true, child: Text(error!, style: s.cuerpo(t: 15, peso: 600, color: Theme.of(context).colorScheme.error))));
 
     if (linea) return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [PagoEnLinea(token: widget.token, pago: pago, total: widget.ahora, numero: '${x['numero']}', alPagar: widget.alCambiar), if (pago['culqi'] != null) ...[const SizedBox(height: 8), ...porPartes, ?fallo]]);
     return Container(margin: const EdgeInsets.only(top: 28), padding: const EdgeInsets.all(22), width: double.infinity, decoration: BoxDecoration(color: s.suave, borderRadius: s.radio), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text('Paga ${soles(widget.ahora)} con ${nombresMedio[metodo]}', style: s.titulo('S')), const SizedBox(height: 8),
       ...porPartes, ?fallo,
-      Row(children: [Flexible(child: Text('${pago['destino']}', style: s.cuerpo(t: 22, peso: 700))), IconButton(tooltip: 'Copiar', onPressed: () { Clipboard.setData(ClipboardData(text: '${pago['destino']}')); avisar(context, 'Copiado'); }, icon: const Icon(Icons.copy, size: 20))]),
+      if (metodo == 'transferencia') for (final q in leerCuentas(pago['destino'])) Padding(padding: const EdgeInsets.only(bottom: 12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        if (q.banco.isNotEmpty) Text(q.banco, style: s.cuerpo(peso: 600)), if (q.numero.isNotEmpty) copia(q.numero, q.banco.isEmpty && q.numero.length > 30 ? 17 : 22), if (q.cci.isNotEmpty) copia(q.cci, 17, 'CCI '),
+      ]))
+      else copia('${pago['destino']}', 22),
       if (pago['titular'] != null) Text('A nombre de ${pago['titular']}', style: s.cuerpo()),
+      if (metodo != 'transferencia' || '${pago['numero'] ?? ''}'.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text(metodo == 'transferencia' ? 'También puedes enviarlo al celular ${pago['numero']} desde la app de tu banco o billetera.' : 'También sirve desde la app de tu banco: elige enviar a un celular y pon este número.', style: s.cuerpo(t: 15, color: s.tenue))),
       if (pago['qr'] != null) Padding(padding: const EdgeInsets.only(top: 16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Container(width: 250, height: 250, padding: const EdgeInsets.all(10), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10)), child: Image.network(Archivos.url('${pago['qr']}'), fit: BoxFit.contain, semanticLabel: 'QR para pagar con ${nombresMedio[metodo]}', errorBuilder: (_, _, _) => const Center(child: Text('El QR no cargó. Paga con el número de arriba.', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFF333333)))))), const SizedBox(height: 8),
         Text('En el mismo celular: guarda el QR, abre tu app, toca escanear y elige la imagen de tu galería.', style: s.cuerpo(t: 15, color: s.tenue)),
@@ -418,7 +423,7 @@ class _CuadroPagoState extends State<_CuadroPago> {
       if (solo) Padding(padding: const EdgeInsets.only(bottom: 14), child: Row(children: [SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.4, color: s.primario)), const SizedBox(width: 12), Expanded(child: Text('Paga el monto exacto y se confirma solo en unos segundos. Puedes pagar tú u otra persona.', style: s.cuerpo(peso: 600)))])),
       if (informo) Wrap(spacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [Text('Recibimos tu número ${x['operacion']}. Estamos confirmando el pago.', style: s.cuerpo(peso: 600)), TextButton(onPressed: () => setState(() { corrigiendo = true; op.text = '${x['operacion']}'; }), child: const Text('Corregir'))])
       else ...[
-        Text(solo ? '¿Ya pagaste y no se confirma? Escribe el código de seguridad que te salió al pagar.' : 'Cuando pagues, escribe el número de operación o el código de seguridad.', style: s.cuerpo(t: 15)), const SizedBox(height: 10),
+        Text(solo ? '¿Ya pagaste y no se confirma? Escribe el ${metodo == 'transferencia' ? 'número de operación' : 'código de seguridad'} que te salió al pagar.' : 'Cuando pagues, escribe el número de operación o el código de seguridad.', style: s.cuerpo(t: 15)), const SizedBox(height: 10),
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           if (partes) ...[SizedBox(width: 118, child: TextField(controller: monto, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Pagaste', prefixText: 'S/ ', isDense: true))), const SizedBox(width: 10)],
           Expanded(child: TextField(controller: op, decoration: const InputDecoration(labelText: 'Código u operación', isDense: true))),

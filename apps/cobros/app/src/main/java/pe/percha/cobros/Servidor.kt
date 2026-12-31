@@ -39,7 +39,7 @@ class Ajustes(private val c: Context) {
     }
     fun desconectar() {
         quitarCuenta()
-        p.edit().remove("llave").remove("desde").remove("tiendaId").remove("tienda").remove("ultimo")
+        p.edit().remove("llave").remove("desde").remove("tiendaId").remove("tienda").remove("ultimo").remove("dudas")
             .putBoolean("shalom", false).putBoolean("usaShalom", false).apply()
     }
     var llave: String? get() = p.getString("llave", null); set(v) = p.edit().putString("llave", v).apply()
@@ -65,6 +65,8 @@ class Ajustes(private val c: Context) {
     var salio: Boolean get() = p.getBoolean("salio", false); set(v) = p.edit().putBoolean("salio", v).apply()
     var avisoShalom: String get() = p.getString("avisoShalom", "") ?: ""; set(v) = p.edit().putString("avisoShalom", v).apply()
     var pidioAvisos: Boolean get() = p.getBoolean("pidioAvisos", false); set(v) = p.edit().putBoolean("pidioAvisos", v).apply()
+    /** Avisos de bancos que no se entendieron, sin sus números. No salen del celular si la persona no los comparte. */
+    var dudas: List<String> get() = (p.getString("dudas", "") ?: "").lines().filter { it.isNotEmpty() }; set(v) = p.edit().putString("dudas", v.distinct().takeLast(5).joinToString("\n")).apply()
     /** Lo último que usó fue la administración: la app abre ahí. */
     var administra: Boolean get() = p.getBoolean("administra", false); set(v) = p.edit().putBoolean("administra", v).apply()
     fun quitarCuenta() {
@@ -149,7 +151,7 @@ object Servidor {
                 val l = cola.pendientes()
                 // Vacío significa «sigo escuchando»: si no es cierto, no se dice. Al reconectarse, el servicio manda el suyo.
                 if (l.isEmpty() && !EscuchaPagos.conectado) return envios(a, llave, cola)
-                val pagos = JSONArray(l.map { f -> JSONObject().put("clave", f.clave).put("app", f.pago.app).put("monto", f.pago.monto).put("nombre", f.pago.nombre).put("codigo", f.pago.codigo ?: "").put("fecha", iso(f.fecha)) })
+                val pagos = JSONArray(l.map { f -> JSONObject().put("clave", f.clave).put("app", f.pago.app).put("monto", f.pago.monto).put("nombre", f.pago.nombre).put("codigo", f.pago.codigo ?: "").put("banco", f.pago.banco).put("fecha", iso(f.fecha)) })
                 val r = JSONArray(rpc("telefono_sincronizar", JSONObject().put("p_instalacion", a.instalacion).put("p_llave", llave).put("p_pagos", pagos)))
                 val dicho = (0 until r.length()).associate { r.getJSONObject(it).getString("clave") to r.getJSONObject(it) }
                 l.forEach { f -> val x = dicho[f.clave]; cola.marcar(f.clave, x?.optString("estado") ?: "descartado", x?.takeUnless { it.isNull("detalle") }?.optString("detalle") ?: "") }

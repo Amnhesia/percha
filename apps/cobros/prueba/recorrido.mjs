@@ -11,7 +11,7 @@ const foto = (n) => fs.writeFileSync(`${S}/${n}.png`, execFileSync('adb', ['exec
 const nodos = () => { for (let i = 0; i < 4; i++) { try { sh('uiautomator dump /sdcard/v.xml'); return [...sh('cat /sdcard/v.xml').matchAll(/<node [^>]*>/g)].map(([n]) => { const a = (k) => n.match(new RegExp(` ${k}="([^"]*)"`))?.[1] ?? ''; const [x1, y1, x2, y2] = a('bounds').match(/\d+/g).map(Number); return { texto: a('text'), desc: a('content-desc'), clase: a('class'), x: (x1 + x2) >> 1, y: (y1 + y2) >> 1 }; }); } catch { /* la pantalla se estaba moviendo */ } } return []; };
 const busca = async (re, seg = 12) => { for (let i = 0; i < seg; i++) { const l = nodos(), n = l.find((n) => re.test(n.texto) || re.test(n.desc)); if (n) return n; const w = l.find((n) => n.texto === 'Wait'); if (w) sh(`input tap ${w.x} ${w.y}`); await espera(1000); } foto('no-encontrado'); throw new Error(`No aparece ${re}: ${nodos().map((n) => n.texto).filter(Boolean).join(' | ').slice(0, 400)}`); };
 // Lo que no está a la vista se busca bajando.
-const baja = async (re) => { for (let i = 0; i < 6; i++) { if (nodos().some((n) => re.test(n.texto) || re.test(n.desc))) return true; sh('input swipe 540 1700 540 900 250'); await espera(600); } return false; };
+const baja = async (re) => { for (let i = 0; i < 6; i++) { if (nodos().some((n) => re.test(n.texto) || re.test(n.desc))) return true; sh('input swipe 540 1350 540 650 250'); await espera(600); } return false; };
 const toca = async (re) => { let hay = false; for (let i = 0; i < 4 && !hay; i++) { hay = nodos().some((n) => re.test(n.texto) || re.test(n.desc)); if (!hay) await espera(700); } if (!hay) await baja(re); const n = await busca(re); sh(`input tap ${n.x} ${n.y}`); await espera(700); };
 
 // ---------- Servidor de mentira ----------
@@ -73,10 +73,12 @@ try {
 
   aviso(1, 'Lidia Cas* te envió un pago por S/ 1. El cód. de seguridad es: 296'); let p = await llega(1);
   ok('un Yape llega a la tienda con monto, nombre y código', p.length === 1 && p[0].monto === '1.00' && p[0].nombre === 'Lidia Cas*' && p[0].codigo === '296' && p[0].app === 'yape', p);
-  ok('y no manda nada más', Object.keys(p[0]).sort().join() === 'app,clave,codigo,fecha,monto,nombre', p[0]);
+  ok('y no manda nada más', Object.keys(p[0]).sort().join() === 'app,banco,clave,codigo,fecha,monto,nombre', p[0]);
   aviso(2, 'Lidia Cas* te envió un pago por S/ 1. El cód. de seguridad es: 296'); aviso(3, 'Yapeaste S/ 20 a Maria'); aviso(4, 'Tu clave dinámica es 123456 para pagar S/ 50'); aviso(5, 'Gana un premio de S/ 500'); aviso(6, 'Rosa Quispe te envió un pago por S/ 60. El cód. de seguridad es: 777', 'com.otra.app'); await espera(6000);
   ok('el repetido, lo enviado, las claves, las promociones y otras apps no salen del celular', pagos().length === 1 && !JSON.stringify(pagos()).match(/123456|premio|Maria|777/), pagos());
   aviso(7, 'Yape! ANA MAMANI te envió un pago por S/ 1,250.50. El cód. de seguridad es: 105'); p = await llega(2); ok('montos con miles', p[1]?.monto === '1250.50', p);
+
+  aviso(11, 'ROSA QUISPE te transfirió S/ 80.00', 'com.bcp.bank.bcp', 'Recibiste una transferencia'); aviso(12, 'Transferiste S/ 80.00 a ROSA QUISPE', 'com.bcp.bank.bcp', 'Transferencia exitosa'); await espera(5000); const deBanco = pagos().filter((x) => x.app === 'transferencia'); ok('una transferencia al BCP llega con su banco, y la que sale no', deBanco.length === 1 && deBanco[0].monto === '80.00' && deBanco[0].nombre === 'ROSA QUISPE' && deBanco[0].banco === 'BCP', deBanco); pedidos.splice(0, pedidos.length, ...pedidos.filter((x) => !x.d.p_pagos?.some((y) => y.app === 'transferencia')));
 
   encendido = false; aviso(8, 'JUAN PEREZ te envió un pago por S/ 45. El cód. de seguridad es: 331'); await espera(5000); await busca(/Por enviar a la tienda/); ok('sin conexión, el pago queda guardado', pagos().length === 2); foto('3-sin-conexion');
   encendido = true; for (let i = 0; i < 6 && pagos().length < 3; i++) { try { sh(`cmd jobscheduler run -f ${APP} 2`); } catch { /* todavía no está programado */ } await espera(4000); } p = pagos(); ok('y se envía solo al volver', p.length === 3 && p[2].codigo === '331', p);

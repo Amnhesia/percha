@@ -24,7 +24,7 @@ const _enApp = [
 ];
 const _secciones = {
   '/prendas': [('/prendas', 'Catálogo', false), ('/prendas/ingreso', 'Ingresar mercadería', true), ('/prendas/traslados', 'Traslados', true), ('/prendas/promociones', 'Promociones', true), ('/prendas/medidas', 'Medidas', true), ('/prendas/avisos', 'Esperan su talla', false)],
-  '/ventas': [('/ventas', 'Comprobantes', false), ('/ventas/pedidos', 'Pedidos de la web', false), ('/ventas/separaciones', 'Separaciones', false), ('/ventas/caja', 'Caja', false), ('/ventas/cobrar', 'Por cobrar', false), ('/ventas/guias', 'Guías', false), ('/ventas/pagos', 'Yape y Plin', true), ('/ventas/gastos', 'Gastos', true), ('/ventas/clientes', 'Clientes', false), ('/ventas/reportes', 'Reportes', true)],
+  '/ventas': [('/ventas', 'Comprobantes', false), ('/ventas/pedidos', 'Pedidos de la web', false), ('/ventas/separaciones', 'Separaciones', false), ('/ventas/caja', 'Caja', false), ('/ventas/cobrar', 'Por cobrar', false), ('/ventas/guias', 'Guías', false), ('/ventas/pagos', 'Yape, Plin y bancos', true), ('/ventas/gastos', 'Gastos', true), ('/ventas/clientes', 'Clientes', false), ('/ventas/reportes', 'Reportes', true)],
   '/web': [('/web', 'Publicación', true), ('/web/whatsapp', 'WhatsApp', true), ('/web/entregas', 'Entregas y pagos', true), ('/web/datos', 'Datos y redes', true), ('/web/cupones', 'Cupones', true), ('/web/visitas', 'Visitas', true), ('/web/reclamos', 'Reclamos', true)],
 };
 

@@ -91,7 +91,8 @@ class WebEntregas extends StatefulWidget {
 
 class _WebEntregasState extends State<WebEntregas> {
   late final Sesion s = Alcance.leer(context);
-  late final yape = _c(s, 'yape'), plin = _c(s, 'plin'), titular_ = _c(s, 'titular_pago'), cuenta = _c(s, 'cuenta_bancaria');
+  late final yape = _c(s, 'yape'), plin = _c(s, 'plin'), titular_ = _c(s, 'titular_pago');
+  late final cuentas = [for (final c in leerCuentas(s.web['cuenta_bancaria'])) _Cuenta(c)];
   late final gratis = TextEditingController(text: s.web['envio_gratis_desde'] == null ? '' : numero2(decimal(s.web['envio_gratis_desde'])));
   late int horas = entero(s.web['horas_reserva'] ?? 24);
   late bool emitir = s.web['emision_automatica'] != false;
@@ -102,12 +103,13 @@ class _WebEntregasState extends State<WebEntregas> {
 
   Future<void> _guardar() async {
     if (_celularMal(yape) || _celularMal(plin)) { avisar(context, 'Yape y Plin van con un celular de 9 dígitos.', mal: true); setState(() {}); return; }
+    if (cuentas.any((c) => cciMal(c.cci.text))) { avisar(context, 'El CCI tiene 20 dígitos.', mal: true); setState(() {}); return; }
     final z = [for (final (n, c, p) in zonas) if (n.text.trim().isNotEmpty) {'nombre': n.text.trim(), 'costo': leerMonto(c.text) ?? 0, 'plazo': p.text.trim()}];
     if (z.map((x) => '${x['nombre']}'.toLowerCase()).toSet().length != z.length) return avisar(context, 'Hay dos zonas con el mismo nombre.', mal: true);
     if (!recojo && z.isEmpty && !shalom) return avisar(context, 'Deja al menos una forma de entrega: recojo, una zona de envío o Shalom.', mal: true);
     if (shalom && shalomCobra && leerMonto(shalomCosto.text) == null) return avisar(context, 'Escribe cuánto cobras por el envío de Shalom. Si es gratis, pon 0.', mal: true);
     await s.guardarWeb({if (s.web.containsKey('emision_automatica')) 'emision_automatica': emitir,
-      'yape': _n(yape), 'plin': _n(plin), 'titular_pago': _n(titular_), 'cuenta_bancaria': _n(cuenta), 'recojo': recojo, 'contraentrega': contraentrega, 'horas_reserva': horas, 'local_id': localWeb, 'zonas_envio': z, 'shalom': shalom, 'shalom_costo': shalom && shalomCobra ? leerMonto(shalomCosto.text) : null, 'shalom_plazo': _n(shalomPlazo), 'envio_gratis_desde': (leerMonto(gratis.text) ?? 0) > 0 ? leerMonto(gratis.text) : null});
+      'yape': _n(yape), 'plin': _n(plin), 'titular_pago': _n(titular_), 'cuenta_bancaria': escribirCuentas(cuentas.map((c) => c.leer)), 'recojo': recojo, 'contraentrega': contraentrega, 'horas_reserva': horas, 'local_id': localWeb, 'zonas_envio': z, 'shalom': shalom, 'shalom_costo': shalom && shalomCobra ? leerMonto(shalomCosto.text) : null, 'shalom_plazo': _n(shalomPlazo), 'envio_gratis_desde': (leerMonto(gratis.text) ?? 0) > 0 ? leerMonto(gratis.text) : null});
     if (shalom) s.s.funcion('agencias', const {}).ignore();          // trae la lista de agencias si todavía no está
     if (mounted) avisar(context, 'Entregas y pagos guardados');
   }
@@ -128,7 +130,7 @@ class _WebEntregasState extends State<WebEntregas> {
           Opciones(shalomCobra ? 'tienda' : 'destino', const {'destino': 'El cliente a Shalom, al recoger', 'tienda': 'Lo cobro en el pedido'}, (v) => setState(() => shalomCobra = v == 'tienda')), const SizedBox(height: 14),
           Campos([if (shalomCobra) CampoMonto('Costo del envío', shalomCosto, ayuda: 'El mismo para todo el país. 0 = gratis'), CampoTexto('Demora por Shalom', shalomPlazo, max: 60, pista: '2 a 4 días')], minimo: 200), const SizedBox(height: 8),
           const Text('Tú registras el paquete en Shalom y anotas aquí el número de orden y la clave. El cliente ve la clave solo cuando su pago está completo.', style: TextStyle(fontSize: 14, color: Tinte.tenue)),
-          if (_n(yape) == null && _n(plin) == null && _n(cuenta) == null) const Padding(padding: EdgeInsets.only(top: 12), child: Aviso('Estos pedidos se pagan antes de salir. Tu web ofrecerá Shalom cuando tengas Yape, Plin, una cuenta bancaria o Culqi.')),
+          if (_n(yape) == null && _n(plin) == null && escribirCuentas(cuentas.map((c) => c.leer)) == null) const Padding(padding: EdgeInsets.only(top: 12), child: Aviso('Estos pedidos se pagan antes de salir. Tu web ofrecerá Shalom cuando tengas Yape, Plin, una cuenta bancaria o Culqi.')),
         ],
         if (zonas.isNotEmpty || shalom && shalomCobra) Padding(padding: const EdgeInsets.only(top: 16), child: Align(alignment: Alignment.centerLeft, child: SizedBox(width: 280, child: CampoMonto('Envío gratis desde', gratis, ayuda: 'Vacío = siempre se cobra')))),
       ])),
@@ -144,10 +146,20 @@ class _WebEntregasState extends State<WebEntregas> {
       Hoja(titulo: 'Cómo te pagan', nota: 'El cliente ve estos datos al terminar su pedido y tú confirmas cuando el dinero llega.', hijo: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Campos([
           CampoTexto('Yape', yape, teclado: TextInputType.phone, max: 9, formatos: soloDigitos, error: _celularMal(yape) ? 'Son 9 dígitos' : null), CampoTexto('Plin', plin, teclado: TextInputType.phone, max: 9, formatos: soloDigitos, error: _celularMal(plin) ? 'Son 9 dígitos' : null),
-          CampoTexto('A nombre de', titular_, max: 120, ayuda: 'Para que el cliente confirme antes de pagar'), Ancho(CampoTexto('Cuenta bancaria', cuenta, max: 200, pista: 'BCP soles 191-…, CCI 002-…')),
+          CampoTexto('A nombre de', titular_, max: 120, ayuda: 'Para que el cliente confirme antes de pagar'),
         ]), const SizedBox(height: 8),
-        Wrap(spacing: 18, runSpacing: 14, children: [for (final m in const ['yape', 'plin']) _Qr(m)]), const SizedBox(height: 12),
-        if (s.web['yape_qr'] != null || s.web['plin_qr'] != null || s.web['yape'] != null) Align(alignment: Alignment.centerLeft, child: TextButton.icon(onPressed: () => context.go('/ventas/pagos'), icon: const Icon(Icons.phonelink_ring_outlined, size: 20), label: const Text('Hacer que los pagos se confirmen solos'))),
+        Wrap(spacing: 18, runSpacing: 14, children: [for (final m in const ['yape', 'plin']) _Qr(m)]), const Divider(height: 34),
+        const Text('Cuentas para transferencias', style: TextStyle(fontWeight: FontWeight.w600)), const SizedBox(height: 4),
+        const Text('El cliente copia el número con un toque. El CCI sirve para transferir desde otro banco.', style: TextStyle(fontSize: 14, color: Tinte.tenue)), const SizedBox(height: 12),
+        for (final c in cuentas) Padding(key: ObjectKey(c), padding: const EdgeInsets.only(bottom: 14), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(child: Campos([
+            Elegir<String>('Banco', c.banco, {for (final b in bancosPeru) b: b, if (c.banco.isNotEmpty && !bancosPeru.contains(c.banco)) c.banco: c.banco, '': 'Otro'}, (v) => setState(() => c.banco = v ?? '')),
+            CampoTexto(c.banco.isEmpty ? 'Banco y número de cuenta' : 'Número de cuenta en soles', c.numero, max: 90), CampoTexto('CCI', c.cci, max: 30, teclado: TextInputType.number, error: cciMal(c.cci.text) ? 'Son 20 dígitos' : null),
+          ], minimo: 200)), IconButton(tooltip: 'Quitar la cuenta', onPressed: () => setState(() => cuentas.remove(c)), icon: const Icon(Icons.delete_outline, size: 20)),
+        ])),
+        if (cuentas.length < 6) Align(alignment: Alignment.centerLeft, child: OutlinedButton.icon(onPressed: () => setState(() => cuentas.add(_Cuenta((banco: bancosPeru.firstWhere((b) => !cuentas.any((c) => c.banco == b), orElse: () => ''), numero: '', cci: '')))), icon: const Icon(Icons.add, size: 19), label: const Text('Agregar cuenta'))),
+        const SizedBox(height: 12),
+        if (s.web['yape_qr'] != null || s.web['plin_qr'] != null || s.web['yape'] != null || s.web['cuenta_bancaria'] != null) Align(alignment: Alignment.centerLeft, child: TextButton.icon(onPressed: () => context.go('/ventas/pagos'), icon: const Icon(Icons.phonelink_ring_outlined, size: 20), label: const Text('Hacer que los pagos se confirmen solos'))),
         Interruptor('Pago al recibir', contraentrega, (v) => setState(() => contraentrega = v), nota: 'El cliente paga cuando recibe o recoge'),
         const Divider(height: 24),
         CheckboxListTile(
@@ -162,6 +174,13 @@ class _WebEntregasState extends State<WebEntregas> {
       const SizedBox(height: 18), const _Culqi(),
     ]);
   }
+}
+
+class _Cuenta {
+  _Cuenta(Cuenta c) : banco = c.banco, numero = TextEditingController(text: c.numero), cci = TextEditingController(text: c.cci);
+  String banco;
+  final TextEditingController numero, cci;
+  Cuenta get leer => (banco: banco, numero: numero.text, cci: cci.text);
 }
 
 /// Pago con tarjeta: cada tienda conecta su propia cuenta de Culqi y el dinero le llega directo.
