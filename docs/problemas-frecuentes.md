@@ -14,10 +14,15 @@
 
 ## Pagos
 
-**El cliente yapeó y el pedido no se aprobó.** Mira **Ventas, Yape y Plin**:
+**El cliente yapeó y el pedido no se aprobó.** Mira **Ventas, Yape, Plin y bancos**:
 - Si el pago está en **Por reconocer**, asígnalo.
 - Si no aparece, revisa que el celular diga **Escuchando** y que Yape haya mostrado la notificación.
 - El monto debe ser exacto. Si pagó menos, se anota como una parte.
+
+**Una transferencia no se confirma sola.** Comprueba en orden:
+1. Tu banco mostró una **notificación** en ese celular. Un correo o un SMS no basta.
+2. La app tiene la versión 1.5. Mira si el aviso está en **Avisos del banco que no entendí** y compártelo con quien te dio Percha.
+3. En la gestión, mira **Por reconocer**: si dos pedidos esperan el mismo monto, tú eliges.
 
 **Aprobé un pago en el pedido equivocado.** Abre el pedido y quita el pago, antes de emitir el comprobante. Vuelve a **Por reconocer**.
 
@@ -33,12 +38,12 @@
 
 ## Envíos por Shalom
 
-**Dice «Falta conectar tu cuenta».** Actualiza Percha Cobros a la versión 1.4, toca **Conectar mi cuenta de Shalom** y luego **Revisar mis envíos**. El mensaje se va cuando se lee el primer envío.
+**Dice «Falta conectar tu cuenta».** Actualiza Percha Cobros a la versión 1.5 y toca **Conectar mi cuenta de Shalom**. El mensaje se va cuando se lee el primer envío.
 
 **La cuenta está conectada y el pedido no avanza.** Comprueba en orden:
-1. Tocaste **Revisar mis envíos** y esperaste hasta **Listo**. La pantalla dice qué pasó con cada pedido.
+1. Abre Percha Cobros y toca **Revisar mis envíos ahora**. La pantalla dice qué pasó con cada pedido.
 2. El número y el código anotados son los de tu ticket.
-3. Si dice que Shalom no dejó seguir, intenta más tarde.
+3. Si dice que Shalom no dejó seguir, toca **Entrar a Shalom** y entra tú con tu cuenta.
 
 Mientras tanto, marca **Llegó a la agencia** a mano.
 

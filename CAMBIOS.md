@@ -4,6 +4,13 @@ Lo más nuevo, primero.
 
 ## 31 de diciembre de 2026
 
+- **15 plantillas nuevas para la web,** con las seis anteriores son 21: calzado, carteras, joyería, deporte, urbana, uniformes, bebés, novias, segunda mano, tejidos, pijamas, accesorios, por mayor, colecciones y verano. Se ven completas antes de usarlas.
+- **Web mucho más personalizable.** Menú arriba, abajo, a la izquierda, a la derecha o escondido; videos por enlace o subidos; carrusel, botones, formulario, cuenta regresiva, foto para comprar, antes y después, ventana de bienvenida y más.
+- **Los colores salen del logo.** Al subirlo, Percha propone combinaciones que se leen bien. Todo se puede cambiar.
+- **Diseño de comprobantes.** Quince plantillas de boletas, facturas y tickets, con logo, colores y textos propios. Lo que exige SUNAT no se puede quitar.
+- **Percha Cobros 1.5: administra tu tienda desde el celular.** Ventas, pedidos, análisis, visitas de la web, caja y emisión de comprobantes, con el permiso de cada persona.
+- **Transferencias de BCP, Interbank, BBVA y Banco de la Nación.** La app lee el aviso del banco y el pedido se aprueba solo. Las cuentas se escriben una por una, con su CCI, y el cliente las copia con un toque.
+- **Los envíos por Shalom se revisan solos,** varias veces al día y al abrir la app. Si Shalom pide que entre una persona, la app avisa.
 - **Percha Cobros 1.4: tus envíos, con tu cuenta de Shalom Pro.** Entras una vez en la página de Shalom, tocas **Revisar mis envíos** y cada pedido se actualiza con el estado real. Percha no ve tu contraseña.
 - El comprador ya no ve el botón que lo mandaba a la web de Shalom, porque ahora le pediría una cuenta.
 - 17TRACK deja de ofrecerse: consulta la página pública de Shalom, que ahora pide iniciar sesión.

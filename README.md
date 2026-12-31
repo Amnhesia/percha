@@ -32,21 +32,25 @@ Gestión, facturación electrónica SUNAT y página web para tiendas de ropa del
 
 **Vender**
 - Venta con lector de código de barras, varios medios de pago, descuentos, vales y venta sin internet.
-- Boletas, facturas, notas de crédito, notas de venta y guías de remisión electrónicas.
+- Boletas, facturas, notas de crédito, notas de venta y guías de remisión electrónicas, con quince diseños y tu logo.
 - Caja por persona, separaciones con adelanto y ventas al crédito en cuotas.
 - Varios locales, cada uno con su stock y su caja.
 
 **La web de la tienda**
-- Constructor visual con seis plantillas: se arrastran cuadros, se cambian fotos, colores y letras.
+- Constructor visual con 21 plantillas y 33 tipos de cuadro: videos, carruseles, botones, formularios y más.
+- El menú va arriba, abajo, a los lados o escondido, y los colores salen del logo.
 - Cada prenda sale en la web solo cuando la tienda la autoriza con un check.
 - Pedidos con seguimiento propio, cupones, promociones, guía de medidas y «avísame cuando llegue».
 - Enlaces que muestran foto y precio al compartirlos por WhatsApp.
 
 **Automático**
-- Yape y Plin se confirman solos desde el celular de la tienda, también cuando paga otra persona o se paga por partes.
+- Yape, Plin y las transferencias de BCP, Interbank, BBVA y Banco de la Nación se confirman solos desde el celular de la tienda, también cuando paga otra persona o se paga por partes.
 - El comprobante sale solo al completarse el pago.
 - Los datos del cliente se llenan con su DNI o RUC.
 - Los envíos por Shalom avanzan solos: en camino, en la agencia y entregado.
+
+**En el celular**
+- Percha Cobros, la app de Android: ventas, pedidos, análisis, visitas y caja, con el permiso de cada persona.
 
 ![La gestión, con lo vendido hoy y lo que falta atender](docs/imagenes/gestion-hoy.webp)
 

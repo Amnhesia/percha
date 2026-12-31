@@ -57,10 +57,14 @@ Shalom pide una cuenta de Shalom Pro para rastrear. [Percha Cobros](percha-cobro
 
 **La primera vez:**
 
-1. Ten Percha Cobros 1.4 o más nueva en el celular de la tienda.
+1. Ten Percha Cobros 1.5 o más nueva en el celular de la tienda.
 2. Toca **Conectar mi cuenta de Shalom** y entra con tu correo y tu contraseña de Shalom Pro.
 
-**Cada vez que quieras actualizar tus pedidos,** abre Percha Cobros y toca **Revisar mis envíos**. La app los busca uno por uno. No cierres la pantalla hasta que diga **Listo**.
+**Desde ahí se revisan solos,** cada 4 horas de 7 de la mañana a 9 de la noche y cada vez que abres la app. No tienes que dejarla abierta. Android puede retrasar una revisión si el celular ahorra batería.
+
+Para hacerlo en el momento, toca **Revisar mis envíos ahora**. Para dejar de hacerlo, **Apagar la revisión automática**.
+
+Si Shalom cierra tu sesión o pide comprobar que eres una persona, la app se detiene y te manda un aviso. Toca **Entrar a Shalom**, entra tú y la revisión sigue sola.
 
 | Shalom dice | En Percha |
 |---|---|
@@ -116,8 +120,7 @@ Desde esa migración, los SMS, WhatsApp, las preguntas y los mensajes ambiguos q
 
 ## Lo que no hace
 
-- **No revisa los envíos sin ti.** Hay que tocar **Revisar mis envíos** en Percha Cobros.
-- **No resuelve ni evita el CAPTCHA de Shalom,** y no te pide tu contraseña fuera de la página de Shalom.
+- **No resuelve ni evita el CAPTCHA de Shalom.** Si aparece, te avisa y espera a que entres. Tampoco te pide tu contraseña fuera de la página de Shalom.
 - **No registra el paquete por ti.** Eso se hace en Shalom.
 - **Puede faltar un movimiento.** Si Shalom no muestra el estado, se conserva el último. Comprueba la orden antes de marcar una llegada o entrega.
 - **Shalom puede cambiar su página.** Entonces la app dirá que no mostró el estado, y habrá que ajustarla.

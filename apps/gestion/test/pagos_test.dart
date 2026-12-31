@@ -50,14 +50,60 @@ void main() {
       expect(t.takeException(), isNull);
     });
 
+    testWidgets('el mostrador muestra las cuentas y reconoce la transferencia ($ancho)', (t) async {
+      final f = _ConPago();
+      f.tablas['tienda_web']!.first['cuenta_bancaria'] = 'BCP: 191-0000000-0-00 | CCI 00219100000000000000\nBanco de la Nación: 04-000-000000';
+      final s = await abrir(t, '/vender', servidor: f, tamano: Size(ancho, 900)), p = s.prendas.first;
+      s.venta.agregar(p, p.variantes.first);
+      await t.tap(find.text('Todo'));
+      await asentar(t);
+      if (ancho < 900) { await t.tap(find.textContaining('Ver cuenta')); await asentar(t); }
+      await t.tap(find.widgetWithText(FilledButton, 'Cobrar'));
+      await asentar(t);
+      await t.tap(find.text('Transferencia'));
+      await asentar(t);
+      await t.tap(find.text('Mostrar mis cuentas'));
+      await asentar(t);
+      for (final n in ['BCP', '191-0000000-0-00', 'CCI 00219100000000000000', 'Banco de la Nación', 'Esperando el pago. Se confirma solo.']) { expect(find.text(n), findsOneWidget, reason: n); }
+      f.llego = {'estado': 'pagado', 'app': 'transferencia', 'nombre': '', 'codigo': '00451234', 'banco': 'BCP'};
+      await t.pump(const Duration(seconds: 2));
+      await asentar(t);
+      final x = (f.llamadas.lastWhere((l) => l.$1 == 'vender').$2['p_pagos'] as List).single as Map;
+      expect([x['medio'], x['monto'], x['referencia']], ['transferencia', p.precioFinal, 'cód. 00451234, BCP']);
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('las cuentas se editan por banco y el CCI se revisa ($ancho)', (t) async {
+      final f = ServidorFalso();
+      f.tablas['tienda_web']!.first['cuenta_bancaria'] = 'BCP soles 191-0000000-0-00';
+      await abrir(t, '/web/entregas', servidor: f, tamano: Size(ancho, 2600));
+      await t.ensureVisible(find.text('Agregar cuenta'));
+      await t.tap(find.text('Agregar cuenta'));
+      await asentar(t);
+      expect(find.text('Interbank'), findsOneWidget);
+      await t.enterText(find.widgetWithText(TextField, 'Número de cuenta en soles').last, '200-0000000000');
+      await t.enterText(find.widgetWithText(TextField, 'CCI').first, '123');
+      await t.ensureVisible(find.text('Guardar').first);
+      await t.tap(find.text('Guardar').first);
+      await asentar(t);
+      expect(find.text('El CCI tiene 20 dígitos.'), findsOneWidget);
+      await t.enterText(find.widgetWithText(TextField, 'CCI').first, '00219100000000000000');
+      await t.ensureVisible(find.text('Guardar').first);
+      await t.tap(find.text('Guardar').first);
+      await asentar(t);
+      expect(f.tablas['tienda_web']!.first['cuenta_bancaria'], 'BCP: 191-0000000-0-00 | CCI 00219100000000000000\nInterbank: 200-0000000000');
+      expect(t.takeException(), isNull);
+    });
+
     testWidgets('asignar un pago que no se pudo reconocer ($ancho)', (t) async {
       final f = ServidorFalso(), pedido = {...f.tablas['pedidos']!.first, 'total': 80, 'comprobante_id': null, 'pago_at': null, 'estado': 'nuevo'};
       f.tablas['pedidos'] = [pedido];
       f.tablas['telefonos_pago']!.add(telefono(120));
-      f.tablas['pagos_recibidos']!.addAll([pago({}), pago({'id': 'g2', 'estado': 'asignado', 'motivo': null, 'nombre': 'Rosa Qui*', 'pedidos': {'numero': 7, 'nombre': 'Rosa Quispe'}})]);
+      f.tablas['pagos_recibidos']!.addAll([pago({}), pago({'id': 'g3', 'app': 'transferencia', 'banco': 'Banco de la Nación', 'nombre': '', 'estado': 'descartado', 'motivo': 'No era de la tienda'}), pago({'id': 'g2', 'estado': 'asignado', 'motivo': null, 'nombre': 'Rosa Qui*', 'pedidos': {'numero': 7, 'nombre': 'Rosa Quispe'}})]);
       await abrir(t, '/ventas/pagos', servidor: f, tamano: Size(ancho, 900));
       expect(find.text('Sin señal'), findsOneWidget);
       expect(find.text('Pedido 7 de Rosa Quispe'), findsOneWidget);
+      expect(find.textContaining('Transferencia en Banco de la Nación'), findsOneWidget);
       await t.ensureVisible(find.text('Asignar'));
       await t.tap(find.text('Asignar'));
       await asentar(t);

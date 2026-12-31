@@ -254,10 +254,10 @@ class _RastreoState extends State<_Rastreo> {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 8, children: [
       if (conCuenta.isEmpty) Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('Falta conectar tu cuenta en ${telefonos.length == 1 ? '${telefonos.first['nombre']}' : 'uno de tus celulares'}:', style: const TextStyle(fontWeight: FontWeight.w600)), const SizedBox(height: 8),
-        for (final (i, t) in const ['Actualiza Percha Cobros a la versión 1.4.', 'Ábrela, toca «Conectar mi cuenta de Shalom» y entra con tu cuenta de Shalom Pro.', 'Cuando tengas pedidos en camino, toca «Revisar mis envíos».'].indexed) Padding(padding: const EdgeInsets.only(bottom: 6), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [SizedBox(width: 24, child: Text('${i + 1}.')), Expanded(child: Text(t))])),
+        for (final (i, t) in const ['Actualiza Percha Cobros a la versión 1.5.', 'Ábrela, toca «Conectar mi cuenta de Shalom» y entra con tu cuenta de Shalom Pro.', 'Desde ahí se revisan solos, varias veces al día y cada vez que abres la app.'].indexed) Padding(padding: const EdgeInsets.only(bottom: 6), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [SizedBox(width: 24, child: Text('${i + 1}.')), Expanded(child: Text(t))])),
         const SizedBox(height: 8), Wrap(spacing: 10, runSpacing: 10, children: [FilledButton.icon(onPressed: () => s.abrir(Uri.parse(paginaApp)), icon: const Icon(Icons.open_in_new, size: 18), label: const Text('Actualizar la app')), OutlinedButton(onPressed: _otra, child: const Text('Ya la conecté'))]),
       ]),
-      for (final f in conCuenta) Aviso('Última revisión en Shalom con ${f['nombre']}: ${momento(f['shalom_cuenta_at'])}. Para actualizar, toca «Revisar mis envíos» en Percha Cobros.', clase: 'bien'),
+      for (final f in conCuenta) Aviso('Última revisión en Shalom con ${f['nombre']}: ${momento(f['shalom_cuenta_at'])}. Se revisa solo varias veces al día. Para hacerlo ya, abre Percha Cobros.', clase: 'bien'),
       for (final f in leen) enContacto(f['shalom_at']) ? Aviso('${f['nombre']} también lee los avisos de Shalom. Último contacto: ${momento(f['shalom_at'])}.', clase: 'bien') : Aviso('${f['nombre']} dejó de leer los avisos de Shalom el ${momento(f['shalom_at'])}. Revisa que esté encendido, con internet y con Percha Cobros sin ahorro de batería.'),
     ]);
   }

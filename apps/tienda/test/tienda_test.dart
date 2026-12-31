@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:comun/comun.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -162,6 +163,24 @@ void main() {
     expect(find.text('Pago confirmado'), findsOneWidget);
     expect(t.takeException(), isNull);
   });
+
+  for (final ancho in const [340.0, 1366.0]) {
+    testWidgets('pagar por transferencia: cada cuenta con su CCI para copiar ($ancho)', (t) async {
+      final x = Tienda(), d = Mapa.from(dato('pedido'));
+      x.respuestas['pedido_publico'] = {...d, 'estado': 'nuevo', 'pagado': false, 'automatico': true, 'metodo_pago': 'transferencia', 'operacion': null, 'comprobante_token': null, 'reservado': true,
+        'pago': {'destino': 'BCP: 191-0000000-0-00 | CCI 00219100000000000000\nBanco de la Nación: 04-000-000000', 'numero': '900000001', 'titular': 'Rosa', 'qr': null}};
+      String? copiado;
+      t.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (c) async { if (c.method == 'Clipboard.setData') copiado = '${(c.arguments as Map)['text']}'; return null; });
+      await abrir(t, '/retama/pedido/abc', tienda: x, tamano: Size(ancho, 900));
+      for (final n in ['BCP', '191-0000000-0-00', 'CCI 00219100000000000000', 'Banco de la Nación', '04-000-000000']) { expect(find.text(n), findsOneWidget, reason: n); }
+      expect(find.textContaining('enviarlo al celular 900000001'), findsOneWidget);
+      expect(find.textContaining('número de operación que te salió'), findsOneWidget);
+      expect(find.byTooltip('Copiar'), findsNWidgets(3));
+      await tocar(t, find.byTooltip('Copiar').at(1));
+      expect(copiado, '00219100000000000000');
+      expect(t.takeException(), isNull);
+    });
+  }
 
   testWidgets('pago en línea: rechazo con su motivo, y luego aprobado', (t) async {
     final x = Tienda(), d = Mapa.from(dato('pedido')), usadas = <Mapa>[];

@@ -102,9 +102,11 @@ Además, GitHub arma cada hora las páginas para compartir (`.github/workflows/c
 
 ## Recorridos importantes
 
-**Un Yape se confirma solo.** Percha Cobros lee el aviso y manda monto, nombre y código a `telefono_pagos`. La base busca un pedido o un cobro del mostrador con ese monto exacto. Si hay uno solo, lo anota y, si el total quedó completo, emite el comprobante. Si hay duda, queda `por_asignar` y la tienda elige con `asignar_pago`.
+**Un pago se confirma solo.** Percha Cobros lee el aviso (`Lector.kt`) y manda medio, banco, monto, nombre y código a `telefono_pagos`. La base busca un pedido o un cobro del mostrador con ese monto exacto. Si hay uno solo, lo anota y, si el total quedó completo, emite el comprobante. Si hay duda, queda `por_asignar` y la tienda elige con `asignar_pago`.
 
-**La cuenta de Shalom mueve el pedido.** `CuentaShalom.kt` abre la página real de Shalom en un WebView. La persona entra ahí con su cuenta.
+**Administrar desde la app.** `Administrar.kt` abre la gestión publicada en un WebView y le ofrece `PerchaApp` para imprimir, compartir y descargar. `apps/gestion/lib/celular.dart` detecta la app y cambia el menú. Si agregas algo a ese puente, sube `versionCode` y `Celular.ultima`.
+
+**La cuenta de Shalom mueve el pedido.** `CuentaShalom.kt` abre la página real de Shalom en un WebView. La persona entra ahí con su cuenta. Después `RevisionSola` repite la búsqueda sin pantalla, cada 4 horas de día (`Turno`).
 1. La app pide a `telefono_envios` los paquetes en camino: número, código y pedidos. Nada del cliente.
 2. Por cada uno abre el buscador en una página nueva. Si se reutilizara, Shalom mostraría un momento el estado del envío anterior.
 3. `PaginaShalom.MIRAR` lee el título del estado, sus fechas y el número. Solo vale si el número es el que se buscó. De la sesión solo comprueba si existe.

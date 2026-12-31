@@ -406,7 +406,7 @@ class _CuadroPagoState extends State<_CuadroPago> {
 
     if (linea) return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [PagoEnLinea(token: widget.token, pago: pago, total: widget.ahora, numero: '${x['numero']}', alPagar: widget.alCambiar), if (pago['culqi'] != null) ...[const SizedBox(height: 8), ...porPartes, ?fallo]]);
     return Container(margin: const EdgeInsets.only(top: 28), padding: const EdgeInsets.all(22), width: double.infinity, decoration: BoxDecoration(color: s.suave, borderRadius: s.radio), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text('Paga ${soles(widget.ahora)} con ${nombresMedio[metodo]}', style: s.titulo('S')), const SizedBox(height: 8),
+      Text('Paga ${soles(widget.ahora)} ${metodo == 'transferencia' ? 'por transferencia' : 'con ${nombresMedio[metodo]}'}', style: s.titulo('S')), const SizedBox(height: 8),
       ...porPartes, ?fallo,
       if (metodo == 'transferencia') for (final q in leerCuentas(pago['destino'])) Padding(padding: const EdgeInsets.only(bottom: 12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         if (q.banco.isNotEmpty) Text(q.banco, style: s.cuerpo(peso: 600)), if (q.numero.isNotEmpty) copia(q.numero, q.banco.isEmpty && q.numero.length > 30 ? 17 : 22), if (q.cci.isNotEmpty) copia(q.cci, 17, 'CCI '),

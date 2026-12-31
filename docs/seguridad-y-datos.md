@@ -46,8 +46,9 @@ Las visitas se cuentan por día, sin guardar quién entró.
 | datos.org.pe | El número de DNI | Al completar un nombre, si está encendido |
 | Culqi | Los datos del pago | Si la tienda lo conecta y el cliente paga en línea |
 | Brevo o Resend | El correo del destinatario y el mensaje | Si se configura el correo |
-| Shalom | El número y el código de orden, desde el celular de la tienda y con su propia cuenta | Al tocar **Revisar mis envíos** |
+| Shalom | El número y el código de orden, desde el celular de la tienda y con su propia cuenta | Varias veces al día y al abrir la app, si conectaste tu cuenta |
 | 17TRACK | Solo el número de orden de Shalom | Si la tienda ya lo tenía conectado |
+| YouTube, TikTok, Instagram, Facebook o Vimeo | Lo propio de mostrar un video | Cuando el visitante toca un video enlazado en la web de la tienda |
 | Google Maps y OpenStreetMap | Lo propio de mostrar un mapa | Al ver o marcar la ubicación |
 
 El registro en Shalom lo hace la tienda, con el nombre, el documento y el celular de quien recoge.

@@ -24,7 +24,9 @@ Para quien vende y para quien lleva el negocio. No hace falta saber de computaci
 
 ![Pantalla Hoy](imagenes/gestion-hoy.webp)
 
-Lo primero que ves al entrar: cuánto se vendió, qué falta atender (pedidos, entregas, comprobantes por enviar, prendas por autorizar) y las **curvas rotas**, que son prendas que sigues ofreciendo pero ya les faltan tallas.
+Lo primero que ves al entrar: cuánto se vendió, qué falta atender (pedidos, entregas, comprobantes por enviar, prendas por autorizar) cómo van tu negocio y tu web (vendido, ganancia, visitas y pedidos), y las **curvas rotas**, que son prendas que sigues ofreciendo pero ya les faltan tallas.
+
+Todo esto también está en el celular, con [Percha Cobros](percha-cobros.md#administrar-tu-tienda-desde-el-celular).
 
 ## Vender
 
@@ -36,7 +38,7 @@ Lo primero que ves al entrar: cuánto se vendió, qué falta atender (pedidos, e
 4. Elige cómo paga. Puedes combinar medios: una parte en efectivo y otra con Yape.
 5. Imprime el comprobante en ticket o en hoja A4, o envíalo por WhatsApp.
 
-**Yape y Plin en el mostrador.** Toca **Mostrar QR**. Si tienes un celular con [Percha Cobros](percha-cobros.md), el pago se confirma solo en la pantalla.
+**Yape, Plin y transferencias en el mostrador.** Toca **Mostrar QR** o **Mostrar mis cuentas**. Si tienes un celular con [Percha Cobros](percha-cobros.md), el pago se confirma solo en la pantalla.
 
 **Separar con adelanto.** Con la cuenta armada, toca **Separar con adelanto**. Las prendas quedan guardadas y el comprobante se emite cuando el cliente termina de pagar y se las lleva.
 
@@ -66,7 +68,7 @@ Lo primero que ves al entrar: cuánto se vendió, qué falta atender (pedidos, e
 - **Caja.** Abre con lo que hay en el cajón, registra entradas y salidas, y cierra contando el efectivo.
 - **Por cobrar.** Las ventas al crédito, con recordatorio por WhatsApp.
 - **Guías.** Guías de remisión emitidas.
-- **Yape y Plin.** El celular que confirma pagos y los pagos por reconocer. Ver [Percha Cobros](percha-cobros.md).
+- **Yape, Plin y bancos.** El celular que confirma pagos y los pagos por reconocer. Ver [Percha Cobros](percha-cobros.md).
 - **Gastos.** Alquiler, sueldos y demás. Se restan en Reportes para saber cuánto ganas de verdad.
 - **Clientes.** Se guardan solos cuando vendes con DNI o RUC, con sus tallas.
 - **Reportes.** Ventas, ganancia, tallas y colores que más salen, por vendedor y por local.
@@ -96,7 +98,7 @@ Para compartir el documento, toca **Comprobante por WhatsApp** en el pedido. Rev
 
 - **Publicación.** Autoriza prendas, abre el constructor, publica o saca la web de línea.
 - **WhatsApp.** Pon el número de la tienda. Los mensajes ya están escritos y se pueden cambiar.
-- **Entregas y pagos.** Recojo en tienda, zonas de envío, Shalom, Yape, Plin, cuenta bancaria, pago al recibir y pago en línea con Culqi.
+- **Entregas y pagos.** Recojo en tienda, zonas de envío, Shalom, Yape, Plin, cuentas bancarias con su CCI, pago al recibir y pago en línea con Culqi.
 - **Datos y redes.** Logo, mapa, horario, política de cambios y redes sociales.
 - **Cupones.** Códigos de descuento.
 - **Visitas.** Cuánta gente entra, de dónde llega y qué mira. No se guarda quién entró.
@@ -106,13 +108,20 @@ Para compartir el documento, toca **Comprobante por WhatsApp** en el pedido. Rev
 
 ![Constructor de la web](imagenes/gestion-constructor.webp)
 
-Elige una de seis plantillas (Colgador, Taller denim, Feria, Básicos, Pequeños o Gala) y cámbiala a tu gusto:
+Elige una de 21 plantillas y cámbiala a tu gusto. Hay para calzado, carteras, joyería, deporte, uniformes, bebés, novias, segunda mano, tejidos, venta por mayor y más. Antes de usar una puedes verla completa con tus propias prendas.
+
+![Galería de plantillas](imagenes/gestion-plantillas.webp)
+
 
 - **Agregar:** arrastra un cuadro a la página, o tócalo.
 - **Mover:** arrástralo.
 - **Cambiar el ancho:** jala su borde derecho. Así pones dos, tres o cuatro por fila.
 - **Editar:** tócalo y cambia su texto, imagen y colores en el panel.
 - **Deshacer:** Ctrl+Z.
+- **Menú:** ponlo arriba, abajo, a la izquierda, a la derecha o escondido en un botón. Elige sus enlaces, su forma, su color y el tamaño del logo.
+- **Colores de tu logo:** al subirlo, Percha encuentra sus colores y te propone combinaciones que se leen bien. Usa una o cambia cada color.
+- **Video:** pega el enlace de YouTube, TikTok, Instagram, Facebook o Vimeo, o sube uno corto de hasta 8 MB.
+- **Interacciones:** botones con la acción que quieras, carrusel, cuenta regresiva, foto con puntos para comprar, antes y después, formulario que llega a tu WhatsApp y ventana de bienvenida.
 - **Ver en otros tamaños:** los botones de computadora, tableta y celular, arriba.
 
 Todo se guarda solo, pero tus clientes ven los cambios recién cuando tocas **Publicar**.
@@ -123,6 +132,9 @@ En **Ajustes, Mapa** mueve el mapa hasta que el pin quede en tu puerta, o toca �
 
 ## Ajustes
 
+![Diseño de comprobantes](imagenes/gestion-comprobantes.webp)
+
+- **Diseño de comprobantes.** Quince plantillas para boletas, facturas y tickets, con tu logo y tus colores, o arma la tuya. Los datos que exige SUNAT salen siempre y no se pueden quitar.
 - **Datos de la tienda.** Salen en tus comprobantes y en tu web.
 - **Facturación SUNAT.** Certificado, clave SOL, series y paso a producción. Ver [Facturación SUNAT](facturacion-sunat.md).
 - **Mapa.** Dónde está tu tienda.
@@ -140,7 +152,7 @@ En **Ajustes, Mapa** mueve el mapa hasta que el pin quede en tu puerta, o toca �
 | Descuentos | Hasta el tope de la tienda | Sin tope | Sin tope |
 | Vender al crédito | Si la tienda lo permite | Sí | Sí |
 | Agregar prendas, ingresar mercadería y promociones | No | Sí | Sí |
-| Mi web, Ajustes, Reportes, Gastos, y Yape y Plin | No | Sí | Sí |
+| Mi web, Ajustes, Reportes, Gastos, y Yape, Plin y bancos | No | Sí | Sí |
 | Pasar la facturación a producción | No | No | Sí |
 
 Si el contrato está suspendido, se puede entrar, consultar y descargar los datos, pero no vender ni emitir.
