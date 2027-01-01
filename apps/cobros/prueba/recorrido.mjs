@@ -17,10 +17,11 @@ const toca = async (re) => { let hay = false; for (let i = 0; i < 4 && !hay; i++
 // ---------- Servidor de mentira ----------
 const pedidos = []; let encendido = true, usa = false;
 // Una página de Shalom de mentira: mismas palabras, misma forma y la misma demora en mostrar el estado.
-const enCamino = [], buscados = [], vistos = []; let sesionViva = true;
+const enCamino = [], buscados = [], vistos = []; let sesionViva = true, muestra = '';
 const paginaShalom = () => `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"></head><body style="font:20px sans-serif"><div id="v"></div><script>
 const v = document.getElementById('v'), ir = (r) => { history.pushState({}, '', r); pinta(); };
 function pinta() {
+  fetch('/falso/muestra?q=' + (location.pathname === '/rastrea/login' ? 'ingreso' : 'busqueda'));
   if (location.pathname === '/rastrea/login') { v.innerHTML = '<h1>Inicia sesión</h1><form><input id="email" type="email" placeholder="Correo"><input id="password" type="password" placeholder="Contraseña"><button>Ingresar</button></form><a href="https://pro.shalom.pe/password/reset">¿Olvidaste tu contraseña?</a>'; v.querySelector('form').onsubmit = (e) => { e.preventDefault(); localStorage.setItem('token', 'secreto-de-shalom'); localStorage.setItem('token_expires_at', Date.now() + 9e9); fetch('/falso/entrar'); ir('/rastrea'); }; return; }
   v.innerHTML = '<h1>Conoce dónde se encuentra tu envío</h1><form><input type="text" placeholder="N° de Orden"><input type="text" placeholder="Código de Orden"><button>Buscar</button></form><p>protected by reCAPTCHA</p><div id="r"></div>';
   const [o, c] = v.querySelectorAll('input'); v.querySelector('form').onsubmit = async (e) => { e.preventDefault(); const j = await (await fetch('/falso/buscar?o=' + o.value + '&c=' + c.value)).json();
@@ -47,6 +48,7 @@ const servidor = http.createServer((q, r) => { let c = ''; q.on('data', (d) => (
     if (gestion !== 'publicada') { r.setHeader('Content-Type', 'text/html; charset=utf-8'); return r.end(u.pathname.endsWith('/') ? paginaGestion : ''); }
     return void fetch('https://amnhesia.github.io' + u.pathname).then(async (x) => { r.statusCode = x.status; r.setHeader('Content-Type', x.headers.get('content-type') ?? 'application/octet-stream'); r.end(Buffer.from(await x.arrayBuffer())); }).catch(() => q.socket.destroy());
   }
+  if (u.pathname === '/falso/muestra') { muestra = u.searchParams.get('q'); return r.end('{}'); }
   if (u.pathname === '/falso/entrar') { sesionViva = true; return r.end('{}'); }
   if (u.pathname === '/falso/buscar') { buscados.push(`${u.searchParams.get('o')} ${u.searchParams.get('c')}`); r.setHeader('Content-Type', 'application/json'); return r.end(JSON.stringify(sesionViva ? respuestas[u.searchParams.get('o')] ?? { error: 'No se encontró la orden' } : { vencida: true })); }
   if (q.method === 'GET') { r.statusCode = 404; return r.end(); }
@@ -116,19 +118,23 @@ try {
   // ---------- La cuenta de Shalom: la persona entra en su página y la app solo mira el estado ----------
   enCamino.push({ orden: '81000001', codigo: 'AB12', pedidos: '41' }, { orden: '81000002', codigo: 'CD34', pedidos: '42' }, { orden: '7654321', codigo: 'EF56', pedidos: '43' });
   ok('antes de entrar no busca nada', buscados.length === 0 && !pedidos.some((p) => p.f === 'telefono_envios'));
-  const entra = async () => { const campos = async () => { for (let i = 0; i < 25; i++) { const l = nodos().filter((n) => /EditText/.test(n.clase)); if (l.length === 2) return l; if (i % 8 === 7) sh('input swipe 540 1700 540 1500 200'); await espera(1000); } foto('sin-campos'); throw new Error('no aparece el ingreso de Shalom'); }; let l = await campos(); sh(`input tap ${l[0].x} ${l[0].y}`); await espera(900); sh('input text tienda@ejemplo.pe'); l = await campos(); sh(`input tap ${l[1].x} ${l[1].y}`); await espera(900); sh('input text claveprivada99'); sh('input keyevent KEYCODE_ENTER'); };
+  // El lector de pantalla del celular virtual a veces entrega la página sin sus casillas: entonces se entra con el teclado.
+  const ingreso = async (seg = 40) => { for (let i = 0; i < seg && muestra !== 'ingreso'; i++) await espera(1000); if (muestra !== 'ingreso') { foto('sin-ingreso'); throw new Error('no aparece el ingreso de Shalom'); } await espera(1500); };
+  const entra = async () => { await ingreso(); let l = []; for (let i = 0; i < 8 && l.length !== 2; i++) { l = nodos().filter((n) => /EditText/.test(n.clase)); if (l.length !== 2) await espera(800); }
+    if (l.length === 2) sh(`input tap ${l[0].x} ${l[0].y}`); else { const t = await busca(/^Inicia sesión$/); sh(`input tap ${t.x} ${t.y}`); await espera(500); sh('input keyevent KEYCODE_TAB'); } await espera(900);
+    sh('input text tienda@ejemplo.pe'); await espera(500); sh('input keyevent KEYCODE_TAB'); await espera(700); sh('input text claveprivada99'); muestra = ''; sh('input keyevent KEYCODE_ENTER'); };
   await entra(); await busca(/^Listo$/, 60); await espera(500); foto('12-shalom-listo'); const dice = nodos().map((n) => n.texto).join('\n');
   ok('busca cada envío con su número y su código', buscados.join() === '81000001 AB12,81000002 CD34', buscados); ok('manda el estado y sus fechas', JSON.stringify(vistos) === JSON.stringify([{ orden: '81000001', codigo: 'AB12', titulo: 'En destino', desde: '30/12/26 07:35', cuando: '30/12/26 07:35' }, { orden: '81000002', codigo: 'CD34', titulo: 'Entregado', desde: '28/12/26 11:43', cuando: '31/12/26 11:43' }]), vistos);
   ok('ni la contraseña, ni la sesión, ni quién recogió salen del celular', !/claveprivada|secreto-de-shalom|PERSONA|ejemplo\.pe/.test(JSON.stringify(pedidos))); ok('dice qué pasó con cada uno', /Pedido 41: Llegó a la agencia/.test(dice) && /Pedido 42: Entregado/.test(dice) && /Pedido 43: revisa el número de orden/.test(dice), dice);
   await toca(/^Cerrar$/); await baja(/^Revisar mis envíos ahora$/); await busca(/^Revisar mis envíos ahora$/); foto('13-shalom-conectada'); ok('la cuenta queda conectada, con lo último que se vio', nodos().some((n) => /Pedido 41: Llegó a la agencia/.test(n.texto)), nodos().map((n) => n.texto));
   sesionViva = false; await toca(/^Revisar mis envíos ahora$/); await busca(/^Vuelve a entrar$/, 40); ok('si Shalom cierra la sesión, pide entrar otra vez', true); await entra(); await busca(/^Listo$/, 60); ok('y la revisión sigue sola', vistos.length === 3 && vistos[2].orden === '81000001', vistos);
   await toca(/^Cerrar$/); respuestas[81000001] = { error: 'No se pudo verificar la seguridad. Inténtalo nuevamente.' }; await baja(/^Revisar mis envíos ahora$/); await toca(/^Revisar mis envíos ahora$/); await busca(/^La revisión se detuvo$/, 60); foto('14-shalom-detenida'); const hubo = buscados.length; await espera(6000); ok('si Shalom pone un freno, se detiene y no insiste', buscados.length === hubo && vistos.length === 3 && nodos().some((n) => /no dejó seguir/.test(n.texto)), [buscados, vistos.length]);
-  await toca(/^Cerrar$/); await baja(/^Quitar mi cuenta de Shalom$/); await toca(/^Quitar mi cuenta de Shalom$/); await espera(1500); sube(); await espera(400); sube(); await baja(/^Conectar mi cuenta de Shalom$/); await toca(/^Conectar mi cuenta de Shalom$/); await espera(6000); ok('al quitarla, Shalom vuelve a pedir la contraseña', nodos().filter((n) => /EditText/.test(n.clase)).length === 2 && buscados.length === hubo, nodos().map((n) => n.texto)); await toca(/^Cerrar$/);
+  await toca(/^Cerrar$/); await baja(/^Quitar mi cuenta de Shalom$/); await toca(/^Quitar mi cuenta de Shalom$/); await espera(1500); sube(); await espera(400); sube(); await baja(/^Conectar mi cuenta de Shalom$/); muestra = ''; await toca(/^Conectar mi cuenta de Shalom$/); await ingreso(); await busca(/^Inicia sesión$/); await espera(4000); ok('al quitarla, Shalom vuelve a pedir la contraseña', muestra === 'ingreso' && buscados.length === hubo, [muestra, buscados, hubo]); await toca(/^Cerrar$/);
   await espera(1500); sube(); await baja(/Pedido 31: llegó a la agencia/); await busca(/Pedido 31: llegó a la agencia/); foto('10-shalom'); ok('la pantalla dice qué pasó con cada aviso', true);
   // ---------- La revisión sola ----------
   const avisos = () => sh('dumpsys notification --noredact').split('NotificationRecord').filter((x) => x.includes(`pkg=${APP}`)).join('\n'), tarea = async () => { try { sh(`cmd jobscheduler run -f ${APP} 1`); } catch { /* ya corría */ } };
   const lima = Number(new Intl.DateTimeFormat('en', { timeZone: 'America/Lima', hour: 'numeric', hourCycle: 'h23' }).format()), deDia = lima >= 7 && lima <= 21;
-  respuestas[81000001] = { titulo: 'Entregado', desde: '30/12/26 a las 07:35', cuando: '31/12/26 a las 09:10' }; sesionViva = true; sube(); await espera(400); sube(); await baja(/^Conectar mi cuenta de Shalom$/); await toca(/^Conectar mi cuenta de Shalom$/); await entra(); await busca(/^Listo$/, 60); await toca(/^Cerrar$/);
+  respuestas[81000001] = { titulo: 'Entregado', desde: '30/12/26 a las 07:35', cuando: '31/12/26 a las 09:10' }; sesionViva = true; sube(); await espera(400); sube(); await baja(/^Conectar mi cuenta de Shalom$/); muestra = ''; await toca(/^Conectar mi cuenta de Shalom$/); await entra(); await busca(/^Listo$/, 60); await toca(/^Cerrar$/);
   ok('con la cuenta conectada dice que revisa sola', (await baja(/cada 4 horas/), nodos().some((n) => /cada 4 horas/.test(n.texto)))); foto('15-shalom-sola');
   // Se adelanta el reloj de la app: así no hay que esperar cuatro horas.
   const base = vistos.length, porVer = () => vistos.length - base;
@@ -140,7 +146,7 @@ try {
   const despues = buscados.length; await tarea(); await espera(9000); ok('no vuelve a preguntar hasta que toca', buscados.length === despues, buscados);
   sesionViva = false; await reloj(horas + 24); await tarea(); for (let i = 0; i < 50 && !/Vuelve a entrar a Shalom/.test(avisos()); i++) await espera(1000); ok('si Shalom cerró la sesión, avisa y no insiste', /Vuelve a entrar a Shalom/.test(avisos()), avisos().slice(0, 600));
   const veces = buscados.length; await reloj(horas + 48); await tarea(); await espera(9000); ok('y espera a la persona', buscados.length === veces); sh(`am start -W --activity-clear-top -n ${APP}/.Principal`); await espera(1500); sube(); await baja(/^Entrar a Shalom$/); await busca(/^Entrar a Shalom$/); foto('16-shalom-entrar');
-  sesionViva = true; respuestas[81000005] = { error: 'No se pudo verificar la seguridad. Inténtalo nuevamente.' }; await toca(/^Entrar a Shalom$/); await entra(); await busca(/^La revisión se detuvo$/, 60); await toca(/^Cerrar$/); const frenos = buscados.length; await reloj(horas + 53); await tarea(); await espera(9000); ok('después de un freno deja a Shalom en paz medio día', buscados.length === frenos, [frenos, buscados.length]);
+  sesionViva = true; respuestas[81000005] = { error: 'No se pudo verificar la seguridad. Inténtalo nuevamente.' }; muestra = ''; await toca(/^Entrar a Shalom$/); await entra(); await busca(/^La revisión se detuvo$/, 60); await toca(/^Cerrar$/); const frenos = buscados.length; await reloj(horas + 53); await tarea(); await espera(9000); ok('después de un freno deja a Shalom en paz medio día', buscados.length === frenos, [frenos, buscados.length]);
 
   }
   // ---------- Administrar la tienda ----------
