@@ -1,0 +1,18 @@
+Verifies
+Verified using v1 scheme (JAR signing): false
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): false
+Verified using v3.1 scheme (APK Signature Scheme v3.1): false
+Verified using v3.2 scheme (APK Signature Scheme v3.2): false
+Verified using v4 scheme (APK Signature Scheme v4): false
+Verified for SourceStamp: false
+Number of signers: 1
+V2 Signer: certificate DN: CN=Percha Cobros
+V2 Signer: certificate SHA-256 digest: a3dac6139d5105532e8c3586da7a34def01cdbc806d81e0612eeb470019ecb27
+V2 Signer: certificate SHA-1 digest: 7b09374256ea13b81af48e9a87f566e6bde9caf2
+V2 Signer: certificate MD5 digest: fe5b71558e39d2ad50bf5c133782e1e0
+V2 Signer: key algorithm: RSA
+V2 Signer: key size (bits): 4096
+V2 Signer: public key SHA-256 digest: 5ea01fac007e6b3a8e11566105994ab6f9cbf7d5d0076a935ff2dd88f25ff3cf
+V2 Signer: public key SHA-1 digest: c98a0996cb4c23f610c677a1aaa7dae27153624e
+V2 Signer: public key MD5 digest: e741c7a89fb15826fdedb483a3c1268f
